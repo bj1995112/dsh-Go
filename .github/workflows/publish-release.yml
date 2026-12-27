@@ -1,0 +1,65 @@
+# Fork-only: publish a GitHub Release from a finished build run's artifact.
+name: Publish release
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: Build APK (fork) run id to take the artifact from
+        required: true
+        default: '52091896682'
+      tag:
+        description: Release tag
+        required: true
+        default: 'v2.3.3-custom.1'
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  release:
+    name: Publish release from build artifact
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Download the APK artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          gh run download "${{ inputs.run_id }}" \
+            --repo "$GITHUB_REPOSITORY" \
+            --name dsh-go-apk-arm64 \
+            --dir dist
+          ls -lh dist
+          (cd dist && sha256sum -c SHA256SUMS)
+
+      - name: Create or update the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          notes="$(cat <<'EOF'
+          dsh-Go custom build (fork of ccch1mneyyy/dsh-Go, custom branch).
+
+          - arm64 release APK, no companion pack
+          - Signed with the fork owner's own key: first install requires
+            uninstalling the official build (back up data first); later
+            custom builds upgrade in place and keep data
+          - Verify the download with SHA256SUMS
+          EOF
+          )"
+          if gh release view "${{ inputs.tag }}" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "${{ inputs.tag }}" dist/* \
+              --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "${{ inputs.tag }}" dist/* \
+              --repo "$GITHUB_REPOSITORY" \
+              --target custom \
+              --title "dsh-Go ${{ inputs.tag }}" \
+              --notes "$notes"
+          fi
+          gh release view "${{ inputs.tag }}" --repo "$GITHUB_REPOSITORY" \
+            --json url --jq .url
