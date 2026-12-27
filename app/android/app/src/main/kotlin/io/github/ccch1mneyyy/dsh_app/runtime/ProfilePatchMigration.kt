@@ -5,8 +5,9 @@ import org.json.JSONArray
 import java.io.File
 
 /**
- * Strips legacy DSH 0.2.x config keys that DSH 0.3.0-rc.2 rejects with `z.never()` (or warns on
- * as deprecated, such as `agent-loop.agents`) from user `cordis.patch.yml` layers before launch.
+ * Strips legacy config keys that the bundled DSH rejects — 0.2.x keys `z.never()`-removed in
+ * 0.3.0-rc.2 (or deprecated, such as `agent-loop.agents`) and the PTC execution-mode keys
+ * 0.4.0-rc.1 narrowed to their former defaults — from user `cordis.patch.yml` layers before launch.
  *
  * In DSH 0.2.x, editing any volatile setting (such as `agent-loop.maxParallelToolCalls`)
  * persisted inherited non-volatile defaults (`agent-loop.agents: []`) into the profile patch.
@@ -18,11 +19,16 @@ object ProfilePatchMigration {
         val changed: Boolean get() = removed.isNotEmpty()
     }
 
-    // Keys removed (`z.never()`) or deprecated (`agent-loop.agents`) in DSH 0.3.0-rc.2 across dsh-base / dsh-web-app rows.
+    // Keys removed (`z.never()`) or deprecated (`agent-loop.agents`) in DSH 0.3.0-rc.2 across
+    // dsh-base / dsh-web-app rows, plus the PTC keys 0.4.0-rc.1 accepts only at their former
+    // defaults (`executionMode: persistent-in-memory`, `scriptPersistence: false`,
+    // `replScoped: true`): scoped-repl is the only mode, so a non-default value a 0.3 user
+    // persisted would refuse startup, and stripping it lands on the same scoped-repl behavior.
     private val REMOVED_KEYS: Map<String, Set<String>> = mapOf(
         "agent-loop" to setOf("agents"),
         "tools" to setOf("mode", "maxParallelSubCalls"),
         "api-session-controller" to setOf("nativeOpen"),
+        "ptc-runtime" to setOf("executionMode", "scriptPersistence", "replScoped"),
     )
 
     private val GUEST_PATCH_PATHS = listOf(

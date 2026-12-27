@@ -242,4 +242,39 @@ class ProfilePatchMigrationTest {
             rootfs.deleteRecursively()
         }
     }
+
+    @Test fun stripsPtcExecutionModeKeysNarrowedIn04() {
+        val before = """
+            - id: ptc-runtime
+              config:
+                executionMode: vm-script
+                scriptPersistence: true
+                replScoped: false
+                timeoutMs: 60000
+            - id: agent-loop
+              config:
+                agents: []
+        """.trimIndent() + "\n"
+
+        val result = ProfilePatchMigration.migrateText(before)
+        assertEquals(
+            listOf(
+                "ptc-runtime.executionMode",
+                "ptc-runtime.scriptPersistence",
+                "ptc-runtime.replScoped",
+                "agent-loop.agents",
+            ),
+            result.removed,
+        )
+        assertEquals(
+            """
+            - id: ptc-runtime
+              config:
+                timeoutMs: 60000
+            - id: agent-loop
+            """.trimIndent() + "\n",
+            result.text,
+        )
+        assertFalse(ProfilePatchMigration.migrateText(result.text).changed)
+    }
 }
