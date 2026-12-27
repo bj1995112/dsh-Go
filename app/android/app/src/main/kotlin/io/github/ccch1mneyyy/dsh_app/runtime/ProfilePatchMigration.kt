@@ -2,6 +2,7 @@ package io.github.ccch1mneyyy.dsh_app.runtime
 
 import io.github.ccch1mneyyy.dsh_app.files.GuestFiles
 import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
 
 /**
@@ -64,6 +65,62 @@ object ProfilePatchMigration {
             }
         }
         return removed
+    }
+
+    // The published @ccch1mneyyy/dsh-media 0.4.0 caps its @deepseek-ai/dsh-* peer ranges below
+    // 0.4.0-0, so DSH 0.4.0-rc.1's compatibility check skips the installed bundle layer. The
+    // plugin code itself runs on 0.4 (the in-repo 0.4.1 only widens the ranges), but that
+    // release is not on npm, so heal the installed manifest in place before launch.
+    private const val MEDIA_PACKAGE = "@ccch1mneyyy/dsh-media"
+    private const val MEDIA_RANGE_SUFFIX = " || >=0.4.0-rc.1 <0.5.0-0"
+    private const val MEDIA_GUEST_MANIFEST =
+        "/root/.dsh/profiles/web/node_modules/@ccch1mneyyy/dsh-media/package.json"
+
+    /**
+     * Widens the installed dsh-media manifest's DSH ranges for 0.4. Returns true when the
+     * file was rewritten; a missing or already-migrated install is left untouched.
+     */
+    fun migrateMediaManifest(rootfs: File): Boolean {
+        val target = File(rootfs, MEDIA_GUEST_MANIFEST.removePrefix("/"))
+        val source = target.takeIf { it.isFile }
+            ?: GuestFiles.resolve(rootfs, MEDIA_GUEST_MANIFEST, PhoneStorage.GUEST_PATH)
+            ?: return false
+        val before = try {
+            source.readText()
+        } catch (_: Exception) {
+            return false
+        }
+        val migrated = migrateMediaManifestText(before) ?: return false
+        return try {
+            // canonicalFile follows the pnpm symlink so the real store file is rewritten.
+            SafeMode.writeAtomic(source.canonicalFile, migrated)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /** Pure manifest rewrite; null when [text] is not an unmigrated dsh-media manifest. */
+    fun migrateMediaManifestText(text: String): String? {
+        val manifest = try {
+            JSONObject(text)
+        } catch (_: Exception) {
+            return null
+        }
+        if (manifest.optString("name") != MEDIA_PACKAGE) return null
+        var changed = false
+        for (field in listOf("peerDependencies", "dependencies")) {
+            val deps = manifest.optJSONObject(field) ?: continue
+            for (name in deps.keys()) {
+                if (name != "@deepseek-ai/dsh" && !name.startsWith("@deepseek-ai/dsh-")) continue
+                val range = deps.optString(name)
+                if (range.isEmpty() || ">=0.4.0-rc.1" in range) continue
+                deps.put(name, range + MEDIA_RANGE_SUFFIX)
+                changed = true
+            }
+        }
+        if (!changed) return null
+        return manifest.toString(2).replace("\\/", "/") + "\n"
     }
 
     /** Pure migration over one `cordis.patch.yml` document, preserving comments and `!!js` tags. */

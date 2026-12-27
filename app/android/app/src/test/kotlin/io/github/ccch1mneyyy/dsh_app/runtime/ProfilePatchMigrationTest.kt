@@ -277,4 +277,34 @@ class ProfilePatchMigrationTest {
         )
         assertFalse(ProfilePatchMigration.migrateText(result.text).changed)
     }
+
+    @Test fun widensInstalledMediaManifestRangesForDsh04() {
+        val before = """
+            {
+              "name": "@ccch1mneyyy/dsh-media",
+              "version": "0.4.0",
+              "dependencies": {
+                "@deepseek-ai/dsh-home-paths": ">=0.3.0-alpha.1 <0.4.0-0",
+                "image-size": "2.0.2"
+              },
+              "peerDependencies": {
+                "@deepseek-ai/dsh-tools": ">=0.3.0-alpha.1 <0.4.0-0",
+                "@deepseek-ai/cordis": "^4.2.0-alpha.4"
+              }
+            }
+        """.trimIndent()
+        val migrated = ProfilePatchMigration.migrateMediaManifestText(before)
+        assertNotNull(migrated)
+        assertTrue(migrated!!.contains("\">=0.3.0-alpha.1 <0.4.0-0 || >=0.4.0-rc.1 <0.5.0-0\""))
+        // Non-DSH ranges stay untouched; second run is a no-op.
+        assertTrue(migrated.contains("\"image-size\": \"2.0.2\""))
+        assertTrue(migrated.contains("\"@deepseek-ai/cordis\": \"^4.2.0-alpha.4\""))
+        assertNull(ProfilePatchMigration.migrateMediaManifestText(migrated))
+        // Other packages are never rewritten.
+        assertNull(
+            ProfilePatchMigration.migrateMediaManifestText(
+                before.replace("@ccch1mneyyy/dsh-media", "@other/plugin"),
+            ),
+        )
+    }
 }

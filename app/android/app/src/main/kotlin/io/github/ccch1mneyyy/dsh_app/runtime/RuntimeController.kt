@@ -771,6 +771,9 @@ class RuntimeController private constructor(private val app: Context) : DshProce
                     if (migrated.isNotEmpty()) {
                         log("[dsh-app] migrated deprecated DSH 0.3 config key(s): ${migrated.joinToString(", ")}", "system")
                     }
+                    if (ProfilePatchMigration.migrateMediaManifest(installer.rootfs)) {
+                        log("[dsh-app] widened installed dsh-media DSH ranges for 0.4", "system")
+                    }
                     bootProfile = try {
                         LastKnownGood.read(installer.rootfs)
                     } catch (_: Exception) {
