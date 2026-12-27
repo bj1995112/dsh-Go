@@ -11517,6 +11517,8 @@
   "mediaInstallTitle": "图像与视频",
   "mediaInstallBody": "这台主机还没有图像与视频插件",
   "mediaInstallAction": "在此主机上安装",
+  "mediaHealRestartBody": "已修复插件的兼容声明，重启引擎后生效；若仍不显示，点下方按钮用内置版覆盖安装",
+  "mediaHealFailedBody": "插件已安装但与当前引擎不兼容，自动修复失败；点下方按钮用内置版覆盖安装",
   "mediaUnavailableTitle": "生成模式不可用",
   "mediaUnavailableBody": "这台主机的图像与视频插件版本不兼容。仍可直接在对话里描述想要的画面。",
   "mediaUnavailableAction": "管理插件",
