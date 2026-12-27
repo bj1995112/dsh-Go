@@ -1010,11 +1010,11 @@
     },
     "dsh-client-ui-input-trigger.diff": {
       "0.3.0-rc.2": {
-        "node_modules/@deepseek-ai/dsh-client-ui-input-trigger/lib/client.js": {
+        "node_modules/@deepseek-ai/dsh-client-input-trigger/lib/client.js": {
           "after": "e32144fc077d60c5a83a6e076caa55002cfd37058a6a4333dc55d34381443099",
           "before": "afb3114bd869aaae46f1f4e2e17b1d69218211ec683972968339b559f39ba42b"
         },
-        "node_modules/@deepseek-ai/dsh-client-ui-input-trigger/src/client/controller.ts": {
+        "node_modules/@deepseek-ai/dsh-client-input-trigger/src/client/controller.ts": {
           "after": "32230474fd2f43fb54d81898b51cb9abf00f908c0fc526f7325832466abb0264",
           "before": "d20911dd24c119ce311a9eb08412dc2060087f1ca32cbad18ecd4b91736c84bb"
         }
