@@ -25115,16 +25115,18 @@ abstract class L10n {
   /// **'子代理控制工具'**
   String get featuresModuleSubagentControl;
 
-  /// No description provided for @featuresModuleWorkflow.
-  ///
-  /// In zh, this message translates to:
-  /// **'工作流工具'**
-  String get featuresModuleWorkflow;
-
   /// No description provided for @featuresModulePluginManager.
   ///
   /// In zh, this message translates to:
   /// **'插件管理工具'**
+  String get featuresModulePluginManager;
+
+  /// No description provided for @featuresModulePluginMarket.
+  ///
+  /// In zh, this message translates to:
+  /// **'插件市场工具'**
+  String get featuresModulePluginMarket;
+
   /// No description provided for @featuresModuleToolRegistryPtc.
   ///
   /// In zh, this message translates to:
@@ -25142,20 +25144,6 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'进度更新'**
   String get featuresModuleProgressUpdates;
-
-  String get featuresModulePluginManager;
-
-  /// No description provided for @featuresModulePluginMarket.
-  ///
-  /// In zh, this message translates to:
-  /// **'插件市场工具'**
-  String get featuresModulePluginMarket;
-
-  /// No description provided for @featuresModuleToolCalls.
-  ///
-  /// In zh, this message translates to:
-  /// **'工具调用方式'**
-  String get featuresModuleToolCalls;
 
   /// No description provided for @featuresModuleTerminal.
   ///
@@ -34535,6 +34523,12 @@ abstract class L10n {
   /// **'这台主机还没有图像与视频插件'**
   String get mediaInstallBody;
 
+  /// No description provided for @mediaInstallAction.
+  ///
+  /// In zh, this message translates to:
+  /// **'在此主机上安装'**
+  String get mediaInstallAction;
+
   /// No description provided for @mediaHealRestartBody.
   ///
   /// In zh, this message translates to:
@@ -34546,12 +34540,6 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'插件已安装但与当前引擎不兼容，自动修复失败；点下方按钮用内置版覆盖安装'**
   String get mediaHealFailedBody;
-
-  /// No description provided for @mediaInstallAction.
-  ///
-  /// In zh, this message translates to:
-  /// **'在此主机上安装'**
-  String get mediaInstallAction;
 
   /// No description provided for @mediaUnavailableTitle.
   ///
@@ -41080,18 +41068,6 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'工作树工具'**
   String get pluginConfigNameWorktreeTools;
-
-  /// No description provided for @pluginConfigNameRalphWorkflow.
-  ///
-  /// In zh, this message translates to:
-  /// **'工作流引擎'**
-  String get pluginConfigNameRalphWorkflow;
-
-  /// No description provided for @pluginConfigNameRalphTools.
-  ///
-  /// In zh, this message translates to:
-  /// **'Ralph 工具'**
-  String get pluginConfigNameRalphTools;
 
   /// No description provided for @plugInputRequired.
   ///
