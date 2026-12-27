@@ -11,11 +11,16 @@ name: Build APK (fork)
 on:
   push:
     branches: [custom]
-    paths: ['.github/workflows/build-apk-fork.yml']
+    paths-ignore: ['.github/**', '**.md']
   workflow_dispatch:
+    inputs:
+      release:
+        description: Publish a GitHub Release after a successful build
+        type: boolean
+        default: true
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: build-apk-fork
@@ -40,6 +45,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+          fetch-depth: 0
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -203,3 +209,43 @@ jobs:
             ${{ steps.assets.outputs.out }}/SHA256SUMS
           if-no-files-found: error
           retention-days: 14
+
+      # Versioning: v<upstream version>-custom.<n>. The upstream version comes
+      # from app/pubspec.yaml; n increments per custom release of that version
+      # (own changes included) and resets to 1 on a new upstream version.
+      - name: Publish the GitHub Release
+        if: github.event_name != 'workflow_dispatch' || inputs.release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^version:[[:space:]]*\([^+[:space:]]*\).*/\1/p' app/pubspec.yaml)
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/tags?per_page=100" --jq '.[].name' \
+            | sed -n "s/^v${version}-custom\.\([0-9][0-9]*\)$/\1/p" \
+            | sort -n | tail -1)
+          n=$(( ${latest:-0} + 1 ))
+          tag="v${version}-custom.${n}"
+          echo "Publishing $tag"
+          git fetch --no-tags origin main >/dev/null 2>&1 || true
+          own=$(git log --no-merges --pretty='- %s' origin/main..HEAD 2>/dev/null | head -30 || true)
+          {
+            echo "dsh-Go custom build (fork of ccch1mneyyy/dsh-Go, custom branch)."
+            echo
+            echo "- Upstream version: $version"
+            echo "- arm64 release APK, no companion pack"
+            echo "- Signed with the fork owner's own key: first install requires uninstalling the official build (back up data first); later custom builds upgrade in place and keep data"
+            echo "- Verify the download with SHA256SUMS"
+            if [ -n "$own" ]; then
+              echo
+              echo "Custom changes vs upstream:"
+              echo "$own"
+            fi
+          } > release-notes.md
+          gh release create "$tag" \
+            "${{ steps.assets.outputs.out }}/${{ steps.assets.outputs.apk }}" \
+            "${{ steps.assets.outputs.out }}/SHA256SUMS" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "dsh-Go $tag" \
+            --notes-file release-notes.md
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json url --jq .url
