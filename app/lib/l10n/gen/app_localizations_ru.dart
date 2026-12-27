@@ -14831,6 +14831,15 @@ class L10nRu extends L10n {
   String get featuresModuleWorkflow => 'Инструмент сценариев';
 
   @override
+  @override
+  String get featuresModuleToolRegistryPtc => 'Выполнение инструментов PTC';
+
+  @override
+  String get featuresModuleToolRegistryNative => 'Нативное выполнение инструментов';
+
+  @override
+  String get featuresModuleProgressUpdates => 'Обновления прогресса';
+
   String get featuresModulePluginManager => 'Управление плагинами';
 
   @override
@@ -20418,6 +20427,12 @@ class L10nRu extends L10n {
 
   @override
   String get mediaInstallBody => 'На этом хосте ещё нет плагина изображений и видео';
+
+  @override
+  String get mediaHealRestartBody => 'The plugin\'s compatibility declaration was repaired; restart the engine to apply it. If it still doesn\'t appear, tap below to reinstall the bundled copy';
+
+  @override
+  String get mediaHealFailedBody => 'The plugin is installed but incompatible with this engine and auto-repair failed; tap below to reinstall the bundled copy';
 
   @override
   String get mediaInstallAction => 'Установить на этот хост';
