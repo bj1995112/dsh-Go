@@ -1,0 +1,73 @@
+# Fork-only upstream sync.
+#
+# Runs daily on the custom branch (the fork's default branch, which is where
+# scheduled workflows execute). It mirrors upstream main into this fork's
+# main branch, merges upstream main into custom (the owner's modifications
+# live here), and dispatches the APK build only when the app version changed.
+# A merge conflict fails the run instead of guessing; fix it manually.
+name: Sync upstream
+
+on:
+  schedule:
+    # 03:00 Asia/Shanghai
+    - cron: '0 19 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: sync-upstream
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Sync upstream into custom
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out custom with full history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: custom
+          fetch-depth: 0
+
+      - name: Merge upstream and dispatch build on version change
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git remote add upstream https://github.com/ccch1mneyyy/dsh-Go.git
+          git fetch upstream main
+          git fetch origin main
+
+          old_version="$(grep -m1 '^version:' app/pubspec.yaml | awk '{print $2}')"
+          echo "Current version: $old_version"
+
+          # Keep main a pure mirror of upstream (fast-forward only).
+          if [ "$(git rev-parse origin/main)" != "$(git rev-parse upstream/main)" ]; then
+            git push origin upstream/main:main
+            echo "main mirror updated to $(git rev-parse --short upstream/main)"
+          else
+            echo "main mirror already up to date"
+          fi
+
+          if git merge-base --is-ancestor upstream/main HEAD; then
+            echo "custom already contains upstream/main; nothing to merge"
+            exit 0
+          fi
+
+          git merge --no-edit upstream/main
+          new_version="$(grep -m1 '^version:' app/pubspec.yaml | awk '{print $2}')"
+          echo "Version after merge: $new_version"
+          git push origin HEAD:custom
+
+          if [ "$new_version" != "$old_version" ]; then
+            echo "Version changed $old_version -> $new_version; dispatching APK build"
+            gh workflow run build-apk-fork.yml --ref custom
+          else
+            echo "Version unchanged; skipping APK build"
+          fi

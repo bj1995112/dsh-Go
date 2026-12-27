@@ -10,7 +10,7 @@ name: Build APK (fork)
 
 on:
   push:
-    branches: [build-apk]
+    branches: [custom]
     paths: ['.github/workflows/build-apk-fork.yml']
   workflow_dispatch:
 
