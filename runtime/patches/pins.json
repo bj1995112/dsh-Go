@@ -497,7 +497,7 @@
       },
       "0.4.0-rc.1": {
         "node_modules/@deepseek-ai/dsh-agent-preset/lib/index.js": {
-          "after": "b0ac18729d657e3d8a3c7e367471f70524bd397c425b358a469374a94c428dbf",
+          "after": "523c7af870bad046cfdff6526756089a0f27104433284d99078eab8a0ab117dd",
           "before": "23cd2dd62ac3b27522a2d377e14b5a93f80c2189e733937dcdd02b73a6d3d1da"
         }
       }
