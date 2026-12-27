@@ -13668,6 +13668,15 @@ class L10nKo extends L10n {
   String get featuresModuleWorkflow => '워크플로 도구';
 
   @override
+  @override
+  String get featuresModuleToolRegistryPtc => 'PTC 도구 실행';
+
+  @override
+  String get featuresModuleToolRegistryNative => '네이티브 도구 실행';
+
+  @override
+  String get featuresModuleProgressUpdates => '진행 상황 업데이트';
+
   String get featuresModulePluginManager => '플러그인 관리 도구';
 
   @override
@@ -18844,6 +18853,12 @@ class L10nKo extends L10n {
 
   @override
   String get mediaInstallBody => '이 호스트에 아직 이미지 및 동영상 플러그인이 없어요';
+
+  @override
+  String get mediaHealRestartBody => 'The plugin\'s compatibility declaration was repaired; restart the engine to apply it. If it still doesn\'t appear, tap below to reinstall the bundled copy';
+
+  @override
+  String get mediaHealFailedBody => 'The plugin is installed but incompatible with this engine and auto-repair failed; tap below to reinstall the bundled copy';
 
   @override
   String get mediaInstallAction => '이 호스트에 설치';
