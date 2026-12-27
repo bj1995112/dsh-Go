@@ -139,6 +139,12 @@ jobs:
         with:
           gradle-version: ${{ env.GRADLE_VERSION }}
 
+      - name: Cache the Gradle wrapper distribution
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.gradle/wrapper
+          key: gradle-wrapper-${{ runner.os }}-${{ env.GRADLE_VERSION }}
+
       - name: Generate the Gradle wrapper
         working-directory: app/android
         run: gradle wrapper --gradle-version "$GRADLE_VERSION" --distribution-type all
