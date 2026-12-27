@@ -99,7 +99,6 @@
   "featuresModuleCordis": "Herramienta de consulta de API de plugins",
   "featuresModuleSubagent": "Herramienta de delegación a subagentes",
   "featuresModuleSubagentControl": "Herramienta de control de subagentes",
-  "featuresModuleWorkflow": "Herramienta de flujos de trabajo",
   "featuresModulePluginManager": "Herramienta de gestión de plugins",
   "featuresModulePluginMarket": "Herramienta del mercado de plugins",
   "featuresModuleToolCalls": "Estilo de llamada a herramientas",

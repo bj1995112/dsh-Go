@@ -637,7 +637,7 @@ final drawerScopeProvider = Provider<DrawerScope?>((ref) {
               (!claimed.contains(s.sessionId) &&
                   externalUnindexed.contains(s.sessionId) &&
                   s.cwd != null &&
-                  sameWorkspacePath(s.cwd!, workspace!.path))))
+                  registry.directoriesOf(workspace!).any((dir) => sameWorkspacePath(s.cwd!, dir))))
         s,
   ];
   final botOwned = ref.watch(dsBotOwnedSessionsProvider);

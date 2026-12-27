@@ -37,7 +37,6 @@ Map<String, String> get _moduleNames => {
   '@deepseek-ai/dsh-tool-cordis': appL10n.featuresModuleCordis,
   '@deepseek-ai/dsh-tool-subagent': appL10n.featuresModuleSubagent,
   '@deepseek-ai/dsh-tool-subagent-control': appL10n.featuresModuleSubagentControl,
-  '@deepseek-ai/dsh-tool-workflow': appL10n.featuresModuleWorkflow,
   '@deepseek-ai/dsh-plugin-manager/tools': appL10n.featuresModulePluginManager,
   '@deepseek-ai/dsh-plugin-market/tools': appL10n.featuresModulePluginMarket,
   '@deepseek-ai/dsh-agent-tool-presentation': appL10n.featuresModuleToolCalls,

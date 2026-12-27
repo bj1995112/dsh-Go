@@ -99,7 +99,6 @@
   "featuresModuleCordis": "플러그인 API 조회 도구",
   "featuresModuleSubagent": "서브 에이전트 위임 도구",
   "featuresModuleSubagentControl": "서브 에이전트 제어 도구",
-  "featuresModuleWorkflow": "워크플로 도구",
   "featuresModulePluginManager": "플러그인 관리 도구",
   "featuresModulePluginMarket": "플러그인 마켓 도구",
   "featuresModuleToolCalls": "도구 호출 방식",

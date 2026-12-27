@@ -250,6 +250,7 @@ String? readWorkspaceVersion(Workspace workspace) {
         utf8.encode(
           jsonEncode([
             workspace.workspaceId,
+            workspace.defaultEnvironmentId,
             workspace.path,
             workspace.updatedAt?.millisecondsSinceEpoch,
             [...workspace.sessionIds]..sort(),

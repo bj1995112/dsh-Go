@@ -99,7 +99,6 @@
   "featuresModuleCordis": "Инструмент поиска API плагинов",
   "featuresModuleSubagent": "Делегирование субагентам",
   "featuresModuleSubagentControl": "Управление субагентами",
-  "featuresModuleWorkflow": "Инструмент сценариев",
   "featuresModulePluginManager": "Управление плагинами",
   "featuresModulePluginMarket": "Инструмент каталога плагинов",
   "featuresModuleToolCalls": "Способ вызова инструментов",

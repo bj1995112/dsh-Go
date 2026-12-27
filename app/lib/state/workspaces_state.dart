@@ -43,6 +43,7 @@ class WorkspacesState {
   const WorkspacesState({
     this.status = WorkspacesStatus.offline,
     this.workspaces = const [],
+    this.environments = const {},
     this.pinnedSessionIds = const [],
     this.archivedSessionIds = const [],
   });
@@ -51,6 +52,18 @@ class WorkspacesState {
 
   /// Registry order (newest first unless reordered elsewhere).
   final List<Workspace> workspaces;
+
+  /// Saved environments by id (DSH 0.4 multi-directory model); empty on
+  /// older Hosts, where a Workspace's [Workspace.path] is its only folder.
+  final Map<String, WorkspaceEnvironment> environments;
+
+  /// All directories of [w], main first: its default environment's
+  /// resources on a 0.4 Host, else just [Workspace.path].
+  List<String> directoriesOf(Workspace w) {
+    final env = environments[w.defaultEnvironmentId];
+    final dirs = env?.directories ?? const <String>[];
+    return dirs.isEmpty ? [if (w.path.isNotEmpty) w.path] : dirs;
+  }
 
   /// Pinned conversations, most recently pinned first.
   final List<String> pinnedSessionIds;
@@ -69,11 +82,13 @@ class WorkspacesState {
   WorkspacesState copyWith({
     WorkspacesStatus? status,
     List<Workspace>? workspaces,
+    Map<String, WorkspaceEnvironment>? environments,
     List<String>? pinnedSessionIds,
     List<String>? archivedSessionIds,
   }) => WorkspacesState(
     status: status ?? this.status,
     workspaces: workspaces ?? this.workspaces,
+    environments: environments ?? this.environments,
     pinnedSessionIds: pinnedSessionIds ?? this.pinnedSessionIds,
     archivedSessionIds: archivedSessionIds ?? this.archivedSessionIds,
   );
@@ -85,6 +100,7 @@ class WorkspacesState {
 /// replies, and a removed workspace never comes back from late data.
 class WorkspacesController extends Notifier<WorkspacesState> {
   final Map<String, Workspace> _rows = {};
+  final Map<String, WorkspaceEnvironment> _environments = {};
   List<String> _order = const [];
   final Set<String> _removed = {};
   DshClient? _client;
@@ -94,6 +110,7 @@ class WorkspacesController extends Notifier<WorkspacesState> {
   WorkspacesState build() {
     final r = ref;
     _rows.clear();
+    _environments.clear();
     _order = const [];
     _removed.clear();
     final conn = r.watch(readListLiveConnectionProvider);
@@ -118,6 +135,9 @@ class WorkspacesController extends Notifier<WorkspacesState> {
       _rows
         ..clear()
         ..addEntries(full.workspaces.map((w) => MapEntry(w.workspaceId, w)));
+      _environments
+        ..clear()
+        ..addEntries(full.environments.map((e) => MapEntry(e.environmentId, e)));
       _order = [for (final w in full.workspaces) w.workspaceId];
       _emit(status: WorkspacesStatus.ready, pinned: full.pinnedSessionIds, archived: full.archivedSessionIds);
       return;
@@ -133,6 +153,20 @@ class WorkspacesController extends Notifier<WorkspacesState> {
         return _emit(pinned: pinnedSessionIds);
       case WorkspaceArchivedUpdate(:final archivedSessionIds):
         return _emit(archived: archivedSessionIds);
+      case WorkspaceEnvironmentUpdate(:final environment):
+        _environments[environment.environmentId] = environment;
+        // The row's `path` is the environment's main directory; keep it in
+        // step even if the Host sends no workspace upsert with this frame.
+        final main = environment.mainDirectory;
+        if (main != null) {
+          for (final w in _rows.values.toList()) {
+            if (w.defaultEnvironmentId == environment.environmentId && w.path != main) {
+              _rows[w.workspaceId] = w.copyWith(path: main, updatedAt: environment.updatedAt);
+            }
+          }
+        }
+      case WorkspaceEnvironmentRemoved(:final environmentId):
+        _environments.remove(environmentId);
       default:
         return;
     }
@@ -170,6 +204,7 @@ class WorkspacesController extends Notifier<WorkspacesState> {
     final next = state.copyWith(
       status: status,
       workspaces: ordered,
+      environments: Map.of(_environments),
       pinnedSessionIds: pinned,
       archivedSessionIds: archived,
     );
@@ -178,8 +213,10 @@ class WorkspacesController extends Notifier<WorkspacesState> {
 
   DshClient get _requireClient => _client ?? (throw const DshTransportException('not connected'));
 
-  /// Registers [path] (an existing absolute folder) or returns the workspace
-  /// that already has it.
+  /// Registers [path] (an existing absolute folder) as a workspace whose
+  /// default environment starts there, or returns the workspace the Host
+  /// already has for it. In 0.4 `path` alone is not an identity: another
+  /// workspace may share the same main directory.
   Future<Workspace> add(String path) async {
     final r = ref;
     final result = await _requireClient.createWorkspace(path);

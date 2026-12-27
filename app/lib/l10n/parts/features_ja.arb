@@ -99,7 +99,6 @@
   "featuresModuleCordis": "プラグインAPI照会ツール",
   "featuresModuleSubagent": "サブエージェント委任ツール",
   "featuresModuleSubagentControl": "サブエージェント制御ツール",
-  "featuresModuleWorkflow": "ワークフローツール",
   "featuresModulePluginManager": "プラグイン管理ツール",
   "featuresModulePluginMarket": "プラグインマーケットツール",
   "featuresModuleToolCalls": "ツール呼び出し方式",

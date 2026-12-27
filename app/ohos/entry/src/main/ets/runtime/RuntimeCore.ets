@@ -368,11 +368,13 @@ class ChildKeyStart {
   }
 }
 
-// Keys removed (`z.never()`) or deprecated (`agent-loop.agents`) in DSH 0.3.0-rc.2 across dsh-base / dsh-web-app rows.
+// Keys removed (`z.never()`) or deprecated (`agent-loop.agents`) in DSH 0.3.0-rc.2 across dsh-base / dsh-web-app rows,
+// plus the PTC execution-mode keys 0.4.0-rc.1 narrowed to their former defaults (scoped-repl only).
 const REMOVED_PATCH_KEYS: Map<string, Set<string>> = new Map<string, Set<string>>([
   ['agent-loop', new Set<string>(['agents'])],
   ['tools', new Set<string>(['mode', 'maxParallelSubCalls'])],
-  ['api-session-controller', new Set<string>(['nativeOpen'])]
+  ['api-session-controller', new Set<string>(['nativeOpen'])],
+  ['ptc-runtime', new Set<string>(['executionMode', 'scriptPersistence', 'replScoped'])]
 ]);
 
 const BLOCK_SCALAR_HEADER: RegExp = /^[|>](?:[+-]?[1-9]?|[1-9][+-]?)(?:\s+#.*)?$/;
@@ -608,7 +610,7 @@ function migrateJsonProfilePatch(text: string): ProfilePatchMigrationResult | nu
   return new ProfilePatchMigrationResult(serialized, removed);
 }
 
-/** Strips legacy DSH 0.2.x config keys removed (`z.never()`) or deprecated (`agent-loop.agents`) in DSH 0.3.0-rc.2 while keeping comments and `!!js`. */
+/** Strips legacy config keys removed in DSH 0.3.0-rc.2 / narrowed in 0.4.0-rc.1 while keeping comments and `!!js`. */
 export function migrateLegacyProfilePatch(text: string): ProfilePatchMigrationResult {
   let mentionsTarget = false;
   REMOVED_PATCH_KEYS.forEach((_keys: Set<string>, id: string): void => {

@@ -60,7 +60,5 @@
   "pluginConfigNameTerminalPwsh": "PowerShell terminal",
   "pluginConfigNameTerminalTools": "Terminal tools",
   "pluginConfigNameWorktree": "Worktree manager",
-  "pluginConfigNameWorktreeTools": "Worktree tools",
-  "pluginConfigNameRalphWorkflow": "Workflow engine",
-  "pluginConfigNameRalphTools": "Ralph tools"
+  "pluginConfigNameWorktreeTools": "Worktree tools"
 }

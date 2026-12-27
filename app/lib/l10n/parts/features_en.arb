@@ -99,7 +99,6 @@
   "featuresModuleCordis": "Plugin API lookup tool",
   "featuresModuleSubagent": "Subagent delegation tool",
   "featuresModuleSubagentControl": "Subagent control tool",
-  "featuresModuleWorkflow": "Workflow tool",
   "featuresModulePluginManager": "Plugin management tool",
   "featuresModulePluginMarket": "Plugin marketplace tool",
   "featuresModuleToolCalls": "Tool call style",
