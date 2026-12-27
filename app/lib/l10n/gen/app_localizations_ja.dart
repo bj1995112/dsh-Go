@@ -13638,9 +13638,11 @@ class L10nJa extends L10n {
   String get featuresModuleSubagentControl => 'サブエージェント制御ツール';
 
   @override
-  String get featuresModuleWorkflow => 'ワークフローツール';
+  String get featuresModulePluginManager => 'プラグイン管理ツール';
 
   @override
+  String get featuresModulePluginMarket => 'プラグインマーケットツール';
+
   @override
   String get featuresModuleToolRegistryPtc => 'PTC ツール実行';
 
@@ -13649,14 +13651,6 @@ class L10nJa extends L10n {
 
   @override
   String get featuresModuleProgressUpdates => '進捗更新';
-
-  String get featuresModulePluginManager => 'プラグイン管理ツール';
-
-  @override
-  String get featuresModulePluginMarket => 'プラグインマーケットツール';
-
-  @override
-  String get featuresModuleToolCalls => 'ツール呼び出し方式';
 
   @override
   String get featuresModuleTerminal => '永続ターミナルサービス';
@@ -18824,13 +18818,15 @@ class L10nJa extends L10n {
   String get mediaInstallBody => 'このホストには画像と動画プラグインがまだ入っていません';
 
   @override
-  String get mediaHealRestartBody => 'The plugin\'s compatibility declaration was repaired; restart the engine to apply it. If it still doesn\'t appear, tap below to reinstall the bundled copy';
-
-  @override
-  String get mediaHealFailedBody => 'The plugin is installed but incompatible with this engine and auto-repair failed; tap below to reinstall the bundled copy';
-
-  @override
   String get mediaInstallAction => 'このホストにインストール';
+
+  @override
+  String get mediaHealRestartBody =>
+      'The plugin\'s compatibility declaration was repaired; restart the engine to apply it. If it still doesn\'t appear, tap below to reinstall the bundled copy';
+
+  @override
+  String get mediaHealFailedBody =>
+      'The plugin is installed but incompatible with this engine and auto-repair failed; tap below to reinstall the bundled copy';
 
   @override
   String get mediaUnavailableTitle => '生成モードを利用できません';
@@ -22442,12 +22438,6 @@ class L10nJa extends L10n {
 
   @override
   String get pluginConfigNameWorktreeTools => 'Worktree ツール';
-
-  @override
-  String get pluginConfigNameRalphWorkflow => 'ワークフローエンジン';
-
-  @override
-  String get pluginConfigNameRalphTools => 'Ralph ツール';
 
   @override
   String get plugInputRequired => 'この項目を入力してください';
