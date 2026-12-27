@@ -165,7 +165,13 @@ void main() {
     expect(window.data, [255]);
     await client.rpc.call('workspaceFiles/readBytes', {..._file, 'offset': 1, 'length': 1});
     expect(opens, hasLength(2));
-    expect(opens.first, {'payload': {'args': _file}});
+    // The fake Host is 0.2.1: legacy bare path, but the absolute one the
+    // stat resolved.
+    expect(opens.first, {
+      'payload': {
+        'args': {'workspaceFileScopeId': 's', 'path': '/folder/report.bin'},
+      },
+    });
     expect(host.rpcMethods.where((m) => m == 'harness.remote.transfer.close'), hasLength(2));
     expect(host.calls.where((c) => c.$1 == 'workspaceFiles/readBytes'), hasLength(2));
   });
@@ -229,7 +235,7 @@ void main() {
       expect(constantTimeEquals(await file.readAsBytes(), source), isTrue);
       expect(progress, [0, step, step * 2, source.length]);
       expect(requests, [
-        {'sessionId': 's', 'path': 'report.bin', if (large) 'chunkBytes': _mib},
+        {'sessionId': 's', 'path': '/folder/report.bin', if (large) 'chunkBytes': _mib},
         for (var i = 0; i < 3; i++) {'transferId': _transfer, 'index': i},
         {'transferId': _transfer},
       ]);

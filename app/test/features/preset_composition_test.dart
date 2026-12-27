@@ -161,6 +161,39 @@ void main() {
     });
   });
 
+  test('a saved tool-presentation row migrates to its registry row', () {
+    final c = PresetComposition.parse('''
+- id: tool-presentation
+  name: '@deepseek-ai/dsh-agent-tool-presentation'
+  config:
+    mode: ptc
+- id: selector
+  name: '@deepseek-ai/dsh-agent-tool-presentation'
+  disabled: true
+  config: {mode: native, allow: [web_search]}
+- id: no-mode
+  name: '@deepseek-ai/dsh-agent-tool-presentation'
+- id: already
+  name: '@deepseek-ai/dsh-tool-registry-ptc'
+''');
+    final byId = {for (final r in c.rows) r.id: r};
+    expect(byId['tool-presentation']!.module, '@deepseek-ai/dsh-tool-registry-ptc');
+    expect(byId['tool-presentation']!.label, 'PTC 工具执行');
+    expect(byId['selector']!.module, '@deepseek-ai/dsh-tool-registry-native');
+    expect(byId['selector']!.disabled, isTrue);
+    // mode had no default: a row without one was already invalid, kept as is.
+    expect(byId['no-mode']!.module, '@deepseek-ai/dsh-agent-tool-presentation');
+    final yaml = c.render(enabled: c.enabled);
+    expect(yaml, isNot(contains('mode:')));
+    final rows = <Object?, dynamic>{for (final r in _load(yaml)! as List) (r as Map)['id']: r};
+    expect(rows['tool-presentation'], {'id': 'tool-presentation', 'name': '@deepseek-ai/dsh-tool-registry-ptc'});
+    expect(rows['selector']['config'], {
+      'allow': ['web_search'],
+    });
+    // Idempotent: parsing the migrated document changes nothing.
+    expect(PresetComposition.parse(yaml).render(enabled: c.enabled), yaml);
+  });
+
   test('ids', () {
     expect(presetIdFromName('Code Review!'), 'code-review');
     expect(presetIdFromName('代码审查'), isNull);

@@ -4,8 +4,7 @@
 /// `workspaceFiles` service (`@deepseek-ai/dsh-api-workspace-files`):
 ///
 /// * `workspaceFiles/list` — a directory's direct children (workspace-scoped;
-///   the root is `.` or the Session's absolute cwd, never the empty string,
-///   which the Host refuses with `gateway/bad-request`);
+///   the root is the Session's absolute cwd);
 /// * `workspaceFiles/read` — one page of a UTF-8 text file (1-based line
 ///   window, at most `maxLines` = 5000 lines and 2 MiB per page);
 /// * `workspaceFiles/readBytes` with a `range` — one byte window;
@@ -16,13 +15,18 @@
 /// Searching the workspace by name goes through `fileReferences/list`
 /// (references_api.dart), as the `@` completion does.
 ///
-/// Paths are absolute or relative to the Session's workspace root.
+/// Paths are absolute (DSH 0.4 refuses anything else with
+/// `gateway/bad-request`): a caller holding a workspace-relative path joins
+/// it onto the Session's cwd/workspace root first. On a known pre-0.4 Host
+/// the wire falls back to the legacy bare `path`, which also accepts
+/// relative paths (see `workspaceFileWireArgs`).
 library;
 
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'endpoint_compat.dart';
 import 'errors.dart';
 import 'json.dart';
 import 'session_api.dart';
@@ -191,10 +195,10 @@ final class DshWorkspaceWatchChange extends DshWorkspaceWatchFrame {
 const int workspaceMaxPageLines = 5000;
 
 extension DshWorkspaceApi on DshClient {
-  /// `workspaceFiles/list`; [path] '' means the workspace root.
+  /// `workspaceFiles/list` of the absolute directory [path] (the Session's
+  /// cwd for the workspace root).
   Future<DshWorkspaceListing> listWorkspace(String sessionId, String path) async {
-    final wire = path.isEmpty ? '.' : path;
-    final value = await rpc.call('workspaceFiles/list', {'workspaceFileScopeId': sessionId, 'path': wire});
+    final value = await rpc.call('workspaceFiles/list', workspaceFileArgs(sessionId, path));
     return DshWorkspaceListing.fromJson(value, fallbackPath: path);
   }
 
@@ -205,8 +209,7 @@ extension DshWorkspaceApi on DshClient {
   /// line is enough).
   Future<DshWorkspaceText> readWorkspaceText(String sessionId, String path, {int offset = 1, int limit = 500}) async {
     final value = await rpc.call('workspaceFiles/read', {
-      'workspaceFileScopeId': sessionId,
-      'path': path,
+      ...workspaceFileArgs(sessionId, path),
       'range': {'offset': offset, 'limit': limit.clamp(1, workspaceMaxPageLines)},
     });
     return DshWorkspaceText.fromJson(value, offset: offset);
@@ -222,8 +225,7 @@ extension DshWorkspaceApi on DshClient {
   }) async {
     final map = asMapOrEmpty(
       await rpc.call('workspaceFiles/readBytes', {
-        'workspaceFileScopeId': sessionId,
-        'path': path,
+        ...workspaceFileArgs(sessionId, path),
         'options': {
           'range': {'offset': offset, 'length': length},
         },
@@ -239,7 +241,7 @@ extension DshWorkspaceApi on DshClient {
     );
   }
 
-  /// `workspaceFiles/changes` for one file or directory ('' = the root).
+  /// `workspaceFiles/changes` for one absolute file or directory path.
   ///
   /// Opens on the current link and again on every new link generation (each
   /// opening starts with [DshWorkspaceWatchReady]); it never starts a
@@ -248,7 +250,6 @@ extension DshWorkspaceApi on DshClient {
   /// watching, `workspace-file/not-found`, …) arrives as an error and ends
   /// the stream.
   Stream<DshWorkspaceWatchFrame> watchWorkspace(String sessionId, String path) {
-    final wire = path.isEmpty ? '.' : path;
     late final StreamController<DshWorkspaceWatchFrame> out;
     StreamSubscription<Object?>? generations;
     StreamSubscription<Object?>? items;
@@ -257,7 +258,7 @@ extension DshWorkspaceApi on DshClient {
     void open() {
       if (stopped) return;
       unawaited(items?.cancel());
-      final stream = mux.open('workspaceFiles/changes', {'workspaceFileScopeId': sessionId, 'path': wire});
+      final stream = mux.open('workspaceFiles/changes', workspaceFileArgs(sessionId, path));
       var hadError = false;
       items = stream.items.listen(
         (item) {

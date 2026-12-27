@@ -15,7 +15,8 @@ import 'connection_state.dart';
 import 'sessions_state.dart';
 
 /// The Host calls behind the 文件 page and the file previews. [path] is
-/// absolute or relative to the workspace root ('' is the root).
+/// absolute ([workspaceHostPath] joins a relative path onto the root);
+/// only a pre-0.4 Host still resolves a relative one itself.
 abstract interface class WorkspaceSource {
   Future<DshWorkspaceListing> list(String path);
 
@@ -69,7 +70,9 @@ final workspaceSourceProvider = Provider.autoDispose.family<WorkspaceSource?, St
 });
 
 /// The conversation's working directory — the root the Host lists — when the
-/// app knows it. Null: paths stay relative to it, which the Host resolves.
+/// app knows it. Null: paths stay relative, which only a pre-0.4 Host
+/// resolves; on 0.4 the call fails until the root is known and the
+/// directory controller rebuilds with the absolute path.
 final workspaceRootProvider = Provider.autoDispose.family<String?, String>((ref, sessionId) {
   // Only what the app already has is asked: starting the conversation list
   // or a chat here would open the Host's streams.

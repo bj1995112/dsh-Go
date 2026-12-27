@@ -171,7 +171,7 @@ export function mountDshPeer(ctx, { getPeers, wanted, skips = () => false, peerD
       tell(asks, id, request, key);
       next().then(outcome => settle(resolve, outcome), error => settle(reject, error));
     });
-  }, true);
+  }, { prepend: true });
   hold('approval/request', 'permission', (asks, id, { toolName, callId, reason }, key) => asks.permission({
     id, title: toolName ?? 'tool', text: calls.get(key)?.get(callId) ?? reason,
     options: [{ id: 'allowed-once', kind: 'allow-once', label: 'Allow' }, { id: 'rejected', kind: 'reject', label: 'Reject' }],

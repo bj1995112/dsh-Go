@@ -1,7 +1,7 @@
-# Migrate only the exact shipped 0.2.1-rc.4 delegation trees; their removed tool subpaths and workflow rows (packages retired in DSH 0.4) otherwise prevent mounting (preset-legacy-delegation-live.py).
+# Migrate only the exact shipped 0.2.1-rc.4 delegation trees (removed tool subpaths and workflow rows, packages retired in DSH 0.4) and saved dsh-agent-tool-presentation rows (package removed in DSH 0.4; mode selects the registry package), which otherwise prevent mounting (preset-legacy-delegation-live.py).
 --- a/node_modules/@deepseek-ai/dsh-agent-preset/lib/index.js
 +++ b/node_modules/@deepseek-ai/dsh-agent-preset/lib/index.js
-@@ -1,7 +1,43 @@
+@@ -1,7 +1,61 @@
 +import { isDeepStrictEqual } from "node:util";
  import { Service } from "@deepseek-ai/cordis";
  import { EntryGroup } from "@deepseek-ai/cordis-plugin-loader";
@@ -30,8 +30,26 @@
 + config: legacyDelegation.config.map(row => row.id === "workflow-ptc" || row.id === "tool-workflow"
 +  ? { ...row, disabled: true } : row)
 +};
++// DSH 0.4 removed dsh-agent-tool-presentation; its mode selects the registry
++// package directly. mode was required with no default, so a row without a
++// valid mode was already invalid and is left untouched.
++function compatibleRow(entry) {
++ if (entry === null || typeof entry !== "object") return entry;
++ if (entry.name === "@deepseek-ai/dsh-agent-tool-presentation") {
++  const mode = entry.config?.mode;
++  if (mode !== "ptc" && mode !== "native") return entry;
++  const { mode: _mode, ...config } = entry.config;
++  const row = { ...entry, name: `@deepseek-ai/dsh-tool-registry-${mode}` };
++  if (Object.keys(config).length === 0) delete row.config;
++  else row.config = config;
++  return row;
++ }
++ if (Array.isArray(entry.config)) return { ...entry, config: entry.config.map(compatibleRow) };
++ return entry;
++}
 +function compatiblePlugins(plugins) {
 + return plugins.map(entry => {
++  entry = compatibleRow(entry);
 +  if (!isDeepStrictEqual(entry, legacyDelegation) && !isDeepStrictEqual(entry, legacyPtcDelegation)) return entry;
 +  const config = entry.config.filter(row => !["tool-subagent-list-agents", "workflow-ptc", "tool-workflow"].includes(row.id)).map(row => {
 +   if (row.id !== "tool-subagent") return row;
@@ -45,7 +63,7 @@
  /** A declarative preset row in an ordinary Cordis composition. */
  /** Registers child plugin configuration without owning Agents using older revisions. */
  var AgentPreset = class {
-@@ -22,7 +58,7 @@
+@@ -22,7 +76,7 @@
  		this.config = config;
  	}
  	async *[Service.init]() {

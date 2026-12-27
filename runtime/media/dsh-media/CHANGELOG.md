@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.1 — 2026-12-27
+
+- 放宽 DSH `peerDependencies` 与 `@deepseek-ai/dsh-home-paths` 依赖区间，追加 `|| >=0.4.0-rc.1 <0.5.0-0`，支持 DSH `0.4.x` 主机（从 `0.4.0-rc.1` 起）；旧主机基线不变。
+
 ## 0.4.0 — 2026-12-21
 
 - 费用审批改走 CUA 同款的 `userQuestions` 交互式审批通道（`intent.kind = 'approval'`），在 `danger-full-access` / `approval.policy = 'never'` 会话下仍明确询问用户并正常放行；当宿主不提供 `userQuestions` 回答器时自动回退到 `ctx.approval.request`。
