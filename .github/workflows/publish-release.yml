@@ -42,6 +42,18 @@ jobs:
         run: |
           set -euo pipefail
           notes="$(cat <<'EOF'
+          ## 中文
+
+          dsh-Go 自定义构建（Fork 自 ccch1mneyyy/dsh-Go，custom 分支）。
+
+          - arm64 release APK，无配套资源包
+          - 使用 Fork 所有者自己的密钥签名：首次安装需先卸载官方版（先备份数据）；后续自定义版可覆盖升级并保留数据
+          - 下载后可用 SHA256SUMS 校验文件完整性
+
+          ---
+
+          ## English
+
           dsh-Go custom build (fork of ccch1mneyyy/dsh-Go, custom branch).
 
           - arm64 release APK, no companion pack
