@@ -99,6 +99,19 @@ jobs:
         working-directory: app/android
         run: gradle wrapper --gradle-version "$GRADLE_VERSION" --distribution-type all
 
+      # Termux's repo no longer serves the pinned proot 5.1.107.105 deb
+      # (404); upstream builds fall back to a retained input store a fork
+      # does not have. Bump the pin to 5.1.107.106, the version the Termux
+      # Packages index currently serves, with its index SHA256.
+      - name: Bump the proot pin to the version Termux still serves
+        run: |
+          set -euo pipefail
+          sed -i \
+            -e 's/^PROOT_VERSION="5.1.107.105"$/PROOT_VERSION="5.1.107.106"/' \
+            -e 's/\[proot_5.1.107.105_aarch64.deb\]=da329490a50b9708d3be17357013cb3cd1c20b84c1849b51d437cb19ea2b1439/[proot_5.1.107.106_aarch64.deb]=0ac16044ed235e085e9f18ad834ae96220ef46d60a81449b60a65aa18de7c5fa/' \
+            runtime/build-runtime.sh
+          grep -E '^PROOT_VERSION=|proot_5.1.107.106_aarch64' runtime/build-runtime.sh
+
       - name: Build the arm64 runtime
         run: bash runtime/build-runtime.sh arm64-v8a
 
