@@ -14234,9 +14234,11 @@ class L10nEn extends L10n {
   String get featuresModuleSubagentControl => 'Subagent control tool';
 
   @override
-  String get featuresModuleWorkflow => 'Workflow tool';
+  String get featuresModulePluginManager => 'Plugin management tool';
 
   @override
+  String get featuresModulePluginMarket => 'Plugin marketplace tool';
+
   @override
   String get featuresModuleToolRegistryPtc => 'PTC tool execution';
 
@@ -14245,14 +14247,6 @@ class L10nEn extends L10n {
 
   @override
   String get featuresModuleProgressUpdates => 'Progress updates';
-
-  String get featuresModulePluginManager => 'Plugin management tool';
-
-  @override
-  String get featuresModulePluginMarket => 'Plugin marketplace tool';
-
-  @override
-  String get featuresModuleToolCalls => 'Tool call style';
 
   @override
   String get featuresModuleTerminal => 'Persistent terminal service';
@@ -19636,13 +19630,15 @@ class L10nEn extends L10n {
   String get mediaInstallBody => 'This host has no image and video plugin yet';
 
   @override
-  String get mediaHealRestartBody => 'The plugin\'s compatibility declaration was repaired; restart the engine to apply it. If it still doesn\'t appear, tap below to reinstall the bundled copy';
-
-  @override
-  String get mediaHealFailedBody => 'The plugin is installed but incompatible with this engine and auto-repair failed; tap below to reinstall the bundled copy';
-
-  @override
   String get mediaInstallAction => 'Install on this host';
+
+  @override
+  String get mediaHealRestartBody =>
+      'The plugin\'s compatibility declaration was repaired; restart the engine to apply it. If it still doesn\'t appear, tap below to reinstall the bundled copy';
+
+  @override
+  String get mediaHealFailedBody =>
+      'The plugin is installed but incompatible with this engine and auto-repair failed; tap below to reinstall the bundled copy';
 
   @override
   String get mediaUnavailableTitle => 'Generation mode unavailable';
@@ -23407,12 +23403,6 @@ class L10nEn extends L10n {
 
   @override
   String get pluginConfigNameWorktreeTools => 'Worktree tools';
-
-  @override
-  String get pluginConfigNameRalphWorkflow => 'Workflow engine';
-
-  @override
-  String get pluginConfigNameRalphTools => 'Ralph tools';
 
   @override
   String get plugInputRequired => 'Complete this field';
