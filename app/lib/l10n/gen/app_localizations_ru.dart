@@ -14828,9 +14828,11 @@ class L10nRu extends L10n {
   String get featuresModuleSubagentControl => 'Управление субагентами';
 
   @override
-  String get featuresModuleWorkflow => 'Инструмент сценариев';
+  String get featuresModulePluginManager => 'Управление плагинами';
 
   @override
+  String get featuresModulePluginMarket => 'Инструмент каталога плагинов';
+
   @override
   String get featuresModuleToolRegistryPtc => 'Выполнение инструментов PTC';
 
@@ -14839,14 +14841,6 @@ class L10nRu extends L10n {
 
   @override
   String get featuresModuleProgressUpdates => 'Обновления прогресса';
-
-  String get featuresModulePluginManager => 'Управление плагинами';
-
-  @override
-  String get featuresModulePluginMarket => 'Инструмент каталога плагинов';
-
-  @override
-  String get featuresModuleToolCalls => 'Способ вызова инструментов';
 
   @override
   String get featuresModuleTerminal => 'Служба постоянного терминала';
@@ -20429,13 +20423,15 @@ class L10nRu extends L10n {
   String get mediaInstallBody => 'На этом хосте ещё нет плагина изображений и видео';
 
   @override
-  String get mediaHealRestartBody => 'The plugin\'s compatibility declaration was repaired; restart the engine to apply it. If it still doesn\'t appear, tap below to reinstall the bundled copy';
-
-  @override
-  String get mediaHealFailedBody => 'The plugin is installed but incompatible with this engine and auto-repair failed; tap below to reinstall the bundled copy';
-
-  @override
   String get mediaInstallAction => 'Установить на этот хост';
+
+  @override
+  String get mediaHealRestartBody =>
+      'The plugin\'s compatibility declaration was repaired; restart the engine to apply it. If it still doesn\'t appear, tap below to reinstall the bundled copy';
+
+  @override
+  String get mediaHealFailedBody =>
+      'The plugin is installed but incompatible with this engine and auto-repair failed; tap below to reinstall the bundled copy';
 
   @override
   String get mediaUnavailableTitle => 'Режим генерации недоступен';
@@ -24297,12 +24293,6 @@ class L10nRu extends L10n {
 
   @override
   String get pluginConfigNameWorktreeTools => 'Инструменты worktree';
-
-  @override
-  String get pluginConfigNameRalphWorkflow => 'Движок сценариев';
-
-  @override
-  String get pluginConfigNameRalphTools => 'Инструменты Ralph';
 
   @override
   String get plugInputRequired => 'Заполните это поле';
