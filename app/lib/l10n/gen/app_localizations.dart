@@ -25125,6 +25125,24 @@ abstract class L10n {
   ///
   /// In zh, this message translates to:
   /// **'插件管理工具'**
+  /// No description provided for @featuresModuleToolRegistryPtc.
+  ///
+  /// In zh, this message translates to:
+  /// **'PTC 工具执行'**
+  String get featuresModuleToolRegistryPtc;
+
+  /// No description provided for @featuresModuleToolRegistryNative.
+  ///
+  /// In zh, this message translates to:
+  /// **'原生工具执行'**
+  String get featuresModuleToolRegistryNative;
+
+  /// No description provided for @featuresModuleProgressUpdates.
+  ///
+  /// In zh, this message translates to:
+  /// **'进度更新'**
+  String get featuresModuleProgressUpdates;
+
   String get featuresModulePluginManager;
 
   /// No description provided for @featuresModulePluginMarket.
@@ -34516,6 +34534,18 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'这台主机还没有图像与视频插件'**
   String get mediaInstallBody;
+
+  /// No description provided for @mediaHealRestartBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'已修复插件的兼容声明，重启引擎后生效；若仍不显示，点下方按钮用内置版覆盖安装'**
+  String get mediaHealRestartBody;
+
+  /// No description provided for @mediaHealFailedBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'插件已安装但与当前引擎不兼容，自动修复失败；点下方按钮用内置版覆盖安装'**
+  String get mediaHealFailedBody;
 
   /// No description provided for @mediaInstallAction.
   ///
