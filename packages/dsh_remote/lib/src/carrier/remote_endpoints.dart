@@ -202,6 +202,7 @@ const harnessRemoteAllowlist = <String>{
   'terminal/write',
   'userQuestions/answer',
   'workspace/archiveSession',
+  'workspace/checkResources',
   'workspace/create',
   'workspace/delete',
   'workspace/initializeDefault',
@@ -211,4 +212,5 @@ const harnessRemoteAllowlist = <String>{
   'workspace/rename',
   'workspace/unarchiveSession',
   'workspace/unpinSession',
+  'workspace/updateEnvironment',
 };

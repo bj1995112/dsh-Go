@@ -1,7 +1,7 @@
-# Migrate only the exact shipped 0.2.1-rc.4 delegation trees; their removed tool subpaths otherwise prevent mounting (preset-legacy-delegation-live.py).
+# Migrate only the exact shipped 0.2.1-rc.4 delegation trees; their removed tool subpaths and workflow rows (packages retired in DSH 0.4) otherwise prevent mounting (preset-legacy-delegation-live.py).
 --- a/node_modules/@deepseek-ai/dsh-agent-preset/lib/index.js
 +++ b/node_modules/@deepseek-ai/dsh-agent-preset/lib/index.js
-@@ -1,7 +1,42 @@
+@@ -1,7 +1,43 @@
 +import { isDeepStrictEqual } from "node:util";
  import { Service } from "@deepseek-ai/cordis";
  import { EntryGroup } from "@deepseek-ai/cordis-plugin-loader";
@@ -33,18 +33,19 @@
 +function compatiblePlugins(plugins) {
 + return plugins.map(entry => {
 +  if (!isDeepStrictEqual(entry, legacyDelegation) && !isDeepStrictEqual(entry, legacyPtcDelegation)) return entry;
-+  const config = entry.config.filter(row => row.id !== "tool-subagent-list-agents").map(row => {
++  const config = entry.config.filter(row => !["tool-subagent-list-agents", "workflow-ptc", "tool-workflow"].includes(row.id)).map(row => {
 +   if (row.id !== "tool-subagent") return row;
 +   const { modelSelectionSettings, ...config } = row.config;
 +   return { ...row, config: { ...config, modelSelection: true, modelDiscovery: true } };
 +  });
-+  return { ...entry, config };
++  const { isolate, ...group } = entry;
++  return { ...group, config };
 + });
 +}
  /** A declarative preset row in an ordinary Cordis composition. */
  /** Registers child plugin configuration without owning Agents using older revisions. */
  var AgentPreset = class {
-@@ -22,7 +57,7 @@
+@@ -22,7 +58,7 @@
  		this.config = config;
  	}
  	async *[Service.init]() {
