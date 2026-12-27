@@ -221,8 +221,8 @@
 @@ -1,3 +1,4 @@
 +import { PhoneRuns } from "../phone-runs.js";
  /**
-  * Connection supervisor: owns the MCP client/transport generations for one
-  * plugin instance, keeps the harness tool registry in sync with the live
+  * Keeps tools synchronized with the active MCP connection. Brief reconnects share the outage budget until
+  * the stability window passes. Exhaustion withdraws tools until credentials change or the plugin restarts.
 @@ -111,6 +112,8 @@
      let checkingCredentials;
      let credentialsDirty = false;
