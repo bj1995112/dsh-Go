@@ -121,7 +121,10 @@ jobs:
             echo "::error::ANDROID_KEYSTORE_* secrets are missing; refusing to fall back to debug signing"
             exit 1
           fi
-          printf '%s' "$KEYSTORE_BASE64" | base64 -d > app/android/release.keystore
+          # Strip anything that is not base64 alphabet (whitespace, quotes,
+          # line wrapping from secret entry) before decoding.
+          printf '%s' "$KEYSTORE_BASE64" | tr -cd 'A-Za-z0-9+/=' | base64 -d > app/android/release.keystore
+          test -s app/android/release.keystore
           {
             echo "storeFile=$GITHUB_WORKSPACE/app/android/release.keystore"
             echo "storePassword=$KEYSTORE_PASSWORD"
