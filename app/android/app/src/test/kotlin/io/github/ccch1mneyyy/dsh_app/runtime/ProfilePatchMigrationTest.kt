@@ -306,5 +306,39 @@ class ProfilePatchMigrationTest {
                 before.replace("@ccch1mneyyy/dsh-media", "@other/plugin"),
             ),
         )
+        // Alternate scopes and an engines.dsh cap are healed too.
+        val scoped = ProfilePatchMigration.migrateMediaManifestText(
+            """{"name":"@ccchimneyyy/dsh-media","version":"0.4.0","engines":{"dsh":"<0.4.0-0"}}""",
+        )
+        assertNotNull(scoped)
+        assertTrue(scoped!!.contains("<0.4.0-0 || >=0.4.0-rc.1 <0.5.0-0"))
+    }
+
+    @Test fun mergesMediaExemptionIntoCompatibilityJson() {
+        val merged = ProfilePatchMigration.mergeExemptionText(
+            """{"@other/plugin@1.0.0":["0.3.0-rc.2"]}""",
+            "@ccch1mneyyy/dsh-media@0.4.0",
+            "0.4.0-rc.1",
+        )
+        assertNotNull(merged)
+        assertTrue(merged!!.contains("\"@ccch1mneyyy/dsh-media@0.4.0\""))
+        assertTrue(merged.contains("\"0.4.0-rc.1\""))
+        assertTrue(merged.contains("\"@other/plugin@1.0.0\""))
+        // Already granted or malformed input is left untouched.
+        assertNull(
+            ProfilePatchMigration.mergeExemptionText(
+                merged, "@ccch1mneyyy/dsh-media@0.4.0", "0.4.0-rc.1",
+            ),
+        )
+        assertNull(
+            ProfilePatchMigration.mergeExemptionText(
+                "not json", "@ccch1mneyyy/dsh-media@0.4.0", "0.4.0-rc.1",
+            ),
+        )
+        assertNotNull(
+            ProfilePatchMigration.mergeExemptionText(
+                null, "@ccch1mneyyy/dsh-media@0.4.0", "0.4.0-rc.1",
+            ),
+        )
     }
 }
