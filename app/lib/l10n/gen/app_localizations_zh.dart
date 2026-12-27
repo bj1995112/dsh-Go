@@ -13613,6 +13613,15 @@ class L10nZh extends L10n {
   String get featuresModuleWorkflow => '工作流工具';
 
   @override
+  @override
+  String get featuresModuleToolRegistryPtc => 'PTC 工具执行';
+
+  @override
+  String get featuresModuleToolRegistryNative => '原生工具执行';
+
+  @override
+  String get featuresModuleProgressUpdates => '进度更新';
+
   String get featuresModulePluginManager => '插件管理工具';
 
   @override
@@ -18764,6 +18773,12 @@ class L10nZh extends L10n {
 
   @override
   String get mediaInstallBody => '这台主机还没有图像与视频插件';
+
+  @override
+  String get mediaHealRestartBody => '已修复插件的兼容声明，重启引擎后生效；若仍不显示，点下方按钮用内置版覆盖安装';
+
+  @override
+  String get mediaHealFailedBody => '插件已安装但与当前引擎不兼容，自动修复失败；点下方按钮用内置版覆盖安装';
 
   @override
   String get mediaInstallAction => '在此主机上安装';
