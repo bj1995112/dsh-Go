@@ -13641,6 +13641,15 @@ class L10nJa extends L10n {
   String get featuresModuleWorkflow => 'ワークフローツール';
 
   @override
+  @override
+  String get featuresModuleToolRegistryPtc => 'PTC ツール実行';
+
+  @override
+  String get featuresModuleToolRegistryNative => 'ネイティブツール実行';
+
+  @override
+  String get featuresModuleProgressUpdates => '進捗更新';
+
   String get featuresModulePluginManager => 'プラグイン管理ツール';
 
   @override
@@ -18813,6 +18822,12 @@ class L10nJa extends L10n {
 
   @override
   String get mediaInstallBody => 'このホストには画像と動画プラグインがまだ入っていません';
+
+  @override
+  String get mediaHealRestartBody => 'The plugin\'s compatibility declaration was repaired; restart the engine to apply it. If it still doesn\'t appear, tap below to reinstall the bundled copy';
+
+  @override
+  String get mediaHealFailedBody => 'The plugin is installed but incompatible with this engine and auto-repair failed; tap below to reinstall the bundled copy';
 
   @override
   String get mediaInstallAction => 'このホストにインストール';
