@@ -4,6 +4,7 @@
 # Repair empty tool names only in detached request history: 0.3 still sends rejected names; empty-tool-name-replay.test.mjs.
 # Encode Files multipart as bytes and reject pre-cancelled work before construction: native FormData can reject separately from the caught upload; deepseek-files-upload-cancel.test.mjs.
 # Keep each occurrence name in normalized-image errors; rc.1 reuses the first ref for equal bytes (deepseek-image-diagnostic-name.test.mjs).
+# 0.4.0-rc.1: generate() now threads response identity via facts; the attachment-error conversion sits before the TRANSPORT wrap and reuses facts (cause + identity).
 --- a/node_modules/@deepseek-ai/dsh-llm-deepseek/lib/index.js
 +++ b/node_modules/@deepseek-ai/dsh-llm-deepseek/lib/index.js
 @@ -3,10 +3,10 @@
@@ -168,14 +169,11 @@
  			yield {
  				type: "finish",
  				reason,
-@@ -2303,6 +2325,7 @@
- 				if (timeoutOf(watchdog.signal, "MESSAGES_IDLE") !== void 0) throw new LlmError("DeepSeek Messages stream idle timeout", "TIMEOUT", { cause: error });
- 				if (options.signal?.aborted) throw new LlmError("DeepSeek Messages request aborted", "ABORTED", { cause: error });
- 				if (error instanceof LlmError) throw error;
-+				if (isAttachmentError(error)) throw new LlmError(error.message, error.code, { cause: error });
- 				throw new LlmError("DeepSeek Messages transport failed", "TRANSPORT", { cause: error });
- 			} finally {
- 				consumer.abort();
+@@ -2351,3 +2373,4 @@
+ 				if (timeoutOf(watchdog.signal, "MESSAGES_IDLE") !== void 0) throw new LlmError("DeepSeek Messages stream idle timeout", "TIMEOUT", facts);
+ 				if (options.signal?.aborted) throw new LlmError("DeepSeek Messages request aborted", "ABORTED", facts);
++				if (isAttachmentError(error)) throw new LlmError(error.message, error.code, facts);
+ 				if (!(error instanceof LlmError)) throw new LlmError("DeepSeek Messages transport failed", "TRANSPORT", facts);
 
 --- a/node_modules/@deepseek-ai/dsh-llm-deepseek/lib/index.js
 +++ b/node_modules/@deepseek-ai/dsh-llm-deepseek/lib/index.js
