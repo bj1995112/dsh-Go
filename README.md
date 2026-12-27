@@ -1,3 +1,21 @@
+> ## 中文
+>
+> 这是 [ccch1mneyyy/dsh-Go](https://github.com/ccch1mneyyy/dsh-Go) 的 Fork（`custom` 分支），在上游基础上做自定义改动。
+>
+> - **下载**：[Releases](https://github.com/bj1995112/dsh-Go/releases) —— arm64 APK，使用 Fork 所有者自己的密钥签名（首次安装需先卸载官方版并备份数据，后续可覆盖升级）
+> - **自动同步**：每天同步上游，上游发新版后自动构建并发版，版本号为 `v<上游版本>-custom.<序号>`
+> - **分支**：`main` 为上游纯镜像，`custom` 为默认分支（自定义改动 + 构建/同步/发版工作流）
+>
+> ---
+>
+> ## English
+>
+> This is a fork of [ccch1mneyyy/dsh-Go](https://github.com/ccch1mneyyy/dsh-Go) (`custom` branch) with custom changes on top of upstream.
+>
+> - **Download**: [Releases](https://github.com/bj1995112/dsh-Go/releases) — arm64 APK signed with the fork owner's own key (first install requires uninstalling the official build and backing up data; later builds upgrade in place)
+> - **Auto-sync**: upstream is synced daily; new upstream versions are built and released automatically as `v<upstream version>-custom.<n>`
+> - **Branches**: `main` mirrors upstream; `custom` is the default branch (custom changes + build/sync/release workflows)
+
 <p align="center">
   <b>English</b> · <a href="README.zh.md">简体中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.ru.md">Русский</a> · <a href="README.ko.md">한국어</a> · <a href="README.es.md">Español</a>
 </p>
