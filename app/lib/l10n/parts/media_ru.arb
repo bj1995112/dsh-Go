@@ -75,6 +75,8 @@
   "mediaInstallTitle": "Изображения и видео",
   "mediaInstallBody": "На этом хосте ещё нет плагина изображений и видео",
   "mediaInstallAction": "Установить на этот хост",
+  "mediaHealRestartBody": "The plugin's compatibility declaration was repaired; restart the engine to apply it. If it still doesn't appear, tap below to reinstall the bundled copy",
+  "mediaHealFailedBody": "The plugin is installed but incompatible with this engine and auto-repair failed; tap below to reinstall the bundled copy",
   "mediaUnavailableTitle": "Режим генерации недоступен",
   "mediaUnavailableBody": "Плагин изображений и видео на этом хосте несовместим. Вы всё равно можете описать нужный образ прямо в чате.",
   "mediaUnavailableAction": "Управление плагинами",

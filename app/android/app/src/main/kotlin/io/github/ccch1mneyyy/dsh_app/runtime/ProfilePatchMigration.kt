@@ -91,9 +91,12 @@ object ProfilePatchMigration {
         val profiles = profilesDir.listFiles()?.filter { it.isDirectory } ?: emptyList()
         if (profiles.isEmpty()) {
             log("[dsh-app] dsh-media heal: no profiles under ${profilesDir.path}")
+            writeMediaHealStatus(rootfs, "not-installed", "no profiles")
             return false
         }
         var changed = false
+        var found = false
+        var failed = false
         for (profile in profiles) {
             val nodeModules = File(profile, "node_modules")
             val candidates = ArrayList<File>()
@@ -117,18 +120,22 @@ object ProfilePatchMigration {
                     candidate.parentFile!!.relativeTo(nodeModules).path + "/package.json"
                 val source = candidate.takeIf { it.isFile }
                     ?: GuestFiles.resolve(rootfs, guestPath, PhoneStorage.GUEST_PATH)
+                found = true
                 if (source == null) {
+                    failed = true
                     log("[dsh-app] dsh-media heal: cannot resolve $guestPath")
                     continue
                 }
                 val before = try {
                     source.readText()
                 } catch (e: Exception) {
+                    failed = true
                     log("[dsh-app] dsh-media heal: cannot read $guestPath: ${e.message}")
                     continue
                 }
                 val identity = mediaIdentity(before)
                 if (identity == null) {
+                    failed = true
                     log("[dsh-app] dsh-media heal: $guestPath is not a dsh-media manifest")
                     continue
                 }
@@ -149,13 +156,41 @@ object ProfilePatchMigration {
                         changed = true
                         log("[dsh-app] dsh-media heal: widened $name@$version ranges for 0.4")
                     } catch (e: Exception) {
+                        failed = true
                         log("[dsh-app] dsh-media heal: cannot write $guestPath: ${e.message}")
                     }
                 }
                 if (grantMediaExemption(profile, name, version, log)) changed = true
             }
         }
+        // The settings page reads this to tell "not installed" apart from
+        // "installed but the heal could not fix it" (the bundle is skipped
+        // either way, so the namespace alone cannot distinguish them).
+        writeMediaHealStatus(
+            rootfs,
+            when {
+                !found -> "not-installed"
+                failed && !changed -> "failed"
+                changed -> "healed"
+                else -> "already-ok"
+            },
+            "found=$found changed=$changed failed=$failed",
+        )
         return changed
+    }
+
+    private fun writeMediaHealStatus(rootfs: File, state: String, detail: String) {
+        try {
+            val dir = File(rootfs, "root/.dsh").apply { mkdirs() }
+            val body = JSONObject()
+                .put("state", state)
+                .put("detail", detail)
+                .put("at", System.currentTimeMillis())
+                .toString() + "\n"
+            SafeMode.writeAtomic(File(dir, "dsh-media-heal.json"), body)
+        } catch (_: Exception) {
+            // Status is diagnostic only; never block launch on it.
+        }
     }
 
     /** name@version of a dsh-media manifest, or null for anything else. */

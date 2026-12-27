@@ -175,6 +175,8 @@
   "mediaInstallTitle": "Images and video",
   "mediaInstallBody": "This host has no image and video plugin yet",
   "mediaInstallAction": "Install on this host",
+  "mediaHealRestartBody": "The plugin's compatibility declaration was repaired; restart the engine to apply it. If it still doesn't appear, tap below to reinstall the bundled copy",
+  "mediaHealFailedBody": "The plugin is installed but incompatible with this engine and auto-repair failed; tap below to reinstall the bundled copy",
   "mediaUnavailableTitle": "Generation mode unavailable",
   "mediaUnavailableBody": "The image and video plugin on this host isn't compatible. You can still describe what you want in chat.",
   "mediaUnavailableAction": "Manage plugins",
