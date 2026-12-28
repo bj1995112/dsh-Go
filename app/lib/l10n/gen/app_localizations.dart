@@ -30125,6 +30125,12 @@ abstract class L10n {
   /// **'有新版本'**
   String get hubAboutNewVersion;
 
+  /// No description provided for @hubAboutForkBuild.
+  ///
+  /// In zh, this message translates to:
+  /// **'自定义构建 · {repo}'**
+  String hubAboutForkBuild(String repo);
+
   /// No description provided for @hubValueSet.
   ///
   /// In zh, this message translates to:
@@ -33332,7 +33338,7 @@ abstract class L10n {
   /// No description provided for @mcpImport.
   ///
   /// In zh, this message translates to:
-  /// **'从 Codex / Claude Code 导入'**
+  /// **'从其他工具导入'**
   String get mcpImport;
 
   /// No description provided for @mcpOff.
@@ -50684,37 +50690,37 @@ abstract class L10n {
   /// No description provided for @shellOfficialChannelsTitle.
   ///
   /// In zh, this message translates to:
-  /// **'认准官方下载渠道'**
+  /// **'这是 Fork 自定义构建版'**
   String get shellOfficialChannelsTitle;
 
   /// No description provided for @shellOfficialChannelsMessage.
   ///
   /// In zh, this message translates to:
-  /// **'近期出现冒充 DSH Go 的盗版网站和改版安装包，存在投毒风险。请仅通过下方唯一官方渠道下载，切勿从第三方获取。'**
+  /// **'本版是基于上游 DSH Go 的 Fork 自定义构建，由 Fork 仓库发布，签名与上游官方包不同，两者不能互相覆盖安装。更新只来自 Fork 仓库的 Releases；请勿用上游包或第三方改版包覆盖，也不要为换包卸载旧版（卸载会清空数据）。'**
   String get shellOfficialChannelsMessage;
 
   /// No description provided for @shellOfficialDownloadSection.
   ///
   /// In zh, this message translates to:
-  /// **'唯一官方下载渠道'**
+  /// **'下载与源码'**
   String get shellOfficialDownloadSection;
 
   /// No description provided for @shellOfficialGithubRepo.
   ///
   /// In zh, this message translates to:
-  /// **'GitHub 仓库'**
+  /// **'Fork 仓库（本版下载与更新）'**
   String get shellOfficialGithubRepo;
 
   /// No description provided for @shellOfficialWebsite.
   ///
   /// In zh, this message translates to:
-  /// **'官方网站'**
+  /// **'上游项目（源码出处）'**
   String get shellOfficialWebsite;
 
   /// No description provided for @shellOfficialAuthorSection.
   ///
   /// In zh, this message translates to:
-  /// **'作者本人主页 · {author}'**
+  /// **'上游作者 · {author}'**
   String shellOfficialAuthorSection(String author);
 
   /// No description provided for @shellOfficialChannelsContinue.
@@ -64736,7 +64742,7 @@ abstract class L10n {
   /// No description provided for @updateSignatureMismatchMessage.
   ///
   /// In zh, this message translates to:
-  /// **'当前已装版本签名不同（多为测试包），需先卸载旧版再装新版。\n\n注意：卸载会清空所有对话、Linux 环境和设置。'**
+  /// **'当前已装版本与这个更新包签名不同（例如上游官方包与本 Fork 自定义包不能互相覆盖），无法直接覆盖安装，现有数据不会受影响。\n\n请改用与已装版本同签名的安装包覆盖更新（Fork 版请用 Fork 仓库发布的包）。切勿为此卸载旧版：卸载会清空所有对话、Linux 环境和设置。'**
   String get updateSignatureMismatchMessage;
 
   /// No description provided for @updateWrongPackage.
@@ -64970,7 +64976,7 @@ abstract class L10n {
   /// No description provided for @updateExportApkMessage.
   ///
   /// In zh, this message translates to:
-  /// **'将已校验的安装包复制到「下载/DSH-Go」，供 MT 管理器等工具重签安装。\n\n注意：自签名与官方签名不同，之后 App 内更新都会提示「签名不一致」，每次需手动重签。\n\n若只是系统拦截（小米等机型），建议先试「安装路线」里的 Shizuku 或本机 ADB，无需重签。'**
+  /// **'将已校验的安装包复制到「下载/DSH-Go」，供 MT 管理器等工具重签安装。\n\n注意：自签名与本 Fork 的签名不同，之后 App 内更新都会提示「签名不一致」，每次需手动重签。\n\n若只是系统拦截（小米等机型），建议先试「安装路线」里的 Shizuku 或本机 ADB，无需重签。'**
   String get updateExportApkMessage;
 
   /// No description provided for @updateExportApkDone.
@@ -65114,8 +65120,20 @@ abstract class L10n {
   /// No description provided for @usageStatsAndroidFooter.
   ///
   /// In zh, this message translates to:
-  /// **'上报匿名功能统计（不含对话、文件和账号）。关闭后 Android 仅统计基础日活。'**
+  /// **'上报匿名功能统计（不含对话、文件和账号）。关闭后不再上报，Android 日活也不统计。'**
   String get usageStatsAndroidFooter;
+
+  /// No description provided for @usageStatsForkNotSent.
+  ///
+  /// In zh, this message translates to:
+  /// **'此 Fork 版未配置上报端点，默认不发送任何使用统计。'**
+  String get usageStatsForkNotSent;
+
+  /// No description provided for @usageStatsRecipient.
+  ///
+  /// In zh, this message translates to:
+  /// **'接收方：{host}。'**
+  String usageStatsRecipient(String host);
 
   /// No description provided for @viewArtifactSaved.
   ///
