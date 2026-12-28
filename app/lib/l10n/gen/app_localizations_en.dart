@@ -17629,6 +17629,16 @@ class L10nEn extends L10n {
   String get whaleIslandCardVerseSakuraLoft => 'The tea half cold,\nthe blossoms still falling.';
 
   @override
+  String get hubFeedback => 'Report an issue';
+
+  @override
+  String get hubPrivacyThirdParty => 'Third-party services';
+
+  @override
+  String get hubPrivacyThirdPartyBody =>
+      'These features run on services operated by the original author; this custom build has no replacements of its own, so using them sends the relevant data to those servers:\n· Share links, Workshop, plugin market: go.chimneys.ai (operated by the original author)\n· Community forum: forum.chimneys.ai (operated by the original author; posts are stored on its server)\n· Remote relay: dsh.r2049.cn (the DSH Remote service; a self-hosted server can be set under Remote hosts)\n· Update check/download mirrors: ghfast.top, gh-proxy.com (third-party GitHub accelerators, only relaying this fork\'s Release requests)\nAnonymous usage statistics are not sent by default in this build.';
+
+  @override
   String get iosSaveToFiles => 'Save to Files';
 
   @override
@@ -28551,6 +28561,9 @@ class L10nEn extends L10n {
   @override
   String get searchKwAgentChannels =>
       'custom channel,third-party channel,relay,aggregator,API key,official sign-in,OAuth,local gateway,switch channel';
+
+  @override
+  String get searchKwFeedback => 'feedback,bug,report,issue,github';
 
   @override
   String get selfUpdateTransport => 'Installation route';
