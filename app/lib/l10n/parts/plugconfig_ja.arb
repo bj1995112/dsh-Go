@@ -43,7 +43,5 @@
   "pluginConfigNameTerminalPwsh": "PowerShell ターミナル",
   "pluginConfigNameTerminalTools": "ターミナルツール",
   "pluginConfigNameWorktree": "Worktree 管理",
-  "pluginConfigNameWorktreeTools": "Worktree ツール",
-  "pluginConfigNameRalphWorkflow": "ワークフローエンジン",
-  "pluginConfigNameRalphTools": "Ralph ツール"
+  "pluginConfigNameWorktreeTools": "Worktree ツール"
 }

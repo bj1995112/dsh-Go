@@ -24,9 +24,9 @@
    - **安全前置**：启用网页岛前，inventory 的 `routeGuard` 必须测得为 true；新版宿主使用 WebServer 原生路由认证，旧宿主使用补丁或桥的路由守卫，阻断本机其他 App 无鉴权调用插件路由；Relay 中转主机无 HTTP 通道，不启网页岛。
    - **审美边界**：插件只提供意图（结构、语义色调、`accent: "app"` 与白名单图标名），几何尺寸、边距与动效归 App 统一控制。
 
-插槽目录按 DSH `0.3.0-rc.2` 官方 client runner 的 151 项声明记录 kind、scope 与替换风险，另加 App 自有的 `dsh-go.panel`。相较 `0.2.2-rc.1` 新增 43 项（含 `0.3.0-rc.2` 新增的 `plugins.item.control`）、删除 `settings.plugins.tab`，无已确认的重命名；删除项仍由兼容查询保留，供旧远程主机实际报告占用时使用，不计入当前官方目录。目录只描述声明，不能替代宿主当前的注册状态或 bridge 的占用报告。
+插槽目录按 DSH `0.4.0-rc.1` 官方 client runner 的 161 项声明记录 kind、scope 与替换风险，另加 App 自有的 `dsh-go.panel`。相较 `0.3.0-rc.2` 新增 11 项（含侧栏工作区操作 `sidebar.workspaces.header.action`、标记渲染 `conversation.hero.workspace.mark`、`conversation.hero.headline` HOC）、删除 `connectors.actions`，无已确认的重命名；删除项与更早的 `settings.plugins.tab` 仍由兼容查询保留，供旧远程主机实际报告占用时使用，不计入当前官方目录。新增项沿用未接线策略（`SeatPolicy.other`，网页版入口至多），未增原生座位。目录只描述声明，不能替代宿主当前的注册状态或 bridge 的占用报告。
 
-`hoc` 表示可包裹宿主内容的组件；`conversation.chat.markdown.fence`、`conversation.hero.frame`、`sidebar.session.action` 的 `wraps-owner-content` 风险单独记录，不混成普通 list 或无风险项。新增插槽沿用未接线项的网页版入口策略，不增加原生座位或网页岛。`plugins.row.config` 与 `conversation.chat.commandview` 的官方风险变为 `shadows-shipped-ui`；前者保留既有插件行配置座位，风险标记不封闭其开放 key 域。`conversation.chat.user-actions` 与 `conversation.chat.selection-actions` 沿用 `SeatPolicy.message`（无网页岛）。
+`hoc` 表示可包裹宿主内容的组件；`conversation.chat.markdown.fence`、`conversation.hero.frame`、`conversation.hero.headline`、`sidebar.session.action` 的 `wraps-owner-content` 风险单独记录，不混成普通 list 或无风险项。新增插槽沿用未接线项的网页版入口策略，不增加原生座位或网页岛。`plugins.row.config` 与 `conversation.chat.commandview` 的官方风险变为 `shadows-shipped-ui`；前者保留既有插件行配置座位，风险标记不封闭其开放 key 域。`conversation.chat.user-actions` 与 `conversation.chat.selection-actions` 沿用 `SeatPolicy.message`（无网页岛）。
 
 **官方插槽与 NA v1.5 原生去重**：`slot_catalog.dart` 的 `nativeCoveredSlots` 登记可由 NA v1.5 原生接缝直接覆盖的官方列表槽（设置项、顶栏、输入框/停靠栏、空态、侧栏/会话徽章、概览卡、文件/Diff 动作、消息操作/尾注、插件详情页），严禁覆盖 `SeatPolicy.never`、`wraps-owner-content` HOC 与 `plugins.item.control`。当同一插件已启用对应原生接缝时，`seat_planner.dart` 与 `plugin_web_places.dart` 通过 `SeatInventory.isSlotCoveredNatively` 抑制其重复的网页座位与「网页版界面」入口；用户关掉对应原生开关或通过 `ui.json` 显式指定 `island`/`web` 时恢复网页回退。
 

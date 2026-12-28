@@ -1,7 +1,9 @@
 // First run's welcome page, over 「开始」: the switch for anonymous usage
 // statistics (lib/usage/usage_stats.dart), on, and what it leaves out. Every
-// fresh install sees it, on this phone or a remote host; seeing it records
-// that the person was told — counting is on from the start.
+// fresh install of a build with an endpoint sees it, on this phone or a
+// remote host; seeing it records that the person was told — counting is on
+// from the start. A build with no endpoint (this fork's default) sends
+// nothing, so there is nothing to agree to and the row stays hidden.
 
 import 'dart:async';
 
@@ -41,8 +43,11 @@ class _UsageNoticeRowState extends ConsumerState<UsageNoticeRow> {
 
   @override
   Widget build(BuildContext context) {
-    // Nothing goes out on HarmonyOS yet, so there is nothing to agree to.
-    if (ref.watch(operatingSystemProvider) == 'ohos') return const SizedBox.shrink();
+    // Nothing goes out on HarmonyOS yet, or from a build with no endpoint
+    // (this fork's default), so there is nothing to agree to.
+    if (ref.watch(operatingSystemProvider) == 'ohos' || ref.watch(usageEndpointProvider) == null) {
+      return const SizedBox.shrink();
+    }
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final enabled = ref.watch(usageStatsProvider.select((s) => s.enabled));

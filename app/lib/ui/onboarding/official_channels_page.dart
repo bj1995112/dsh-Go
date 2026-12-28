@@ -1,6 +1,7 @@
-// First-launch & post-upgrade anti-piracy notice: lists the only official
-// download channels (GitHub repository and go.chimneys.ai) alongside the
-// author's own profiles, and warns against third-party downloads or repacks.
+// First-launch & post-upgrade custom-build notice: this is a fork build
+// published from the fork repository, signed differently from upstream
+// official builds, and updated only from the fork's Releases. It must not
+// present itself as a third-party repack of the upstream channels.
 
 import 'dart:async';
 
@@ -9,17 +10,19 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';
-import '../../state/app_info.dart';
 import '../../state/star_prompt.dart' show starLinkOpenerProvider;
+import '../../update/update_config.dart' show forkUpdateRepo, updateRepo;
 import '../common/fade_in.dart';
 import '../settings/settings_widgets.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'onboarding_scaffold.dart';
 
-/// Full-screen official-channels and anti-tampering notice shown once on fresh
-/// installs (right after the welcome screen) and once to existing users on
-/// their first launch after upgrading.
+/// Full-screen custom-build notice shown once on fresh installs (right
+/// after the welcome screen) and once to existing users on their first
+/// launch after upgrading: where this fork's downloads and updates come
+/// from, where the upstream source lives, and that the two signatures
+/// cannot install over each other.
 class OfficialChannelsPage extends ConsumerWidget {
   const OfficialChannelsPage({super.key, required this.onContinue});
 
@@ -53,52 +56,18 @@ class OfficialChannelsPage extends ConsumerWidget {
               _channelTile(
                 context,
                 ref,
-                key: 'official-channel-github',
+                key: 'fork-channel-github',
                 title: l10n.shellOfficialGithubRepo,
-                subtitle: AppInfo.officialRepoHost,
-                url: AppInfo.officialRepoUrl,
+                subtitle: 'github.com/$forkUpdateRepo',
+                url: 'https://github.com/$forkUpdateRepo',
               ),
               _channelTile(
                 context,
                 ref,
-                key: 'official-channel-website',
+                key: 'fork-channel-upstream',
                 title: l10n.shellOfficialWebsite,
-                subtitle: AppInfo.officialWebsiteHost,
-                url: AppInfo.officialWebsiteUrl,
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
-        FadeSlideIn(
-          index: 2,
-          child: SettingsSection(
-            margin: EdgeInsets.zero,
-            title: l10n.shellOfficialAuthorSection(AppInfo.author),
-            children: [
-              _channelTile(
-                context,
-                ref,
-                key: 'official-channel-bilibili',
-                title: l10n.hubAboutBilibili,
-                subtitle: AppInfo.authorBilibiliName,
-                url: AppInfo.authorBilibiliUrl,
-              ),
-              _channelTile(
-                context,
-                ref,
-                key: 'official-channel-x',
-                title: l10n.hubAboutX,
-                subtitle: AppInfo.authorXHandle,
-                url: AppInfo.authorXUrl,
-              ),
-              _channelTile(
-                context,
-                ref,
-                key: 'official-channel-author-github',
-                title: l10n.hubAboutGithub,
-                subtitle: '@${AppInfo.author}',
-                url: AppInfo.authorGithubUrl,
+                subtitle: 'github.com/$updateRepo',
+                url: 'https://github.com/$updateRepo',
               ),
             ],
           ),
@@ -106,7 +75,7 @@ class OfficialChannelsPage extends ConsumerWidget {
         const Spacer(flex: 2),
         const SizedBox(height: 20),
         FadeSlideIn(
-          index: 3,
+          index: 2,
           child: FilledButton(
             key: const ValueKey('official-channels-continue'),
             onPressed: onContinue,

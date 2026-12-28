@@ -1,9 +1,13 @@
 import 'json.dart';
 
-/// A tool whose MCP server configuration the Host's import reads.
+/// A tool whose MCP server configuration the Host's import reads, in the
+/// order a scan answers the files (the Host's import adapters).
 enum McpImportSourceKind {
   codex('codex'),
-  claudeCode('claude-code');
+  claudeCode('claude-code'),
+  kimiCode('kimi-code'),
+  zcode('zcode'),
+  antigravity('antigravity');
 
   const McpImportSourceKind(this.wire);
   final String wire;
@@ -87,9 +91,17 @@ class McpImportItem {
 class McpImportSource {
   const McpImportSource({required this.kind, required this.path, required this.state, this.reason, this.servers = const []});
 
-  factory McpImportSource.fromJson(Object? value) {
+  factory McpImportSource.fromJson(Object? value) =>
+      tryFromJson(value) ?? (throw const FormatException('connectors/scanImports: invalid source'));
+
+  /// [fromJson], except a source of a kind this client does not know yet —
+  /// a newer Host reading another tool — is null, so a scan skips that one
+  /// file instead of failing the whole list. Anything else malformed still
+  /// throws, as [fromJson] does.
+  static McpImportSource? tryFromJson(Object? value) {
     final map = asMap(value);
     final kind = McpImportSourceKind.parse(map?['kind']);
+    if (kind == null && map?['kind'] is String) return null;
     if (map case {'path': final String path, 'state': final String state} when kind != null) {
       return McpImportSource(
         kind: kind,

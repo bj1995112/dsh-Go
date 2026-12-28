@@ -332,7 +332,7 @@ void main() {
           _watchScope(a.wire.links.single);
           expect(a.wire.calls.single.$1, 'workspaceFiles/read');
           expect(a.wire.calls.single.$2['workspaceFileScopeId'], _session);
-          expect(a.wire.calls.single.$2['path'], _path);
+          expect(a.wire.calls.single.$2['location'], {'path': _path});
           expect(find.textContaining('initial preview content', findRichText: true), findsWidgets);
           final generation = a.mux.generation;
           _Client current;

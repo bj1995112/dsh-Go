@@ -75,6 +75,8 @@
   "mediaInstallTitle": "画像と動画",
   "mediaInstallBody": "このホストには画像と動画プラグインがまだ入っていません",
   "mediaInstallAction": "このホストにインストール",
+  "mediaHealRestartBody": "The plugin's compatibility declaration was repaired; restart the engine to apply it. If it still doesn't appear, tap below to reinstall the bundled copy",
+  "mediaHealFailedBody": "The plugin is installed but incompatible with this engine and auto-repair failed; tap below to reinstall the bundled copy",
   "mediaUnavailableTitle": "生成モードを利用できません",
   "mediaUnavailableBody": "このホストの画像と動画プラグインのバージョンが互換性がありません。チャット内で直接作りたい内容を伝えることは引き続き可能です。",
   "mediaUnavailableAction": "プラグインを管理",

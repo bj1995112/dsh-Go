@@ -65,7 +65,7 @@ class PromptImage {
   };
 }
 
-/// History window minima used by `session/follow` and `session/page`.
+/// History window minima used by `session/follow` and `session/events`.
 class TurnWindow {
   const TurnWindow(this.minMessages, this.minTurns);
   final int minMessages;
@@ -692,10 +692,12 @@ class DshClient {
   // ---------------------------------------------------------------------------
   // History and live events
 
-  /// `session/page`: events strictly before [beforeSeq] (when given), or the
+  /// `session/events`: events strictly before [beforeSeq] (when given), or the
   /// tail page ending exactly at [throughSeq]. [throughSeq] is the newest seq
   /// you hold (the follow cursor); pass the oldest seq you hold as
-  /// [beforeSeq] to load older history.
+  /// [beforeSeq] to load older history. (Named `session/page` before DSH 0.4,
+  /// which removed that alias; `session/events` exists with the same
+  /// request/response shape on 0.3 and 0.4 Hosts, so no version split.)
   Future<HistoryPage> history(
     String sessionId, {
     required int throughSeq,
@@ -704,7 +706,7 @@ class DshClient {
     TurnWindow? turnWindow,
   }) async {
     final value = asMapOrEmpty(
-      await rpc.call('session/page', {
+      await rpc.call('session/events', {
         'request': {
           'address': sessionAddressOf(sessionId),
           'throughSeq': throughSeq,
@@ -1094,7 +1096,7 @@ class _Resync implements Exception {
 /// Guarantees:
 /// 1. Every follow generation starts with a [SessionSnapshotEvent]. On a
 ///    resync its `events` cover everything after the last durable event this
-///    stream delivered (gaps are filled from `session/page`), so merging by
+///    stream delivered (gaps are filled from `session/events`), so merging by
 ///    `seq` never leaves holes.
 /// 2. Durable [SessionLogEvent]s after a snapshot are strictly contiguous
 ///    (`seq == previous + 1`); duplicates are dropped, holes are repaired

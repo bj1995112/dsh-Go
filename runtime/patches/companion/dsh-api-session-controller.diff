@@ -3,7 +3,7 @@
 # Actual codec/Connection/Gateway coverage: companion-screen-rpc-engine; writer persistence and core input recovery remain separate.
 --- a/node_modules/@deepseek-ai/dsh-api-session-controller/lib/types/types.d.ts
 +++ b/node_modules/@deepseek-ai/dsh-api-session-controller/lib/types/types.d.ts
-@@ -260,7 +260,9 @@
+@@ -305,7 +305,9 @@
      readonly sessionId: SessionId;
  }
  /** Session prompt request. */
@@ -14,7 +14,7 @@
      /** Client-minted identity persisted on the accepted inbox input, including empty continuation. */
      readonly requestId: SessionRequestId;
      readonly sessionId: SessionId;
-@@ -268,6 +270,15 @@
+@@ -313,6 +315,15 @@
      /** Non-whitespace text or attachments; an empty array continues an eligible failed idle Session. */
      readonly content: readonly PromptContentPart[];
      readonly clientTimeZone?: string;
@@ -32,18 +32,18 @@
  export interface SessionPromptValue {
 --- a/node_modules/@deepseek-ai/dsh-api-session-controller/lib/types/commands.d.ts
 +++ b/node_modules/@deepseek-ai/dsh-api-session-controller/lib/types/commands.d.ts
-@@ -2,8 +2,8 @@
- import type { Context } from '@deepseek-ai/cordis';
- import type { MessageSource } from '@deepseek-ai/dsh-llm';
+@@ -7,8 +7,8 @@
+ import { type SessionObservation } from '@deepseek-ai/dsh-session-query';
  import { ApiSessionAgentController } from './agent.ts';
--import type { SessionAttachmentRequest, SessionAttachmentValue, SessionCancelRequest, SessionCancelValue, SessionCreateRequest, SessionCreateValue, SessionForkRequest, SessionForkValue, SessionPromptRequest, SessionPromptValue, SessionRenameRequest, SessionRenameValue, SessionSelectModelRequest, SessionSelectModelValue, SessionUpdateQueueRequest, SessionUpdateQueueValue } from './types.ts';
+ import { type ForkCut } from './fork-cut.ts';
+-import type { SessionAttachmentRequest, SessionAttachmentValue, SessionCancelRequest, SessionCancelValue, SessionCreateRequest, SessionCreateValue, SessionForkRequest, SessionForkValue, SessionPromptRequest, SessionPromptValue, SessionRenameRequest, SessionRenameValue, SessionResumeQueueRequest, SessionResumeQueueValue, SessionSelectModelRequest, SessionSelectModelValue, SessionUpdateQueueRequest, SessionUpdateQueueValue } from './types.ts';
 -type PromptContentCandidate = SessionPromptRequest['content'][number] | Extract<SessionUpdateQueueRequest['action'], {
-+import type { SessionAttachmentRequest, SessionAttachmentValue, SessionCancelRequest, SessionCancelValue, SessionCreateRequest, SessionCreateValue, SessionForkRequest, SessionForkValue, SessionUserPromptRequest, SessionPromptValue, SessionRenameRequest, SessionRenameValue, SessionSelectModelRequest, SessionSelectModelValue, SessionUpdateQueueRequest, SessionUpdateQueueValue } from './types.ts';
++import type { SessionAttachmentRequest, SessionAttachmentValue, SessionCancelRequest, SessionCancelValue, SessionCreateRequest, SessionCreateValue, SessionForkRequest, SessionForkValue, SessionUserPromptRequest, SessionPromptValue, SessionRenameRequest, SessionRenameValue, SessionResumeQueueRequest, SessionResumeQueueValue, SessionSelectModelRequest, SessionSelectModelValue, SessionUpdateQueueRequest, SessionUpdateQueueValue } from './types.ts';
 +type PromptContentCandidate = SessionUserPromptRequest['content'][number] | Extract<SessionUpdateQueueRequest['action'], {
      readonly kind: 'edit';
  }>['content'][number];
  /**
-@@ -63,7 +63,7 @@
+@@ -104,7 +104,7 @@
       * @param source - caller metadata recorded on the accepted ordinary or retry user message.
       * @returns acknowledgement that the Agent accepted the prompt.
       */
@@ -54,7 +54,7 @@
      private requireModel;
 --- a/node_modules/@deepseek-ai/dsh-api-session-controller/lib/index.js
 +++ b/node_modules/@deepseek-ai/dsh-api-session-controller/lib/index.js
-@@ -3813,6 +3813,24 @@
+@@ -4006,6 +4006,24 @@
  		*/
  		async prompt(request, signal) {
  			signal.throwIfAborted();
@@ -81,7 +81,7 @@
  			if (request.clientTimeZone !== void 0 && clientTimeZone === void 0) throw new RemoteError("session/invalid-time-zone", "clientTimeZone must be UTC or a valid IANA Area/Location name", { value: request.clientTimeZone });
 --- a/node_modules/@deepseek-ai/dsh-api-session-controller/lib/typert.host.js
 +++ b/node_modules/@deepseek-ai/dsh-api-session-controller/lib/typert.host.js
-@@ -1938,7 +1938,8 @@
+@@ -1909,7 +1909,8 @@
  }), z.record(z.string(), z.json()).readonly()).readonly(),
  })]))
  let _deepseek_ai_dsh_api_session_controller_session_prompt_parameter_0$schema$value
@@ -91,7 +91,7 @@
    'requestId': z.string().readonly().describe('Client-minted identity persisted on the accepted inbox input, including empty continuation.'),
    'sessionId': z.string().readonly(),
    'mode': z.union([z.literal("queue"), z.literal("steer")]).readonly(),
-@@ -1955,7 +1956,18 @@
+@@ -1926,7 +1927,18 @@
    'receiptId': z.string().readonly(),
  })])).readonly().describe('Non-whitespace text or attachments; an empty array continues an eligible failed idle Session.'),
    'clientTimeZone': z.string().readonly().optional(),
@@ -111,7 +111,7 @@
  let _deepseek_ai_dsh_api_session_controller_session_prompt_result$schema$value
  const _deepseek_ai_dsh_api_session_controller_session_prompt_result$schema = () => (_deepseek_ai_dsh_api_session_controller_session_prompt_result$schema$value ??= z.object({
    'accepted': z.literal(true).readonly(),
-@@ -2206,7 +2218,8 @@
+@@ -2196,7 +2208,8 @@
    'sessionId': z.string().readonly(),
  }))
  let _deepseek_ai_dsh_api_session_controller_session_prompt_parameter_0_strict$schema$value
@@ -121,7 +121,7 @@
    'requestId': z.string().readonly().describe('Client-minted identity persisted on the accepted inbox input, including empty continuation.'),
    'sessionId': z.string().readonly(),
    'mode': z.union([z.literal("queue"), z.literal("steer")]).readonly(),
-@@ -2223,7 +2236,18 @@
+@@ -2213,7 +2226,18 @@
    'receiptId': z.string().readonly(),
  })])).readonly().describe('Non-whitespace text or attachments; an empty array continues an eligible failed idle Session.'),
    'clientTimeZone': z.string().readonly().optional(),
@@ -141,7 +141,7 @@
  let _deepseek_ai_dsh_api_session_controller_session_rename_parameter_0_strict$schema$value
  const _deepseek_ai_dsh_api_session_controller_session_rename_parameter_0_strict$schema = () => (_deepseek_ai_dsh_api_session_controller_session_rename_parameter_0_strict$schema$value ??= z.strictObject({
    'sessionId': z.string().readonly(),
-@@ -2690,24 +2714,24 @@
+@@ -2655,24 +2679,24 @@
      },
      'session/prompt': {
        service: 'sessionController',
@@ -170,7 +170,7 @@
            },
          },
        ],
-@@ -3818,6 +3842,10 @@
+@@ -3855,6 +3879,10 @@
              "declaration": "export interface SessionCancelValue {\n    readonly accepted: true;\n}"
            },
            {
@@ -181,7 +181,7 @@
              "name": "SessionControlBaseline",
              "declaration": "export interface SessionControlBaseline {\n    readonly projections: Readonly<Record<SessionId, SessionProjectionBaseline>>;\n}"
            },
-@@ -4003,7 +4031,7 @@
+@@ -4052,7 +4080,7 @@
            },
            {
              "name": "SessionPromptRequest",
@@ -190,7 +190,7 @@
            },
            {
              "name": "SessionPromptValue",
-@@ -4112,6 +4140,10 @@
+@@ -4193,6 +4221,10 @@
            {
              "name": "SessionUpdateQueueValue",
              "declaration": "export interface SessionUpdateQueueValue {\n    readonly accepted: true;\n}"
@@ -203,7 +203,7 @@
              "name": "SessionWaitOutput",
 --- a/node_modules/@deepseek-ai/dsh-api-session-controller/lib/typert.remote-client.js
 +++ b/node_modules/@deepseek-ai/dsh-api-session-controller/lib/typert.remote-client.js
-@@ -1938,7 +1938,8 @@
+@@ -1909,7 +1909,8 @@
  }), z.record(z.string(), z.json()).readonly()).readonly(),
  })]))
  let _deepseek_ai_dsh_api_session_controller_session_prompt_parameter_0$schema$value
@@ -213,7 +213,7 @@
    'requestId': z.string().readonly().describe('Client-minted identity persisted on the accepted inbox input, including empty continuation.'),
    'sessionId': z.string().readonly(),
    'mode': z.union([z.literal("queue"), z.literal("steer")]).readonly(),
-@@ -1955,7 +1956,18 @@
+@@ -1926,7 +1927,18 @@
    'receiptId': z.string().readonly(),
  })])).readonly().describe('Non-whitespace text or attachments; an empty array continues an eligible failed idle Session.'),
    'clientTimeZone': z.string().readonly().optional(),
@@ -233,7 +233,7 @@
  let _deepseek_ai_dsh_api_session_controller_session_prompt_result$schema$value
  const _deepseek_ai_dsh_api_session_controller_session_prompt_result$schema = () => (_deepseek_ai_dsh_api_session_controller_session_prompt_result$schema$value ??= z.object({
    'accepted': z.literal(true).readonly(),
-@@ -2206,7 +2218,8 @@
+@@ -2196,7 +2208,8 @@
    'sessionId': z.string().readonly(),
  }))
  let _deepseek_ai_dsh_api_session_controller_session_prompt_parameter_0_strict$schema$value
@@ -243,7 +243,7 @@
    'requestId': z.string().readonly().describe('Client-minted identity persisted on the accepted inbox input, including empty continuation.'),
    'sessionId': z.string().readonly(),
    'mode': z.union([z.literal("queue"), z.literal("steer")]).readonly(),
-@@ -2223,7 +2236,18 @@
+@@ -2213,7 +2226,18 @@
    'receiptId': z.string().readonly(),
  })])).readonly().describe('Non-whitespace text or attachments; an empty array continues an eligible failed idle Session.'),
    'clientTimeZone': z.string().readonly().optional(),
@@ -263,7 +263,7 @@
  let _deepseek_ai_dsh_api_session_controller_session_rename_parameter_0_strict$schema$value
  const _deepseek_ai_dsh_api_session_controller_session_rename_parameter_0_strict$schema = () => (_deepseek_ai_dsh_api_session_controller_session_rename_parameter_0_strict$schema$value ??= z.strictObject({
    'sessionId': z.string().readonly(),
-@@ -2690,24 +2714,24 @@
+@@ -2655,24 +2679,24 @@
      },
      'session/prompt': {
        service: 'sessionController',

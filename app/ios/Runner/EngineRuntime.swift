@@ -363,8 +363,10 @@ final class RuntimeInstaller {
   }
 }
 
-/// Strips legacy DSH 0.2.x config keys removed (`z.never()`) or deprecated (`agent-loop.agents`)
-/// in DSH 0.3.0-rc.2 from user `cordis.patch.yml` layers before launch so installed runtimes recover in place.
+/// Strips legacy config keys the bundled DSH rejects — 0.2.x keys removed (`z.never()`) or
+/// deprecated (`agent-loop.agents`) in DSH 0.3.0-rc.2, and the PTC execution-mode keys
+/// 0.4.0-rc.1 narrowed to their former defaults — from user `cordis.patch.yml` layers before
+/// launch so installed runtimes recover in place.
 enum ProfilePatchMigration {
   struct Result: Equatable {
     let text: String
@@ -376,6 +378,8 @@ enum ProfilePatchMigration {
     "agent-loop": ["agents"],
     "tools": ["mode", "maxParallelSubCalls"],
     "api-session-controller": ["nativeOpen"],
+    // 0.4.0-rc.1: scoped-repl is the only PTC mode; non-default values refuse startup.
+    "ptc-runtime": ["executionMode", "scriptPersistence", "replScoped"],
   ]
 
   static func migrate(dshHome: URL) -> [String] {

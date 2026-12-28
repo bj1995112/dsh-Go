@@ -1,6 +1,6 @@
 {
   "mcpAddTitle": "Añadir servidor MCP",
-  "mcpImport": "Importar desde Codex / Claude Code",
+  "mcpImport": "Importar desde otra herramienta",
   "mcpOff": "Desactivado",
   "mcpUnrecognized": "Entrada no reconocida; edítala en el host",
   "mcpNotEditable": "Un conector proporciona este servidor; no se puede editar aquí",

@@ -5,9 +5,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 ///
 /// - [welcomeSeen]: the user tapped "开始" once. If the process dies mid-unpack, the
 ///   next launch resumes at the setup screen instead of showing the welcome again.
-/// - [officialChannelsSeen]: the user acknowledged the official download channels
-///   and anti-tampering notice once (fresh installs after welcome, and existing
-///   installs on their first launch after upgrading).
+/// - [officialChannelsSeen]: the user acknowledged the custom-build notice
+///   (fork downloads/updates, upstream source, differing signatures) once
+///   (fresh installs after welcome, and existing installs on their first
+///   launch after upgrading).
 /// - [keySkipped]: the user chose "稍后设置" on the API key step. We don't nag on
 ///   every launch after that (they may have configured the key inside DSH's own
 ///   Web UI); settings shows the key as missing instead.

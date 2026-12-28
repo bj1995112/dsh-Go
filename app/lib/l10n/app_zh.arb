@@ -8213,10 +8213,11 @@
   "featuresModuleCordis": "插件 API 查询工具",
   "featuresModuleSubagent": "子代理委派工具",
   "featuresModuleSubagentControl": "子代理控制工具",
-  "featuresModuleWorkflow": "工作流工具",
   "featuresModulePluginManager": "插件管理工具",
   "featuresModulePluginMarket": "插件市场工具",
-  "featuresModuleToolCalls": "工具调用方式",
+  "featuresModuleToolRegistryPtc": "PTC 工具执行",
+  "featuresModuleToolRegistryNative": "原生工具执行",
+  "featuresModuleProgressUpdates": "进度更新",
   "featuresModuleTerminal": "持久终端服务",
   "featuresModulePersona": "智能体角色设定",
   "featuresGroupDelegation": "子代理委派",
@@ -10327,6 +10328,14 @@
   "hubAboutX": "X 主页",
   "hubAboutGithub": "GitHub 主页",
   "hubAboutNewVersion": "有新版本",
+  "hubAboutForkBuild": "自定义构建 · {repo}",
+  "@hubAboutForkBuild": {
+    "placeholders": {
+      "repo": {
+        "type": "String"
+      }
+    }
+  },
   "hubValueSet": "已设置",
   "hubValueOff": "未开启",
   "hubValueOneStep": "还差一步",
@@ -11125,7 +11134,7 @@
   "marketReactionPolished": "细节精致",
   "marketReactionFun": "好玩有趣",
   "mcpAddTitle": "添加 MCP 服务器",
-  "mcpImport": "从 Codex / Claude Code 导入",
+  "mcpImport": "从其他工具导入",
   "mcpOff": "已关闭",
   "mcpUnrecognized": "无法识别的配置，只能在主机上改",
   "mcpNotEditable": "这个服务器由连接器提供，不能在这里改",
@@ -11516,6 +11525,8 @@
   "mediaInstallTitle": "图像与视频",
   "mediaInstallBody": "这台主机还没有图像与视频插件",
   "mediaInstallAction": "在此主机上安装",
+  "mediaHealRestartBody": "已修复插件的兼容声明，重启引擎后生效；若仍不显示，点下方按钮用内置版覆盖安装",
+  "mediaHealFailedBody": "插件已安装但与当前引擎不兼容，自动修复失败；点下方按钮用内置版覆盖安装",
   "mediaUnavailableTitle": "生成模式不可用",
   "mediaUnavailableBody": "这台主机的图像与视频插件版本不兼容。仍可直接在对话里描述想要的画面。",
   "mediaUnavailableAction": "管理插件",
@@ -13420,8 +13431,6 @@
   "pluginConfigNameTerminalTools": "终端工具",
   "pluginConfigNameWorktree": "工作树管理",
   "pluginConfigNameWorktreeTools": "工作树工具",
-  "pluginConfigNameRalphWorkflow": "工作流引擎",
-  "pluginConfigNameRalphTools": "Ralph 工具",
   "plugInputRequired": "请填写此项",
   "plugInputInvalidValue": "此处的值无效",
   "plugInputNumber": "请输入有效数字",
@@ -16948,12 +16957,12 @@
   "shellEngineLogs": "引擎日志",
   "shellWelcomeMessage": "把 DeepSeek 智能体\n装进口袋",
   "shellGetStarted": "开始",
-  "shellOfficialChannelsTitle": "认准官方下载渠道",
-  "shellOfficialChannelsMessage": "近期出现冒充 DSH Go 的盗版网站和改版安装包，存在投毒风险。请仅通过下方唯一官方渠道下载，切勿从第三方获取。",
-  "shellOfficialDownloadSection": "唯一官方下载渠道",
-  "shellOfficialGithubRepo": "GitHub 仓库",
-  "shellOfficialWebsite": "官方网站",
-  "shellOfficialAuthorSection": "作者本人主页 · {author}",
+  "shellOfficialChannelsTitle": "这是 Fork 自定义构建版",
+  "shellOfficialChannelsMessage": "本版是基于上游 DSH Go 的 Fork 自定义构建，由 Fork 仓库发布，签名与上游官方包不同，两者不能互相覆盖安装。更新只来自 Fork 仓库的 Releases；请勿用上游包或第三方改版包覆盖，也不要为换包卸载旧版（卸载会清空数据）。",
+  "shellOfficialDownloadSection": "下载与源码",
+  "shellOfficialGithubRepo": "Fork 仓库（本版下载与更新）",
+  "shellOfficialWebsite": "上游项目（源码出处）",
+  "shellOfficialAuthorSection": "上游作者 · {author}",
   "@shellOfficialAuthorSection": {
     "placeholders": {
       "author": {
@@ -21757,7 +21766,7 @@
   "updateInstallUnconfirmed": "尚未确认安装结果",
   "updateInstallUnconfirmedMessage": "安装包已保留。可先检查系统提示，再重试或用系统安装器打开。",
   "updateSignatureMismatch": "签名不一致，不能直接覆盖",
-  "updateSignatureMismatchMessage": "当前已装版本签名不同（多为测试包），需先卸载旧版再装新版。\n\n注意：卸载会清空所有对话、Linux 环境和设置。",
+  "updateSignatureMismatchMessage": "当前已装版本与这个更新包签名不同（例如上游官方包与本 Fork 自定义包不能互相覆盖），无法直接覆盖安装，现有数据不会受影响。\n\n请改用与已装版本同签名的安装包覆盖更新（Fork 版请用 Fork 仓库发布的包）。切勿为此卸载旧版：卸载会清空所有对话、Linux 环境和设置。",
   "updateWrongPackage": "不是 DSH 的安装包",
   "updateWrongPackageMessage": "下载到的文件不对，已删除，请稍后重试。",
   "updateDowngradeBlocked": "不能降级安装",
@@ -21827,7 +21836,7 @@
   "updateSystemInstallerFailed": "没能打开系统安装器",
   "updateExportApk": "导出安装包",
   "updateExportApkTitle": "导出安装包？",
-  "updateExportApkMessage": "将已校验的安装包复制到「下载/DSH-Go」，供 MT 管理器等工具重签安装。\n\n注意：自签名与官方签名不同，之后 App 内更新都会提示「签名不一致」，每次需手动重签。\n\n若只是系统拦截（小米等机型），建议先试「安装路线」里的 Shizuku 或本机 ADB，无需重签。",
+  "updateExportApkMessage": "将已校验的安装包复制到「下载/DSH-Go」，供 MT 管理器等工具重签安装。\n\n注意：自签名与本 Fork 的签名不同，之后 App 内更新都会提示「签名不一致」，每次需手动重签。\n\n若只是系统拦截（小米等机型），建议先试「安装路线」里的 Shizuku 或本机 ADB，无需重签。",
   "updateExportApkDone": "已存到「下载/{path}」",
   "@updateExportApkDone": {
     "placeholders": {
@@ -21872,7 +21881,16 @@
   "usageV4Notice": "按日汇总功能使用、模型用量和崩溃情况，不含对话。",
   "usageUpgradeLearn": "了解",
   "usageUpgradeOff": "关闭",
-  "usageStatsAndroidFooter": "上报匿名功能统计（不含对话、文件和账号）。关闭后 Android 仅统计基础日活。",
+  "usageStatsAndroidFooter": "上报匿名功能统计（不含对话、文件和账号）。关闭后不再上报，Android 日活也不统计。",
+  "usageStatsForkNotSent": "此 Fork 版未配置上报端点，默认不发送任何使用统计。",
+  "usageStatsRecipient": "接收方：{host}。",
+  "@usageStatsRecipient": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
   "viewArtifactSaved": "已存到 {value}",
   "@viewArtifactSaved": {
     "placeholders": {

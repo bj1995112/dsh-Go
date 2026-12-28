@@ -11,7 +11,48 @@ name: Build APK (fork)
 on:
   push:
     branches: [custom]
-    paths-ignore: ['.github/**', '**.md']
+    # Whitelist what can change the arm64 APK. A push to custom touching
+    # any of these still builds and auto-publishes a Release exactly as
+    # before; a push touching only docs/, site/, the iOS/OHOS/desktop
+    # platform trees, or tests no longer builds (or releases) an
+    # identical APK. Pattern order matters: the negatives below exclude
+    # from the positives above them, and the final positives re-include
+    # Markdown bundled as an asset (skills, license notices).
+    # .github/ stays excluded as before, so a workflow-only push does
+    # not cut a spurious release; test workflow changes with
+    # workflow_dispatch (release: false). Dispatch is not path-filtered,
+    # so sync-upstream's version-change dispatch still always builds
+    # and releases.
+    paths:
+      - 'app/**'
+      - 'packages/**'
+      - 'runtime/**'
+      - 'tooling/**'
+      - '!app/ios/**'
+      - '!app/ohos/**'
+      - '!app/linux/**'
+      - '!app/macos/**'
+      - '!app/windows/**'
+      - '!app/test/**'
+      - '!app/integration_test/**'
+      - '!app/tool/*_test.dart'
+      - '!app/tool/test_*.py'
+      - '!packages/*/test/**'
+      - '!packages/*/benchmark/**'
+      - '!runtime/ios/**'
+      - '!runtime/ohos/**'
+      - '!runtime/tests/**'
+      - '!runtime/tools/**'
+      - '!runtime/test-host.sh'
+      - '!tooling/ios/**'
+      - '!tooling/ohos/**'
+      - '!tooling/desktop/**'
+      - '!tooling/phone_task_benchmark/**'
+      - '!tooling/companion/*.test.mjs'
+      - '!tooling/test_*.py'
+      - '!**.md'
+      - 'app/assets/**.md'
+      - 'packages/*/assets/**.md'
   workflow_dispatch:
     inputs:
       release:
@@ -22,9 +63,11 @@ on:
 permissions:
   contents: write
 
+# A newer build on the same branch supersedes the older one: cancel it
+# instead of queueing a stale APK build (and stale release) behind it.
 concurrency:
-  group: build-apk-fork
-  cancel-in-progress: false
+  group: build-apk-fork-${{ github.ref }}
+  cancel-in-progress: true
 
 env:
   FLUTTER_VERSION: 3.47.7
@@ -166,8 +209,26 @@ jobs:
             -e 's/^PROOT_VERSION="5.1.107.105"$/PROOT_VERSION="5.1.107.106"/' \
             -e 's/\[proot_5.1.107.105_aarch64.deb\]=da329490a50b9708d3be17357013cb3cd1c20b84c1849b51d437cb19ea2b1439/[proot_5.1.107.106_aarch64.deb]=0ac16044ed235e085e9f18ad834ae96220ef46d60a81449b60a65aa18de7c5fa/' \
             runtime/build-runtime.sh
-          grep -E '^PROOT_VERSION=|proot_5.1.107.106_aarch64' runtime/build-runtime.sh
+          # Fail loudly if the sed stopped matching (e.g. upstream re-pinned
+          # proot): a silent no-op would only surface later as a 404 or a
+          # hash mismatch. Re-pin by hand in that case.
+          grep -qx 'PROOT_VERSION="5.1.107.106"' runtime/build-runtime.sh \
+            || { echo "::error::proot version pin bump did not apply; re-pin manually"; exit 1; }
+          grep -qF '[proot_5.1.107.106_aarch64.deb]=0ac16044ed235e085e9f18ad834ae96220ef46d60a81449b60a65aa18de7c5fa' runtime/build-runtime.sh \
+            || { echo "::error::proot deb hash pin bump did not apply; re-pin manually"; exit 1; }
 
+      # A cache hit skips the runtime build entirely, and build-apk.sh only
+      # verifies the restored bundle against its own manifest, never against
+      # the sources. The key must therefore cover every input that can change
+      # the bundle: build-runtime.sh and the locks, plus everything
+      # runtime/lib/android_recipe.py hashes into runtimeVersion (patches,
+      # bridge, boot, direct, session-deletion, rtbuild.py) and the other
+      # lib/ helpers build-runtime.sh runs. This deliberately over-includes
+      # (OHOS-only patches, bridge docs): a needless rebuild beats silently
+      # shipping a stale runtime. NODE_VERSION is in the key because the
+      # workflow env overrides build-runtime.sh's own default; NDK_VERSION
+      # because out-tawcroot/out-root-pty are cached here too. Bump the v2
+      # prefix if the cached layout ever changes shape.
       - name: Cache the built runtime
         id: runtime-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -177,11 +238,18 @@ jobs:
             runtime/out/manifest.json
             runtime/out-tawcroot
             runtime/out-root-pty
-          key: runtime-out-arm64-proot106-${{ hashFiles('runtime/build-runtime.sh', 'runtime/locks/**', 'runtime/tawcroot/**', 'runtime/root-pty/**') }}
+          key: runtime-out-arm64-v2-${{ runner.os }}-${{ runner.arch }}-node${{ env.NODE_VERSION }}-ndk${{ env.NDK_VERSION }}-proot106-${{ hashFiles('runtime/build-runtime.sh', 'runtime/locks/**', 'runtime/patches/**', 'runtime/bridge/**', 'runtime/boot/**', 'runtime/direct/**', 'runtime/session-deletion/**', 'runtime/lib/rtbuild.py', 'runtime/lib/android_recipe.py', 'runtime/lib/bridge_dependencies.py', 'runtime/lib/input_store.py', 'runtime/tawcroot/**', 'runtime/root-pty/**') }}
 
       - name: Build the arm64 runtime
         if: steps.runtime-cache.outputs.cache-hit != 'true'
         run: bash runtime/build-runtime.sh arm64-v8a
+
+      # app/assets/media/dsh-media.tgz is a committed build product of
+      # runtime/media/dsh-media. Repack it here (the packer is deterministic)
+      # so a media-source change can never ship a stale archive just because
+      # nobody re-ran the packer locally before pushing.
+      - name: Repack the bundled dsh-media archive
+        run: python3 tooling/pack-dsh-media.py
 
       - name: Build the APK
         run: bash tooling/build-apk.sh -f arm64 --no-companion --no-star
@@ -200,7 +268,12 @@ jobs:
           ls -lh "$out/$apk"
           cat "$out/SHA256SUMS"
 
+      # Only for a non-release dispatch: when a Release is published
+      # below, the APK already lands there, so an artifact copy would
+      # just duplicate the upload and storage. The APK is already a
+      # zip, so store it uncompressed instead of recompressing it.
       - name: Upload the APK as a run artifact
+        if: github.event_name == 'workflow_dispatch' && !inputs.release
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dsh-go-apk-arm64
@@ -209,6 +282,7 @@ jobs:
             ${{ steps.assets.outputs.out }}/SHA256SUMS
           if-no-files-found: error
           retention-days: 14
+          compression-level: 0
 
       # Versioning: v<upstream version>-custom.<n>. The upstream version comes
       # from app/pubspec.yaml; n increments per custom release of that version

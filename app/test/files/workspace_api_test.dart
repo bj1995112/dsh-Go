@@ -13,6 +13,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'support/memory_workspace.dart';
 
 class _Carrier extends DshCarrier {
+  _Carrier({this.hostVersion});
+
+  @override
+  final String? hostVersion;
   final calls = <(String, Map<String, Object?>)>[];
   final Map<String, Object?> answers = {};
   final links = <_Link>[];
@@ -139,7 +143,7 @@ void main() {
 
   tearDown(() => client.close());
 
-  test('list: the root goes out as `.`', () async {
+  test('list: the root goes out as a 0.4 location', () async {
     carrier.answers['workspaceFiles/list'] = {
       'path': '',
       'entries': [
@@ -150,17 +154,31 @@ void main() {
       ],
       'truncated': true,
     };
-    final listing = await client.listWorkspace('s1', '');
+    final listing = await client.listWorkspace('s1', '/w');
     expect(carrier.calls.single.$1, 'workspaceFiles/list');
-    expect(carrier.calls.single.$2, {'workspaceFileScopeId': 's1', 'path': '.'});
+    expect(carrier.calls.single.$2, {
+      'workspaceFileScopeId': 's1',
+      'location': {'path': '/w'},
+    });
     expect(listing.entries.map((e) => (e.name, e.type, e.size)), [
       ('lib', DshWorkspaceEntryType.directory, null),
       ('a.txt', DshWorkspaceEntryType.file, 3),
       ('sock', DshWorkspaceEntryType.other, null),
     ]);
     expect(listing.truncated, isTrue);
-    await client.listWorkspace('s1', 'lib');
-    expect(carrier.calls.last.$2['path'], 'lib');
+    await client.listWorkspace('s1', '/w/lib');
+    expect(carrier.calls.last.$2['location'], {'path': '/w/lib'});
+  });
+
+  test('a known pre-0.4 Host keeps the legacy bare path', () async {
+    final legacyCarrier = _Carrier(hostVersion: '0.3.0-rc.2');
+    legacyCarrier.answers['workspaceFiles/list'] = {'path': '', 'entries': <Object?>[]};
+    final legacy = DshClient.withCarrier(legacyCarrier);
+    addTearDown(legacy.close);
+    await legacy.listWorkspace('s1', '');
+    expect(legacyCarrier.calls.single.$2, {'workspaceFileScopeId': 's1', 'path': '.'});
+    await legacy.listWorkspace('s1', 'lib');
+    expect(legacyCarrier.calls.last.$2, {'workspaceFileScopeId': 's1', 'path': 'lib'});
   });
 
   test('read: a line window, capped at the Host page limit', () async {
@@ -173,10 +191,10 @@ void main() {
       'lines': 2,
       'eof': true,
     };
-    final page = await client.readWorkspaceText('s1', 'a.txt', offset: 501, limit: 9000);
+    final page = await client.readWorkspaceText('s1', '/w/a.txt', offset: 501, limit: 9000);
     expect(carrier.calls.single.$2, {
       'workspaceFileScopeId': 's1',
-      'path': 'a.txt',
+      'location': {'path': '/w/a.txt'},
       'range': {'offset': 501, 'limit': workspaceMaxPageLines},
     });
     expect((page.text, page.lines, page.eof, page.offset, page.version, page.bytes), ('x\ny', 2, true, 501, 'v1', 12));
@@ -189,10 +207,10 @@ void main() {
       'offset': 0,
       'bytes': 9000,
     };
-    final window = await client.readWorkspaceWindow('s1', 'x.csv', length: 3);
+    final window = await client.readWorkspaceWindow('s1', '/w/x.csv', length: 3);
     expect(carrier.calls.single.$2, {
       'workspaceFileScopeId': 's1',
-      'path': 'x.csv',
+      'location': {'path': '/w/x.csv'},
       'options': {
         'range': {'offset': 0, 'length': 3},
       },
@@ -218,7 +236,7 @@ void main() {
 
   test('changes: waits for a link, reopens on every generation', () async {
     final frames = <DshWorkspaceWatchFrame>[];
-    final sub = client.watchWorkspace('s1', '').listen(frames.add);
+    final sub = client.watchWorkspace('s1', '/w').listen(frames.add);
     await _settle();
     // Nobody connected: the feed doesn't either.
     expect(carrier.links, isEmpty);
@@ -228,7 +246,10 @@ void main() {
     final link = carrier.links.single;
     final id = link.idOf('workspaceFiles/changes');
     expect(link.opened.last.$3, {
-      'args': {'workspaceFileScopeId': 's1', 'path': '.'},
+      'args': {
+        'workspaceFileScopeId': 's1',
+        'location': {'path': '/w'},
+      },
     });
     link.item(id, {'kind': 'ready'});
     link.item(id, {
@@ -257,7 +278,7 @@ void main() {
     await client.mux.start();
     final errors = <Object>[];
     final done = Completer<void>();
-    client.watchWorkspace('s1', 'sub').listen((_) {}, onError: errors.add, onDone: done.complete);
+    client.watchWorkspace('s1', '/w/sub').listen((_) {}, onError: errors.add, onDone: done.complete);
     await _settle();
     final link = carrier.links.single;
     link.error(link.idOf('workspaceFiles/changes'), 'workspace-file/watch-unsupported');

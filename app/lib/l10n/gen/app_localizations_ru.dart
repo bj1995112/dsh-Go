@@ -14828,16 +14828,19 @@ class L10nRu extends L10n {
   String get featuresModuleSubagentControl => 'Управление субагентами';
 
   @override
-  String get featuresModuleWorkflow => 'Инструмент сценариев';
-
-  @override
   String get featuresModulePluginManager => 'Управление плагинами';
 
   @override
   String get featuresModulePluginMarket => 'Инструмент каталога плагинов';
 
   @override
-  String get featuresModuleToolCalls => 'Способ вызова инструментов';
+  String get featuresModuleToolRegistryPtc => 'Выполнение инструментов PTC';
+
+  @override
+  String get featuresModuleToolRegistryNative => 'Нативное выполнение инструментов';
+
+  @override
+  String get featuresModuleProgressUpdates => 'Обновления прогресса';
 
   @override
   String get featuresModuleTerminal => 'Служба постоянного терминала';
@@ -17933,6 +17936,11 @@ class L10nRu extends L10n {
   String get hubAboutNewVersion => 'Доступно обновление';
 
   @override
+  String hubAboutForkBuild(String repo) {
+    return 'Пользовательская сборка · $repo';
+  }
+
+  @override
   String get hubValueSet => 'Задано';
 
   @override
@@ -19735,7 +19743,7 @@ class L10nRu extends L10n {
   String get mcpAddTitle => 'Добавить сервер MCP';
 
   @override
-  String get mcpImport => 'Импорт из Codex / Claude Code';
+  String get mcpImport => 'Импорт из другого инструмента';
 
   @override
   String get mcpOff => 'Отключён';
@@ -20421,6 +20429,14 @@ class L10nRu extends L10n {
 
   @override
   String get mediaInstallAction => 'Установить на этот хост';
+
+  @override
+  String get mediaHealRestartBody =>
+      'The plugin\'s compatibility declaration was repaired; restart the engine to apply it. If it still doesn\'t appear, tap below to reinstall the bundled copy';
+
+  @override
+  String get mediaHealFailedBody =>
+      'The plugin is installed but incompatible with this engine and auto-repair failed; tap below to reinstall the bundled copy';
 
   @override
   String get mediaUnavailableTitle => 'Режим генерации недоступен';
@@ -24282,12 +24298,6 @@ class L10nRu extends L10n {
 
   @override
   String get pluginConfigNameWorktreeTools => 'Инструменты worktree';
-
-  @override
-  String get pluginConfigNameRalphWorkflow => 'Движок сценариев';
-
-  @override
-  String get pluginConfigNameRalphTools => 'Инструменты Ralph';
 
   @override
   String get plugInputRequired => 'Заполните это поле';
@@ -30200,24 +30210,24 @@ class L10nRu extends L10n {
   String get shellGetStarted => 'Начать';
 
   @override
-  String get shellOfficialChannelsTitle => 'Скачивайте только из официальных источников';
+  String get shellOfficialChannelsTitle => 'Это пользовательская сборка форка';
 
   @override
   String get shellOfficialChannelsMessage =>
-      'Появились поддельные сайты и модифицированные сборки, выдающие себя за DSH Go — они могут содержать вредоносный код. Скачивайте приложение только по официальным ссылкам ниже и никогда из сторонних источников.';
+      'Эта версия — пользовательский форк DSH Go, публикуемый из репозитория форка и подписанный другим ключом, чем официальные сборки оригинала, поэтому они не могут устанавливаться поверх друг друга. Обновления приходят только из Releases репозитория форка; не устанавливайте поверх неё оригинальную или стороннюю сборку и не удаляйте приложение ради замены пакета (это сотрёт данные).';
 
   @override
-  String get shellOfficialDownloadSection => 'Единственные официальные каналы загрузки';
+  String get shellOfficialDownloadSection => 'Загрузки и исходный код';
 
   @override
-  String get shellOfficialGithubRepo => 'Репозиторий GitHub';
+  String get shellOfficialGithubRepo => 'Репозиторий форка (загрузки и обновления)';
 
   @override
-  String get shellOfficialWebsite => 'Официальный сайт';
+  String get shellOfficialWebsite => 'Исходный проект (оригинальный код)';
 
   @override
   String shellOfficialAuthorSection(String author) {
-    return 'Страницы автора · $author';
+    return 'Автор оригинала · $author';
   }
 
   @override
@@ -38534,7 +38544,7 @@ class L10nRu extends L10n {
 
   @override
   String get updateSignatureMismatchMessage =>
-      'Установленная версия имеет другую подпись (вероятно, тестовая сборка), поэтому перед установкой её нужно удалить.\n\nВнимание: удаление сотрёт все чаты, среду Linux и настройки.';
+      'Установленная версия и это обновление подписаны разными ключами (например, официальные сборки оригинала и пользовательские сборки этого форка не могут устанавливаться поверх друг друга), поэтому установить поверх текущей версии нельзя. Ваши данные не затронуты.\n\nУстановите вместо этого пакет, подписанный тем же ключом, что и установленная версия (для этого форка — релиз из репозитория форка). Не удаляйте приложение ради этого: удаление сотрёт все чаты, среду Linux и настройки.';
 
   @override
   String get updateWrongPackage => 'Это не пакет DSH';
@@ -38663,7 +38673,7 @@ class L10nRu extends L10n {
 
   @override
   String get updateExportApkMessage =>
-      'Скопирует проверенный пакет в «Загрузки/DSH-Go», чтобы вы могли переподписать и установить его (например, через MT Manager).\n\nВнимание: подпись самоподписанных сборок отличается от официальной, поэтому последующие обновления в приложении будут выдавать ошибку несовпадения подписи и требовать ручной переподписи.\n\nЕсли система просто блокирует установку (например, на Xiaomi), сначала попробуйте Shizuku или локальный ADB в разделе «Способ установки» — переподпись не потребуется.';
+      'Скопирует проверенный пакет в «Загрузки/DSH-Go», чтобы вы могли переподписать и установить его (например, через MT Manager).\n\nВнимание: подпись самоподписанных сборок отличается от подписи этого форка, поэтому последующие обновления в приложении будут выдавать ошибку несовпадения подписи и требовать ручной переподписи.\n\nЕсли система просто блокирует установку (например, на Xiaomi), сначала попробуйте Shizuku или локальный ADB в разделе «Способ установки» — переподпись не потребуется.';
 
   @override
   String updateExportApkDone(String path) {
@@ -38745,7 +38755,16 @@ class L10nRu extends L10n {
 
   @override
   String get usageStatsAndroidFooter =>
-      'Отправляет анонимную статистику функций (без чатов, файлов и аккаунтов). При отключении на Android учитывается только базовая дневная активность.';
+      'Отправляет анонимную статистику функций (без чатов, файлов и аккаунтов). При отключении ничего не отправляется, включая дневную активность Android.';
+
+  @override
+  String get usageStatsForkNotSent =>
+      'В этой сборке форка не настроена конечная точка отчётов, поэтому статистика использования не отправляется.';
+
+  @override
+  String usageStatsRecipient(String host) {
+    return 'Отправляется на $host.';
+  }
 
   @override
   String viewArtifactSaved(String value) {

@@ -162,7 +162,9 @@ void main() {
       ];
       expect(reads, hasLength(2));
       expect(reads.first['workspaceFileScopeId'], 's1');
-      expect(reads.first['path'], 'a.bin');
+      // Byte windows name the file by the stat's absolute path, as a 0.4
+      // location.
+      expect(reads.first['location'], {'path': '/w/a.bin'});
     });
 
     test('a known size over the limit is refused before reading', () async {
@@ -215,7 +217,7 @@ void main() {
         seen.add('${request.method} ${request.uri}');
         if (request.method == 'POST' && request.uri.path == '/api/workspaceFiles/stat') {
           final envelope = jsonDecode(await utf8.decoder.bind(request).join()) as Map;
-          final path = ((envelope['payload'] as Map)['args'] as Map)['path'];
+          final path = (((envelope['payload'] as Map)['args'] as Map)['location'] as Map)['path'];
           request.response
             ..headers.contentType = ContentType.json
             ..write(
@@ -314,7 +316,8 @@ void main() {
         final args = ((envelope['payload'] as Map)['args'] as Map).cast<String, Object?>();
         final endpoint = request.uri.path.substring('/api/'.length);
         endpoints.add(endpoint);
-        final stat = {'absolutePath': '/w/${args['path']}', 'version': 'v', 'bytes': content.length};
+        final named = (args['location'] as Map?)?['path'] ?? args['path'];
+        final stat = {'absolutePath': '/w/$named', 'version': 'v', 'bytes': content.length};
         if (endpoint == 'workspaceFiles/stat') {
           request.response
             ..headers.contentType = ContentType.json

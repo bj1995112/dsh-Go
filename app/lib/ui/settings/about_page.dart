@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
+import '../../plugins/seams/slot_catalog.dart' show slotCatalogRelease;
 import '../../state/app_info.dart';
 import '../../state/easter_egg_state.dart';
 import '../../state/star_prompt.dart' show starLinkOpenerProvider;
@@ -21,13 +22,22 @@ import '../theme/theme.dart';
 import '../update/update_tiles.dart';
 import 'easter_egg_sheet.dart';
 import 'settings_widgets.dart';
-import 'stargazer_plaque.dart';
 
-/// The installed version as the app shows it: `0.9.6 (10271234)`.
+/// This fork's repository; the About row naming it opens it.
+const _forkRepo = 'bj1995112/dsh-Go';
+const _forkUrl = 'https://github.com/$_forkRepo';
+
+/// The installed version as the app shows it: `2.3.3-custom · DSH 0.4.0-rc.1`.
+///
+/// No build flag marks a custom build (the fork's release tag carries
+/// `-custom.<n>`, the installed versionName does not), so the suffix is fixed
+/// here unless the installed name already carries it. The DSH release is the
+/// slot catalog's, the engine release this build's seating table came from.
 String installedVersionLabel(WidgetRef ref) {
   // What Android reports as installed (the compiled-in constant until it does).
   final installed = ref.watch(appUpdateProvider.select((s) => s.current));
-  return installed.build == null ? installed.name : '${installed.name} (${installed.build})';
+  final name = installed.name.contains('-custom') ? installed.name : '${installed.name}-custom';
+  return '$name · DSH $slotCatalogRelease';
 }
 
 class AboutPage extends ConsumerWidget {
@@ -42,13 +52,12 @@ class AboutPage extends ConsumerWidget {
     return AppPage.list(
       title: l10n.hubAbout,
       children: [
-        const StargazerPlaqueCard(),
         SettingsSection(
           children: [
-            SettingsTile(
-              spot: Spots.version,
-              value: Text(version, style: AppType.tabular(theme.textTheme.bodyMedium!)),
-            ),
+            // The full label is long, so it sits under the title instead of
+            // squeezing into the right-hand value slot.
+            SettingsTile(spot: Spots.version, subtitle: version),
+            _linkTile(context, ref, 'about-fork-build', l10n.hubAboutForkBuild(_forkRepo), null, _forkUrl),
             const AppUpdateTiles(),
             SettingsTile(
               key: const ValueKey('settings-star'),
@@ -73,7 +82,7 @@ class AboutPage extends ConsumerWidget {
           title: l10n.hubAboutAuthor,
           children: [
             const _AuthorKnockTile(),
-            _authorLink(
+            _linkTile(
               context,
               ref,
               'about-author-website',
@@ -82,7 +91,7 @@ class AboutPage extends ConsumerWidget {
               AppInfo.authorWebsiteUrl,
               onVisited: () => ref.read(easterEggProvider.notifier).markHorizonVisited(),
             ),
-            _authorLink(
+            _linkTile(
               context,
               ref,
               'about-author-bilibili',
@@ -90,8 +99,8 @@ class AboutPage extends ConsumerWidget {
               AppInfo.authorBilibiliName,
               AppInfo.authorBilibiliUrl,
             ),
-            _authorLink(context, ref, 'about-author-x', l10n.hubAboutX, AppInfo.authorXHandle, AppInfo.authorXUrl),
-            _authorLink(
+            _linkTile(context, ref, 'about-author-x', l10n.hubAboutX, AppInfo.authorXHandle, AppInfo.authorXUrl),
+            _linkTile(
               context,
               ref,
               'about-author-github',
@@ -125,12 +134,14 @@ class AboutPage extends ConsumerWidget {
     );
   }
 
-  Widget _authorLink(
+  /// A row that opens [url] outside the app: the fork's repository and the
+  /// original author's profiles.
+  Widget _linkTile(
     BuildContext context,
     WidgetRef ref,
     String key,
     String title,
-    String handle,
+    String? subtitle,
     String url, {
     VoidCallback? onVisited,
   }) => Semantics(
@@ -138,16 +149,16 @@ class AboutPage extends ConsumerWidget {
     child: SettingsTile(
       key: ValueKey(key),
       title: title,
-      subtitle: handle,
+      subtitle: subtitle,
       trailing: Icon(AppIcons.openExternal, size: 18, color: DshColors.of(context).textTertiary),
       onTap: () {
         onVisited?.call();
-        unawaited(_openAuthorLink(context, ref, Uri.parse(url)));
+        unawaited(_openExternalLink(context, ref, Uri.parse(url)));
       },
     ),
   );
 
-  Future<void> _openAuthorLink(BuildContext context, WidgetRef ref, Uri url) async {
+  Future<void> _openExternalLink(BuildContext context, WidgetRef ref, Uri url) async {
     final l10n = context.l10n;
     final messenger = ScaffoldMessenger.maybeOf(context);
     try {

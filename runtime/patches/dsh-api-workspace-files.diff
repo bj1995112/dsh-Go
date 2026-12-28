@@ -2,10 +2,11 @@
 # Preserve the first watcher failure across pending metadata reads; upstream can lose it or replace cancellation (workspace-watch-error.test.mjs).
 --- a/node_modules/@deepseek-ai/dsh-api-workspace-files/lib/index.js
 +++ b/node_modules/@deepseek-ai/dsh-api-workspace-files/lib/index.js
-@@ -61,6 +61,7 @@
+@@ -310,7 +310,8 @@
  				throw error;
  			});
  			if (target === void 0 || aborted()) return;
+ 			let directoryAuthorized = false;
 +			follower.targetKey = target.targetKey;
  			const stat = async () => {
  				const info = await this.ctx.fs.stat(target, signal).catch((error) => {

@@ -64,10 +64,11 @@ abstract interface class WorkspaceDownloadCarrier implements DshCarrier {
 }
 
 extension DshFilesApi on DshClient {
-  /// `workspaceFiles/stat`: [path] absolute or relative to the Session's
-  /// working directory; files outside the workspace are allowed.
+  /// `workspaceFiles/stat` of the absolute [path]; files outside the
+  /// workspace are allowed. (A known pre-0.4 Host also accepts a path
+  /// relative to the Session's working directory.)
   Future<DshFileStat> statFile(String sessionId, String path) async {
-    final value = await rpc.call('workspaceFiles/stat', {'workspaceFileScopeId': sessionId, 'path': path});
+    final value = await rpc.call('workspaceFiles/stat', workspaceFileArgs(sessionId, path));
     return DshFileStat.fromJson(value);
   }
 
@@ -109,6 +110,9 @@ extension DshFilesApi on DshClient {
     int? maxBytes,
   }) async {
     final stat = await statFile(sessionId, path);
+    // Downstream wire (byte windows, the download open) names the file by
+    // the absolute path the stat resolved, never a caller-relative one.
+    final resolved = stat.absolutePath.isEmpty ? path : stat.absolutePath;
     final total = stat.bytes;
     if (maxBytes != null && total != null && total > maxBytes) {
       throw DshRemoteException('workspace-file/too-large', '"$path" is $total bytes (limit $maxBytes)', {
@@ -124,7 +128,7 @@ extension DshFilesApi on DshClient {
     if (source is WorkspaceDownloadCarrier) {
       final count = await source.downloadWorkspaceFile(
         sessionId,
-        path,
+        resolved,
         stat,
         onChunk: onChunk,
         onProgress: onProgress,
@@ -132,7 +136,7 @@ extension DshFilesApi on DshClient {
       );
       if (count != null) {
         // The download handle pins its own identity, not our earlier stat.
-        final after = await statFile(sessionId, path);
+        final after = await statFile(sessionId, resolved);
         if (after.absolutePath != stat.absolutePath ||
             after.version != stat.version ||
             (after.bytes != null && after.bytes != count)) {
@@ -150,7 +154,7 @@ extension DshFilesApi on DshClient {
     try {
       return await _readWindows(
         sessionId,
-        path,
+        resolved,
         sink,
         onProgress,
         maxBytes,
@@ -205,8 +209,7 @@ extension DshFilesApi on DshClient {
     while (true) {
       final value = asMapOrEmpty(
         await rpc.call('workspaceFiles/readBytes', {
-          'workspaceFileScopeId': sessionId,
-          'path': path,
+          ...workspaceFileArgs(sessionId, path),
           'options': {
             'range': {'offset': offset, 'length': fileWindowBytes},
           },
@@ -235,7 +238,10 @@ extension DshFilesApi on DshClient {
   }
 
   /// `officeKit/render` (older Hosts: `officeToPdf/render`): Office to PDF
-  /// for a foreground preview, including unavailable font names.
+  /// for a foreground preview, including unavailable font names. The Host
+  /// takes an absolute [path] only (`gateway/bad-request` otherwise); a
+  /// caller holding a relative path resolves it first (e.g. through
+  /// [statFile]'s `absolutePath`).
   Future<({Uint8List pdf, List<String> missingFonts})> renderOfficePdf(String sessionId, String path) async {
     const current = 'officeKit/render';
     const legacy = 'officeToPdf/render';

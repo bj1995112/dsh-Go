@@ -5,7 +5,7 @@
 +++ b/node_modules/@deepseek-ai/dsh-tools/lib/index.js
 @@ -1,9 +1,120 @@
 +export const dshGoCompanionResultVersion = 1;
- import { A as validateJsonSchemaValue, C as ToolOutputError, D as isJsonSchemaRecord, E as assertSupportedJsonSchema, M as ToolRegistryUnavailableError, O as isPlainJsonArray, S as ToolNotFoundError, T as assertObjectJsonSchema, _ as RUN_CODE_NAME, b as ToolCompositionError, c as assertToolDefinition, d as listToolCandidates, f as mergeToolCandidate, g as HostUnsupportedError, h as HostUnavailableError, j as ToolBatchExecutionError, k as isPlainJsonRecord, l as collectToolCandidates, m as resolveToolList, o as executeToolBatch, p as resolveToolCandidate, t as ToolExecutionPipeline, u as findToolCandidate, v as TOOL_ABORTED, w as JsonSchemaError, x as ToolContextUnavailableError, y as TOOL_ABORTED_BEFORE_DISPATCH } from "./shared-DQyaYz78.js";
+ import { A as validateJsonSchemaValue, C as ToolOutputError, D as isJsonSchemaRecord, E as assertSupportedJsonSchema, M as ToolRegistryUnavailableError, O as isPlainJsonArray, S as ToolNotFoundError, T as assertObjectJsonSchema, _ as RUN_CODE_NAME, b as ToolCompositionError, c as assertToolDefinition, d as listToolCandidates, f as mergeToolCandidate, g as HostUnsupportedError, h as HostUnavailableError, j as ToolBatchExecutionError, k as isPlainJsonRecord, l as collectToolCandidates, m as resolveToolList, o as executeToolBatch, p as resolveToolCandidate, t as ToolExecutionPipeline, u as findToolCandidate, v as TOOL_ABORTED, w as JsonSchemaError, x as ToolContextUnavailableError, y as TOOL_ABORTED_BEFORE_DISPATCH } from "./shared-C64KO75P.js";
  import { Service } from "@deepseek-ai/cordis";
  import z from "@deepseek-ai/schemastery";
  import { AnonymousEntries, NamedEntries, ScopedLayers, scopeChainOf, scopeOf } from "@deepseek-ai/dsh-scope";
@@ -147,10 +147,10 @@
 +++ b/node_modules/@deepseek-ai/dsh-tools/lib/pipeline.js
 @@ -1,2 +1,3 @@
 +export const dshGoCompanionResultVersion = 1;
- import { a as DEFAULT_MAX_PARALLEL_TOOL_CALLS, i as ToolStep, n as AgentToolRegistry, o as executeToolBatch, r as NativeToolRegistry, s as ToolEntries, t as ToolExecutionPipeline } from "./shared-DQyaYz78.js";
+ import { a as DEFAULT_MAX_PARALLEL_TOOL_CALLS, i as ToolStep, n as AgentToolRegistry, o as executeToolBatch, r as NativeToolRegistry, s as ToolEntries, t as ToolExecutionPipeline } from "./shared-C64KO75P.js";
  export { AgentToolRegistry, DEFAULT_MAX_PARALLEL_TOOL_CALLS, NativeToolRegistry, ToolEntries, ToolExecutionPipeline, ToolStep, executeToolBatch };
---- a/node_modules/@deepseek-ai/dsh-tools/lib/shared-DQyaYz78.js
-+++ b/node_modules/@deepseek-ai/dsh-tools/lib/shared-DQyaYz78.js
+--- a/node_modules/@deepseek-ai/dsh-tools/lib/shared-C64KO75P.js
++++ b/node_modules/@deepseek-ai/dsh-tools/lib/shared-C64KO75P.js
 @@ -1,5 +1,5 @@
  import { AnonymousEntries, NamedEntries, scopeTarget } from "@deepseek-ai/dsh-scope";
 -import { HarnessError, createToolResultMessage } from "@deepseek-ai/dsh-llm";
@@ -242,7 +242,10 @@
  			state.bodyInvoked = true;
  			const returned = await tool.execute(exec.arguments, exec);
  			const result = this.createSuccessResult(exec, tool, returned);
-@@ -1655,6 +1669,7 @@
+@@ -1635,9 +1635,10 @@
+ 		let finalResult;
+ 		try {
+ 			finalResult = this.materializeFinalResult(this.applyFinalContent(exec, materializedResult));
  		} catch (error) {
  			finalResult = this.materializeFinalResult(toolErrorResult(error));
  		}
@@ -258,7 +261,11 @@
  			const replaced = this.createSuccessResult(exec, this.dispatchedDefinition(exec), decision.value);
  			return this.markCanonical(exec, {
  				...replaced,
-@@ -1829,6 +1845,7 @@
+@@ -1795,8 +1795,9 @@
+ 		if (result.isError) return this.markCanonical(exec, {
+ 			isError: true,
+ 			error: result.error,
+ 			content: result.content,
  			...result.meta !== void 0 ? { meta: result.meta } : {},
  			...result.additionalContexts !== void 0 ? { additionalContexts: result.additionalContexts } : {}
  		});

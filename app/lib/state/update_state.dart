@@ -23,9 +23,10 @@ import 'app_info.dart';
 import 'artifacts.dart';
 import 'root_state.dart' show localRootUnlockedProvider;
 
-/// In-app updates: daily check of our release copy and GitHub Releases (with
-/// mirror fallback), a delta patch or the whole APK with resume, SHA-256
-/// check, PackageInstaller install. Conventions in `docs/release.md`.
+/// In-app updates: daily check of the fork's GitHub Releases
+/// (`bj1995112/dsh-Go`, tags `v<upstream>-custom.<n>`; download mirrors as
+/// fallback), a delta patch or the whole APK with resume, SHA-256 check,
+/// PackageInstaller install. Conventions in `docs/release.md`.
 
 // ── Seams (tests override these) ─────────────────────────────────────────────
 
@@ -319,23 +320,35 @@ class _ReadyApk {
   bool isFile(AppUpdateState state) => _offers(state, version, asset);
 
   /// The APK's own manifest names this release. Fields the system didn't
-  /// report don't count against it.
+  /// report don't count against it. A custom build's APK still calls itself
+  /// the bare upstream version (`2.3.3` for `2.3.3-custom.2`).
   bool isVersion(ApkInspection inspection) {
     final name = inspection.versionName;
-    if (name != null && AppVersion.tryParse(name)?.name != version.name) return false;
+    if (name != null) {
+      final parsed = AppVersion.tryParse(name);
+      if (parsed?.name != version.name && !(version.customBuild != null && parsed?.name == version.baseName)) {
+        return false;
+      }
+    }
     final code = inspection.versionCode;
     return version.build == null || code == null || version.build == code;
   }
 }
 
 class AppUpdateController extends Notifier<AppUpdateState> {
+  // Daily automatic check, on by default: only a saved choice
+  // (`prefs.getBool(_autoKey) ?? true` at load) turns it off, so existing
+  // users who switched it off stay off.
   static const _autoKey = 'update_auto_check';
   static const _skippedKey = 'update_skipped_version';
   static const _checkedKey = 'update_last_checked';
   static const _attemptKey = 'update_last_attempt';
   static const _endpointKey = 'update_endpoint';
   static const _mirrorKey = 'update_mirror';
-  static const _latestKey = 'update_latest';
+  // Fork offers only: the pre-fork key may hold an upstream-signed offer,
+  // which must never be shown or downloaded again.
+  static const _latestKey = 'update_latest_fork';
+  static const _customKey = 'update_custom_installed';
   static const _installedKey = 'update_installed_sha256';
   static const _patchFailedKey = 'update_patch_failed';
 
@@ -390,6 +403,32 @@ class AppUpdateController extends Notifier<AppUpdateState> {
   /// Completes once preferences, the installed version and startup cleanup are ready.
   Future<void> get ready => _loading;
 
+  /// The installed version with its fork sequence restored. The APK's
+  /// versionName is the bare upstream version, so which `-custom.<n>` build
+  /// is running is known only from [_rememberCustomInstall]'s marker:
+  /// `<version>|<versionCode before installing it>`. It counts only once the
+  /// versionCode has actually moved past that (a cancelled install leaves
+  /// both unchanged, and the offer stays). A build installed by hand has no
+  /// marker and reads as the bare release, so the same custom build may be
+  /// offered once; skipping it or installing it in-app settles that.
+  AppVersion _withCustomMarker(AppVersion current, SharedPreferences prefs) {
+    if (current.preRelease.isNotEmpty || current.build == null) return current;
+    final marker = prefs.getString(_customKey)?.split('|');
+    final installed = marker == null ? null : AppVersion.tryParse(marker.first);
+    final before = marker == null || marker.length < 2 ? null : int.tryParse(marker[1]);
+    if (installed?.customBuild == null || installed!.baseName != current.baseName) return current;
+    if (before == null || current.build! <= before) return current;
+    return installed.withBuild(current.build);
+  }
+
+  /// Remembers that [state]'s offer is being handed to an installer, with
+  /// the versionCode it replaces (see [_withCustomMarker]).
+  void _rememberCustomInstall() {
+    final version = state.latest?.version;
+    if (version?.customBuild == null) return;
+    unawaited(_prefs?.setString(_customKey, '${version!.name}|${state.current.build ?? ''}'));
+  }
+
   Future<void> _load() async {
     final SharedPreferences prefs;
     try {
@@ -417,8 +456,11 @@ class AppUpdateController extends Notifier<AppUpdateState> {
       _userAgent = updaterUserAgent(version: name, build: app?.versionCode, abi: app?.androidAbi ?? app?.abi);
     }
     final isDesktopUpdater = app?.abi == desktopAssetKey;
-    final current = AppVersion.tryParse(app?.versionName)?.withBuild(isDesktopUpdater ? null : app?.versionCode) ??
-        (isDesktopUpdater ? state.current.withBuild(null) : state.current);
+    final current = _withCustomMarker(
+      AppVersion.tryParse(app?.versionName)?.withBuild(isDesktopUpdater ? null : app?.versionCode) ??
+          (isDesktopUpdater ? state.current.withBuild(null) : state.current),
+      prefs,
+    );
     final flavor = isDesktopUpdater
         ? null
         : (ApkFlavor.fromName(ref.read(updateFlavorNameProvider)) ?? ApkFlavor.fromAbi(app?.abi));
@@ -547,7 +589,8 @@ class AppUpdateController extends Notifier<AppUpdateState> {
         if (verified) {
           _run++;
           _apk = null;
-          final current = AppVersion.tryParse(app.versionName)?.withBuild(code) ?? state.current.withBuild(code);
+          final bare = AppVersion.tryParse(app.versionName)?.withBuild(code) ?? state.current.withBuild(code);
+          final current = _prefs == null ? bare : _withCustomMarker(bare, _prefs!);
           final latest = state.latest;
           final keepOffer = latest != null && latest.version.isNewerThan(current);
           state = state.copyWith(
@@ -598,6 +641,7 @@ class AppUpdateController extends Notifier<AppUpdateState> {
     }
     if (!ref.mounted) return;
     _prefs = prefs;
+    current = _withCustomMarker(current, prefs);
     ReleaseInfo? cached;
     try {
       final raw = prefs.getString(_latestKey);
@@ -1022,7 +1066,9 @@ class AppUpdateController extends Notifier<AppUpdateState> {
     if (!ref.mounted || apk == null || state.busy || !apk.isFor(state) || !await apk.file.exists()) return false;
     // The file check can outlive this owner, package or install attempt.
     if (!ref.mounted || run != _run || state.busy || !identical(_apk, apk) || !apk.isFor(state)) return false;
-    return _installer.openWithSystemInstaller(apk.file.path);
+    final opened = await _installer.openWithSystemInstaller(apk.file.path);
+    if (opened) _rememberCustomInstall();
+    return opened;
   }
 
   /// 「导出安装包」: copies the verified download into `Download/DSH-Go`, so it can
@@ -1130,6 +1176,7 @@ class AppUpdateController extends Notifier<AppUpdateState> {
       // Last look before the handoff: the digest the bytes were checked
       // against is still the one the offer on screen names.
       if (!bound()) return await conflict();
+      _rememberCustomInstall();
       if (effectiveRoute != UpdateInstallRoute.system) {
         final versionCode = inspection.versionCode;
         if (versionCode == null || versionCode <= 0 || (state.current.build != null && versionCode <= state.current.build!)) {

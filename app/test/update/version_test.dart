@@ -68,6 +68,27 @@ void main() {
     });
   });
 
+  group('fork custom builds', () {
+    test('a -custom.<n> tag is a rebuild of the bare release, ordered by n', () {
+      expect(v('v2.3.3-custom.2').customBuild, 2);
+      expect(v('v2.3.3-custom.2').baseName, '2.3.3');
+      expect(v('2.3.3').customBuild, isNull);
+      expect(v('2.3.3-beta.2').customBuild, isNull);
+      // The installed APK calls itself 2.3.3 (+ build minute); the fork's
+      // next rebuild of that base is an update, the same one is not.
+      expect(v('v2.3.3-custom.1').isNewerThan(v('2.3.3+10270000')), isTrue);
+      expect(v('v2.3.3-custom.2').isNewerThan(v('2.3.3-custom.1+10270000')), isTrue);
+      expect(v('v2.3.3-custom.1').isNewerThan(v('2.3.3-custom.1+10270000')), isFalse);
+      expect(v('v2.3.3-custom.1').isNewerThan(v('2.3.3-custom.2')), isFalse);
+      // A newer upstream base wins over any custom sequence of the old one,
+      // and its first custom build wins over the old base's last.
+      expect(v('2.3.4').isNewerThan(v('2.3.3-custom.99')), isTrue);
+      expect(v('v2.3.4-custom.1').isNewerThan(v('2.3.3-custom.99')), isTrue);
+      // Custom rebuilds also sort after the base's pre-releases.
+      expect(v('2.3.3-custom.1').isNewerThan(v('2.3.3-beta.9')), isTrue);
+    });
+  });
+
   // tooling/build-apk.sh stamps every build, dev or release, with the build
   // minute: (year - 2026) * 10^8 + MMDDhhmm. A dev build installed on the phone
   // is `X.Y.Z+<minute>` like any release.

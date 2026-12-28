@@ -97,6 +97,7 @@ void useSkill(BuildContext context, {required SkillInfo skill, required String s
       skill: skill,
       sessionId: sessionId,
       workspaces: container.read(workspacesProvider).workspaces,
+      directoriesOf: container.read(workspacesProvider).directoriesOf,
       selected: container.read(workspacePrefsProvider).selected,
     );
     if (target != null) {
@@ -123,14 +124,22 @@ String? skillWorkspaceSwitch({
   required String sessionId,
   required List<Workspace> workspaces,
   required String? selected,
+
+  /// All directories of a workspace (0.4 environment), main first;
+  /// defaults to the main directory ([Workspace.path]) alone.
+  List<String> Function(Workspace)? directoriesOf,
 }) {
   final path = skill.path;
   if (path == null || path.isEmpty) return null;
   for (final w in workspaces) {
     if (!w.sessionIds.contains(sessionId)) continue;
-    if (w.workspaceId == selected || w.path.isEmpty) return null;
-    final root = w.path.endsWith('/') ? w.path : '${w.path}/';
-    return path.startsWith(root) ? w.workspaceId : null;
+    if (w.workspaceId == selected) return null;
+    for (final dir in directoriesOf?.call(w) ?? [w.path]) {
+      if (dir.isEmpty) continue;
+      final root = dir.endsWith('/') ? dir : '$dir/';
+      if (path.startsWith(root)) return w.workspaceId;
+    }
+    return null;
   }
   return null;
 }

@@ -17,9 +17,9 @@ import 'support.dart';
 
 const _m1 = UpdateMirror(id: 'm1', label: 'mirror-one.example', prefix: 'https://mirror-one.example/');
 const _sources = UpdateSources(mirrors: [UpdateMirror.github, _m1]);
-const _api = 'https://api.github.com/repos/ccch1mneyyy/dsh-go/releases/latest';
-const _manifest = 'https://github.com/ccch1mneyyy/dsh-go/releases/latest/download/update.json';
-const _apkUrl = 'https://github.com/ccch1mneyyy/dsh-go/releases/download/v1.2.0/dsh-go-1.2.0-arm64.apk';
+const _api = 'https://api.github.com/repos/bj1995112/dsh-Go/releases/latest';
+const _manifest = 'https://github.com/bj1995112/dsh-Go/releases/latest/download/update.json';
+const _apkUrl = 'https://github.com/bj1995112/dsh-Go/releases/download/v1.2.0/dsh-go-1.2.0-arm64.apk';
 
 final _apk = utf8.encode('PK pretend this is DSH 1.2.0 for arm64');
 
@@ -172,6 +172,57 @@ void main() {
       expect(http.requests, isEmpty);
     });
 
+    test('a saved auto-check choice survives; only new users get the default', () async {
+      SharedPreferences.setMockInitialValues({'update_auto_check': false});
+      final c = container();
+      await ready(c);
+      expect(c.read(appUpdateProvider).autoCheck, isFalse);
+    });
+
+    test('the fork\'s latest custom build is offered over the bare installed version', () async {
+      installer.app = const InstalledApp(versionName: '2.3.3', versionCode: 100, abi: 'arm64');
+      http.routes[_api] = (_, _) => textResponse(
+        jsonEncode({
+          'tag_name': 'v2.3.3-custom.2',
+          'html_url': 'https://github.com/bj1995112/dsh-Go/releases/tag/v2.3.3-custom.2',
+          'body': 'notes',
+          'assets': [
+            {
+              'name': 'dsh-go-2.3.3-arm64-fork.apk',
+              'size': 123,
+              'digest': 'sha256:${'cd' * 32}',
+              'browser_download_url':
+                  'https://github.com/bj1995112/dsh-Go/releases/download/v2.3.3-custom.2/dsh-go-2.3.3-arm64-fork.apk',
+            },
+          ],
+        }),
+      );
+      final c = container();
+      final controller = await ready(c);
+      expect(await controller.check(), UpdateCheckPhase.available);
+      final state = c.read(appUpdateProvider);
+      expect(state.current.name, '2.3.3');
+      expect(state.latest!.version.name, '2.3.3-custom.2');
+      expect(state.asset!.name, 'dsh-go-2.3.3-arm64-fork.apk');
+      expect(state.asset!.sha256, 'cd' * 32);
+    });
+
+    test('an installed custom build is recognised from its marker once versionCode moved', () async {
+      installer.app = const InstalledApp(versionName: '2.3.3', versionCode: 200, abi: 'arm64');
+      SharedPreferences.setMockInitialValues({'update_custom_installed': '2.3.3-custom.2|100'});
+      final c = container();
+      await ready(c);
+      expect(c.read(appUpdateProvider).current.toString(), '2.3.3-custom.2+200');
+    });
+
+    test('a cancelled custom install (versionCode unmoved) keeps the bare version', () async {
+      installer.app = const InstalledApp(versionName: '2.3.3', versionCode: 100, abi: 'arm64');
+      SharedPreferences.setMockInitialValues({'update_custom_installed': '2.3.3-custom.2|100'});
+      final c = container();
+      await ready(c);
+      expect(c.read(appUpdateProvider).current.toString(), '2.3.3+100');
+    });
+
     test('switched off: no automatic check', () async {
       final c = container();
       final controller = await ready(c);
@@ -245,7 +296,7 @@ void main() {
     });
 
     test('an offline automatic check does not offer the cached release as a fresh result', () async {
-      SharedPreferences.setMockInitialValues({'update_latest': jsonEncode(_release())});
+      SharedPreferences.setMockInitialValues({'update_latest_fork': jsonEncode(_release())});
       final c = container();
       final controller = await ready(c);
       expect(await controller.autoCheckIfDue(), isFalse);
@@ -255,7 +306,7 @@ void main() {
 
     test('the last offer survives a restart without the network, and is dropped once installed', () async {
       SharedPreferences.setMockInitialValues({
-        'update_latest': jsonEncode(_release()),
+        'update_latest_fork': jsonEncode(_release()),
         'update_last_checked': now.millisecondsSinceEpoch,
         'update_last_attempt': now.millisecondsSinceEpoch,
       });
@@ -269,7 +320,7 @@ void main() {
       final after = container();
       await ready(after);
       expect(after.read(appUpdateProvider).hasUpdate, isFalse);
-      expect((await SharedPreferences.getInstance()).getString('update_latest'), isNull);
+      expect((await SharedPreferences.getInstance()).getString('update_latest_fork'), isNull);
     });
 
     test('download → no install permission → settings → back → install', () async {

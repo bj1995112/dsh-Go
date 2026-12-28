@@ -1,10 +1,11 @@
 // 发送匿名使用统计: anonymous, per-day counts kept on the phone and sent once
 // each, the day after (contracts v1–v3, usage_ledger.dart, and Android's v4
-// daily ledger). On by default; seeing the switch only records that it was
-// shown. Android daily activity is counted for every install, the switch on or
-// off: switched off, the v4 report carries the foreground flags and nothing
-// else. Off means the rest is neither counted nor uploaded; the local engine
-// lease is revoked and its aggregate discarded.
+// daily ledger). Only a build with an endpoint counts or sends anything
+// (usage_net.dart); this fork sets none, so by default nothing leaves the
+// phone. Where an endpoint is set the switch is on by default and seeing it
+// only records that it was shown. Off means nothing is counted or uploaded,
+// Android daily activity included; the local engine lease is revoked and
+// its aggregate discarded.
 
 import 'dart:async';
 import 'dart:convert';
@@ -45,8 +46,7 @@ class UsageStatsState {
   /// The person has seen the Android v4 notice (the upgrade toast).
   final bool v4Noticed;
 
-  /// The full statistics: switched on. Android daily activity is counted
-  /// either way (see [UsageStatsController.observesDaily]).
+  /// The statistics, Android daily activity included: switched on.
   bool get collecting => loaded && enabled;
 
   UsageStatsState copyWith({bool? loaded, bool? enabled, bool? noticed, bool? v4Noticed}) => UsageStatsState(
@@ -60,7 +60,8 @@ class UsageStatsState {
 // Seams: tests set the clock, the network, the phone and the app's front.
 final usageClockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
 final usageHttpProvider = Provider<UsageHttp>((ref) => const IoUsageHttp());
-final usageEndpointProvider = Provider<Uri>((ref) => usageEndpoint);
+/// The build's endpoint; null, this build reports nothing (the fork default).
+final usageEndpointProvider = Provider<Uri?>((ref) => usageEndpoint);
 final usageV4EndpointProvider = Provider<Uri?>((ref) => usageV4Endpoint);
 final usageDeviceProvider = Provider<Future<UsageDevice> Function()>((ref) => const UsageDeviceChannel().read);
 final usageLanguageProvider = Provider<String Function()>(
@@ -135,12 +136,12 @@ class UsageStatsController extends Notifier<UsageStatsState> {
   DateTime _now() => ref.read(usageClockProvider)();
   bool get _v4Platform => ref.read(operatingSystemProvider) == 'android';
 
-  /// Android's daily activity: counted for every install, whatever the switch
-  /// says. With the switch off only the foreground flags go out.
-  bool get observesDaily => UsageBuild.active && _v4Platform;
+  /// Android's daily activity (the v4 ledger): only while the switch is on.
+  /// Switched off, no foreground flag is counted and no day goes out.
+  bool get observesDaily => UsageBuild.active && _v4Platform && state.collecting;
 
-  /// Model usage and operation results: the full statistics are on.
-  bool get observesChatLogUsage => observesDaily && state.collecting;
+  /// Model usage and operation results ride the same switch.
+  bool get observesChatLogUsage => observesDaily;
 
   @override
   UsageStatsState build() {
@@ -158,11 +159,22 @@ class UsageStatsController extends Notifier<UsageStatsState> {
         final int ms => DateTime.fromMillisecondsSinceEpoch(ms),
         null => null,
       };
-      // The v4 daily activity survives the switch: only its other rows are off.
-      _v4 = UsageV4Ledger.decode(prefs.getString(v4LedgerKey));
-      _v4Saved = _v4.encode();
-      _v4Failed = time(v4FailedKey);
-      _v4ClosedDay = prefs.getString(v4ClosedKey);
+      if (enabled) {
+        _v4 = UsageV4Ledger.decode(prefs.getString(v4LedgerKey));
+        _v4Saved = _v4.encode();
+        _v4Failed = time(v4FailedKey);
+        _v4ClosedDay = prefs.getString(v4ClosedKey);
+      } else if (prefs.containsKey(v4LedgerKey)) {
+        // Switched off (or left by a build that reported daily activity
+        // anyway): the v4 ledger is neither read nor kept.
+        unawaited(
+          _write((prefs) async {
+            for (final key in [v4LedgerKey, v4FailedKey, v4ClosedKey]) {
+              await prefs.remove(key);
+            }
+          }),
+        );
+      }
       if (enabled) {
         _ledger = UsageLedger.decode(prefs.getString(daysKey));
         _iid = prefs.getString(iidKey);
@@ -183,7 +195,7 @@ class UsageStatsController extends Notifier<UsageStatsState> {
     }
   }
 
-  /// Release builds: today counts when the app comes to the front, and the
+  /// Endpoint builds: today counts when the app comes to the front, and the
   /// days before go out; the engine's launch and phone control tasks are
   /// noted as they happen.
   void _watch() {
@@ -431,15 +443,14 @@ class UsageStatsController extends Notifier<UsageStatsState> {
     unawaited(foreground());
   }
 
-  /// 发送匿名使用统计. Off drops the full statistics and their local data at
-  /// once; Android's daily activity keeps going, carrying just the foreground
-  /// flags (see [observesDaily]).
+  /// 发送匿名使用统计. Off drops the statistics and their local data at
+  /// once, Android's daily-activity ledger included: nothing pending goes
+  /// out and no new day is counted (see [observesDaily]).
   Future<void> setEnabled(bool enabled) async {
     await _loaded;
     if (!ref.mounted) return;
     final local = !enabled && _v4Platform && UsageBuild.active ? ref.read(localConnectionProvider).value?.client : null;
     state = state.copyWith(enabled: enabled, noticed: true);
-    String? daily;
     if (!enabled) {
       _cancelSaveTimers();
       _ledger = UsageLedger();
@@ -449,9 +460,8 @@ class UsageStatsController extends Notifier<UsageStatsState> {
       _closedDay = null;
       _device = null;
       _saved = null;
-      _v4 = _v4.onlyDaily();
-      daily = _v4.encode();
-      _v4Saved = daily;
+      _v4 = UsageV4Ledger();
+      _v4Saved = _v4.encode();
       _v4Failed = null;
       _v4ClosedDay = null;
       if (local != null) unawaited(_syncEngineUsage(local, false));
@@ -460,10 +470,18 @@ class UsageStatsController extends Notifier<UsageStatsState> {
       await prefs.setBool(enabledKey, enabled);
       await prefs.setBool(noticedKey, true);
       if (!enabled) {
-        for (final key in [daysKey, iidKey, iidSinceKey, failedAtKey, closedDayKey, v4FailedKey, v4ClosedKey]) {
+        for (final key in [
+          daysKey,
+          iidKey,
+          iidSinceKey,
+          failedAtKey,
+          closedDayKey,
+          v4LedgerKey,
+          v4FailedKey,
+          v4ClosedKey,
+        ]) {
           await prefs.remove(key);
         }
-        if (daily != null) await prefs.setString(v4LedgerKey, daily);
       }
     });
     if (enabled) unawaited(foreground());
@@ -592,8 +610,7 @@ class UsageStatsController extends Notifier<UsageStatsState> {
     if (!live() || device.app.isEmpty) return;
     final http = ref.read(usageHttpProvider);
     for (final day in due) {
-      // Switched off, the day goes as a daily-activity report: the base row only.
-      final body = ledger.days[day]!.seal(day, device, dailyOnly: !state.collecting);
+      final body = ledger.days[day]!.seal(day, device);
       ledger.sealedThrough = day;
       await _saveV4();
       if (!live()) return;
@@ -652,9 +669,10 @@ class UsageStatsController extends Notifier<UsageStatsState> {
     }
     final device = _device ??= await ref.read(usageDeviceProvider)();
     if (!live()) return;
+    final endpoint = ref.read(usageEndpointProvider);
+    if (endpoint == null) return;
     final iid = _currentIid(now);
     final http = ref.read(usageHttpProvider);
-    final endpoint = ref.read(usageEndpointProvider);
     final lang = ref.read(usageLanguageProvider)();
     for (final day in due) {
       final record = _ledger.days[day];

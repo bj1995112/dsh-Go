@@ -234,6 +234,9 @@ flutter:
     - assets/skills/companion-adapt/
     - assets/skills/pet-theme/
     - assets/skills/dsh-go-visual/
+    # Bundled dsh-media plugin archive (tooling/pack-dsh-media.py), installed
+    # locally because the npm release caps its DSH ranges below 0.4.
+    - assets/media/
 
 
   # To add assets to your application, add an assets section, like this:

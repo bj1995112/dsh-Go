@@ -310,6 +310,14 @@
   "hubAboutX": "X 主页",
   "hubAboutGithub": "GitHub 主页",
   "hubAboutNewVersion": "有新版本",
+  "hubAboutForkBuild": "自定义构建 · {repo}",
+  "@hubAboutForkBuild": {
+    "placeholders": {
+      "repo": {
+        "type": "String"
+      }
+    }
+  },
   "hubValueSet": "已设置",
   "hubValueOff": "未开启",
   "hubValueOneStep": "还差一步",

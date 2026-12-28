@@ -8,5 +8,14 @@
   "usageV4Notice": "機能の利用状況、トークン使用量、クラッシュ情報を日単位で集計します。チャット内容は含まれません。",
   "usageUpgradeLearn": "詳しく見る",
   "usageUpgradeOff": "オフにする",
-  "usageStatsAndroidFooter": "匿名の機能統計を送信します（チャット、ファイル、アカウント情報は含みません）。オフにするとAndroidでは基本的な日次アクティブ数のみを集計します。"
+  "usageStatsAndroidFooter": "匿名の機能統計を送信します（チャット、ファイル、アカウント情報は含みません）。オフにするとAndroidの日次アクティブ数も含め、何も送信されません。",
+  "usageStatsForkNotSent": "このForkビルドには送信先エンドポイントが設定されていないため、利用統計は一切送信されません。",
+  "usageStatsRecipient": "送信先：{host}。",
+  "@usageStatsRecipient": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  }
 }

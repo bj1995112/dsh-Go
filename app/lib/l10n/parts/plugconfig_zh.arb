@@ -60,7 +60,5 @@
   "pluginConfigNameTerminalPwsh": "PowerShell 终端",
   "pluginConfigNameTerminalTools": "终端工具",
   "pluginConfigNameWorktree": "工作树管理",
-  "pluginConfigNameWorktreeTools": "工作树工具",
-  "pluginConfigNameRalphWorkflow": "工作流引擎",
-  "pluginConfigNameRalphTools": "Ralph 工具"
+  "pluginConfigNameWorktreeTools": "工作树工具"
 }

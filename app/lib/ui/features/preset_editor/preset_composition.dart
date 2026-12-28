@@ -14,6 +14,7 @@ import '../../../l10n/l10n.dart';
 /// Official names (`locale/zh.json` meta of each package) of the modules a
 /// preset row can name; groups are named by their row id below.
 Map<String, String> get _moduleNames => {
+  '@deepseek-ai/dsh-progress-updates': appL10n.featuresModuleProgressUpdates,
   '@deepseek-ai/dsh-agent-instructions': appL10n.featuresModuleInstructions,
   '@deepseek-ai/dsh-time-context': appL10n.featuresModuleTime,
   '@deepseek-ai/dsh-tool-bash': appL10n.featuresModuleBash,
@@ -37,10 +38,10 @@ Map<String, String> get _moduleNames => {
   '@deepseek-ai/dsh-tool-cordis': appL10n.featuresModuleCordis,
   '@deepseek-ai/dsh-tool-subagent': appL10n.featuresModuleSubagent,
   '@deepseek-ai/dsh-tool-subagent-control': appL10n.featuresModuleSubagentControl,
-  '@deepseek-ai/dsh-tool-workflow': appL10n.featuresModuleWorkflow,
   '@deepseek-ai/dsh-plugin-manager/tools': appL10n.featuresModulePluginManager,
   '@deepseek-ai/dsh-plugin-market/tools': appL10n.featuresModulePluginMarket,
-  '@deepseek-ai/dsh-agent-tool-presentation': appL10n.featuresModuleToolCalls,
+  '@deepseek-ai/dsh-tool-registry-ptc': appL10n.featuresModuleToolRegistryPtc,
+  '@deepseek-ai/dsh-tool-registry-native': appL10n.featuresModuleToolRegistryNative,
   '@deepseek-ai/dsh-terminal': appL10n.featuresModuleTerminal,
   '@deepseek-ai/dsh-persona': appL10n.featuresModulePersona,
 };
@@ -155,11 +156,20 @@ class PresetComposition {
       }
       final disabled = map['disabled'];
       final config = map['config'];
+      // DSH 0.4 removed dsh-agent-tool-presentation; a saved row's mode
+      // selects the registry package directly. mode was required with no
+      // default, so a row without a valid mode was already invalid and is
+      // kept as declared. Migrating here means the editor shows (and a save
+      // persists) the registry row even against a Host that has not.
+      final mode = config is YamlMap ? config['mode'] : null;
+      final migrated = module == '@deepseek-ai/dsh-agent-tool-presentation' && (mode == 'ptc' || mode == 'native')
+          ? '@deepseek-ai/dsh-tool-registry-$mode'
+          : null;
       rows.add(
         PresetRow(
           id: id,
-          module: module,
-          text: text,
+          module: migrated ?? module,
+          text: migrated == null ? text : _registryRowText(text, migrated, config as YamlMap),
           disabled: disabled == true,
           condition: disabled is String && disabled.startsWith('!!js ') ? disabled.substring(5) : null,
           children: [
@@ -251,6 +261,52 @@ class PresetComposition {
 
   static String _withoutDisabled(String text) =>
       text.split('\n').where((l) => l.trimRight() != '  disabled: true').join('\n');
+
+  /// A saved `dsh-agent-tool-presentation` row as its registry row: same id
+  /// and other lines, the package renamed, `config.mode` dropped (and the
+  /// `config:` line with it when nothing else remains).
+  static String _registryRowText(String text, String module, YamlMap configMap) {
+    final lines = text.split('\n');
+    final name = lines.indexWhere((l) => RegExp(r'^\s*-?\s*name:').hasMatch(l));
+    if (name >= 0) lines[name] = lines[name].replaceFirst(RegExp(r'name:.*$'), "name: '$module'");
+    final config = lines.indexWhere((l) => RegExp(r'^\s+config:').hasMatch(l));
+    if (config < 0) return lines.join('\n');
+    final flow = RegExp(r'^(\s+config:\s*)\{.*\}\s*$').firstMatch(lines[config]);
+    if (flow != null) {
+      final kept = [
+        for (final e in configMap.entries)
+          if (e.key != 'mode') '${e.key}: ${jsonEncode(_plain(e.value))}',
+      ];
+      if (kept.isEmpty) {
+        lines.removeAt(config);
+      } else {
+        lines[config] = '${flow.group(1)}{${kept.join(', ')}}';
+      }
+      return lines.join('\n');
+    }
+    final indent = lines[config].length - lines[config].trimLeft().length;
+    var end = config + 1;
+    while (end < lines.length &&
+        (lines[end].trim().isEmpty || lines[end].length - lines[end].trimLeft().length > indent)) {
+      end++;
+    }
+    final child = lines.indexWhere((l) => l.trim().isNotEmpty, config + 1);
+    final childIndent = child >= 0 && child < end ? lines[child].length - lines[child].trimLeft().length : -1;
+    var mode = -1;
+    for (var i = config + 1; i < end; i++) {
+      if (lines[i].length - lines[i].trimLeft().length == childIndent && lines[i].trimLeft().startsWith('mode:')) {
+        mode = i;
+        break;
+      }
+    }
+    if (mode >= 0) lines.removeAt(mode);
+    final remaining = [
+      for (var i = config + 1; i < end - (mode >= 0 ? 1 : 0); i++)
+        if (lines[i].trim().isNotEmpty) lines[i],
+    ];
+    if (remaining.isEmpty) lines.removeAt(config);
+    return lines.join('\n');
+  }
 }
 
 Object? _plain(Object? value) => switch (value) {

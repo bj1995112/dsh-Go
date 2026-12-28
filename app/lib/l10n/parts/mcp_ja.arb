@@ -1,6 +1,6 @@
 {
   "mcpAddTitle": "MCP サーバーを追加",
-  "mcpImport": "Codex / Claude Code からインポート",
+  "mcpImport": "他のツールからインポート",
   "mcpOff": "オフ",
   "mcpUnrecognized": "認識できない設定です。ホスト上で編集してください",
   "mcpNotEditable": "このサーバーはコネクタにより提供されているため、ここでは編集できません",

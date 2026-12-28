@@ -13638,16 +13638,19 @@ class L10nJa extends L10n {
   String get featuresModuleSubagentControl => 'サブエージェント制御ツール';
 
   @override
-  String get featuresModuleWorkflow => 'ワークフローツール';
-
-  @override
   String get featuresModulePluginManager => 'プラグイン管理ツール';
 
   @override
   String get featuresModulePluginMarket => 'プラグインマーケットツール';
 
   @override
-  String get featuresModuleToolCalls => 'ツール呼び出し方式';
+  String get featuresModuleToolRegistryPtc => 'PTC ツール実行';
+
+  @override
+  String get featuresModuleToolRegistryNative => 'ネイティブツール実行';
+
+  @override
+  String get featuresModuleProgressUpdates => '進捗更新';
 
   @override
   String get featuresModuleTerminal => '永続ターミナルサービス';
@@ -16471,6 +16474,11 @@ class L10nJa extends L10n {
   String get hubAboutNewVersion => '新バージョンあり';
 
   @override
+  String hubAboutForkBuild(String repo) {
+    return 'カスタムビルド · $repo';
+  }
+
+  @override
   String get hubValueSet => '設定済み';
 
   @override
@@ -18165,7 +18173,7 @@ class L10nJa extends L10n {
   String get mcpAddTitle => 'MCP サーバーを追加';
 
   @override
-  String get mcpImport => 'Codex / Claude Code からインポート';
+  String get mcpImport => '他のツールからインポート';
 
   @override
   String get mcpOff => 'オフ';
@@ -18816,6 +18824,14 @@ class L10nJa extends L10n {
 
   @override
   String get mediaInstallAction => 'このホストにインストール';
+
+  @override
+  String get mediaHealRestartBody =>
+      'The plugin\'s compatibility declaration was repaired; restart the engine to apply it. If it still doesn\'t appear, tap below to reinstall the bundled copy';
+
+  @override
+  String get mediaHealFailedBody =>
+      'The plugin is installed but incompatible with this engine and auto-repair failed; tap below to reinstall the bundled copy';
 
   @override
   String get mediaUnavailableTitle => '生成モードを利用できません';
@@ -22427,12 +22443,6 @@ class L10nJa extends L10n {
 
   @override
   String get pluginConfigNameWorktreeTools => 'Worktree ツール';
-
-  @override
-  String get pluginConfigNameRalphWorkflow => 'ワークフローエンジン';
-
-  @override
-  String get pluginConfigNameRalphTools => 'Ralph ツール';
 
   @override
   String get plugInputRequired => 'この項目を入力してください';
@@ -27780,24 +27790,24 @@ class L10nJa extends L10n {
   String get shellGetStarted => 'はじめる';
 
   @override
-  String get shellOfficialChannelsTitle => '公式ダウンロード経路をご確認ください';
+  String get shellOfficialChannelsTitle => 'これはForkのカスタムビルドです';
 
   @override
   String get shellOfficialChannelsMessage =>
-      '最近DSH Goになりすました偽サイトや改ざんパッケージが出回っており、マルウェア混入の恐れがあります。必ず下記の公式経路のみからダウンロードし、第三者サイトからは入手しないでください。';
+      '本版は上流DSH GoのForkカスタムビルドで、Forkリポジトリから配布され、署名は上流公式版と異なるため互いに上書きインストールできません。更新はForkリポジトリのReleasesのみから提供されます。上流版や第三者の改変版で上書きしたり、入れ替えのためにアンインストールしたりしないでください（データが消去されます）。';
 
   @override
-  String get shellOfficialDownloadSection => '唯一の公式ダウンロード経路';
+  String get shellOfficialDownloadSection => 'ダウンロードとソース';
 
   @override
-  String get shellOfficialGithubRepo => 'GitHubリポジトリ';
+  String get shellOfficialGithubRepo => 'Forkリポジトリ（ダウンロードと更新）';
 
   @override
-  String get shellOfficialWebsite => '公式サイト';
+  String get shellOfficialWebsite => '上流プロジェクト（ソース出处）';
 
   @override
   String shellOfficialAuthorSection(String author) {
-    return '作者プロフィール · $author';
+    return '上流作者 · $author';
   }
 
   @override
@@ -35510,7 +35520,7 @@ class L10nJa extends L10n {
 
   @override
   String get updateSignatureMismatchMessage =>
-      '現在インストールされている版は署名が異なります（テストビルドなど）。先に旧版をアンインストールしてから新版をインストールしてください。\n\n注意：アンインストールすると、すべてのチャット、Linux環境、設定が消去されます。';
+      '現在インストールされている版とこの更新パッケージは署名が異なります（上流の公式版とこのForkのカスタム版は互いに上書きできません）。そのため上書きインストールはできず、既存のデータには影響しません。\n\nインストール済みの版と同じ署名のパッケージで上書き更新してください（Fork版はForkリポジトリのリリースを使用）。このためにアンインストールしないでください。アンインストールすると、すべてのチャット、Linux環境、設定が消去されます。';
 
   @override
   String get updateWrongPackage => 'DSHのパッケージではありません';
@@ -35637,7 +35647,7 @@ class L10nJa extends L10n {
 
   @override
   String get updateExportApkMessage =>
-      '検証済みのパッケージを「ダウンロード/DSH-Go」にコピーし、MTマネージャー等で再署名インストールできるようにします。\n\n注意：自己署名は公式署名と異なるため、今後のアプリ内更新はすべて「署名不一致」となり毎回手動での再署名が必要です。\n\n単にシステムにブロックされる場合（Xiaomi端末など）は、先に「インストール経路」のShizukuまたはローカルADBをお試しください（再署名不要）。';
+      '検証済みのパッケージを「ダウンロード/DSH-Go」にコピーし、MTマネージャー等で再署名インストールできるようにします。\n\n注意：自己署名はこのForkの署名と異なるため、今後のアプリ内更新はすべて「署名不一致」となり毎回手動での再署名が必要です。\n\n単にシステムにブロックされる場合（Xiaomi端末など）は、先に「インストール経路」のShizukuまたはローカルADBをお試しください（再署名不要）。';
 
   @override
   String updateExportApkDone(String path) {
@@ -35716,7 +35726,15 @@ class L10nJa extends L10n {
   String get usageUpgradeOff => 'オフにする';
 
   @override
-  String get usageStatsAndroidFooter => '匿名の機能統計を送信します（チャット、ファイル、アカウント情報は含みません）。オフにするとAndroidでは基本的な日次アクティブ数のみを集計します。';
+  String get usageStatsAndroidFooter => '匿名の機能統計を送信します（チャット、ファイル、アカウント情報は含みません）。オフにするとAndroidの日次アクティブ数も含め、何も送信されません。';
+
+  @override
+  String get usageStatsForkNotSent => 'このForkビルドには送信先エンドポイントが設定されていないため、利用統計は一切送信されません。';
+
+  @override
+  String usageStatsRecipient(String host) {
+    return '送信先：$host。';
+  }
 
   @override
   String viewArtifactSaved(String value) {

@@ -44,10 +44,11 @@
  		} catch (reason) {
  			executing = false;
  			setupFailed = true;
-@@ -1268,6 +1283,7 @@
+@@ -1340,7 +1355,8 @@
  	* @param filter — restricts notification to matching isolation scopes.
  	*/
  	notify(names, filter = (ctx, name) => ctx[symbols.isolate][name] === this.ctx[symbols.isolate][name]) {
+ 		names = names.map(normalizeServiceName);
 +		if (!names.length) return;
  		for (const runtime of this.ctx.registry.values()) for (const fiber of runtime.fibers) {
  			let hasUpdate = false;

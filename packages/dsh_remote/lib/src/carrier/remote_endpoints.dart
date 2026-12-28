@@ -25,7 +25,7 @@ const _replayableReads = <String>{
   'schedule/history',
   'session/attachment',
   'session/list',
-  'session/page',
+  'session/events',
   'session/projections',
   'session/search',
   'session/modelCatalog',
@@ -202,6 +202,7 @@ const harnessRemoteAllowlist = <String>{
   'terminal/write',
   'userQuestions/answer',
   'workspace/archiveSession',
+  'workspace/checkResources',
   'workspace/create',
   'workspace/delete',
   'workspace/initializeDefault',
@@ -211,4 +212,5 @@ const harnessRemoteAllowlist = <String>{
   'workspace/rename',
   'workspace/unarchiveSession',
   'workspace/unpinSession',
+  'workspace/updateEnvironment',
 };

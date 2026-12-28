@@ -1,49 +1,79 @@
 /// Where in-app updates come from. Everything network-facing about updates is
 /// configured here; the conventions and trade-offs are in `docs/release.md`.
 ///
-/// Checks compare our own release feed and GitHub's manifest. Beta builds
-/// also compare their channel ([UpdateChannel], `go.chimneys.ai/beta/update.json`).
-/// The GitHub API backs up its manifest; public accelerators are a last resort.
+/// This fork checks only its own GitHub Releases ([forkUpdateRepo], the REST
+/// `releases/latest`): its APKs are signed with the fork owner's key, so an
+/// upstream release could never install over them. The upstream feed
+/// (`dl.chimneys.ai/update.json`), beta channel, preview track and
+/// release-file copy are therefore disabled in the shipped configuration
+/// ([defaultUpdateSources]): a build-time override pointing at an upstream
+/// update host ([updateDownloadOrigin], [updateMirrorOrigin]) is ignored
+/// rather than restoring the parallel check or mirror-first download of
+/// upstream-signed builds. Public accelerators remain a download fallback
+/// for the fork's release files (everything they serve is SHA-256- and
+/// signature-checked).
 ///
-/// Build-time overrides (no code change needed):
-/// - `--dart-define=DSH_UPDATE_CHANNEL=run` locks the build to the public
-///   preview track (`dl.chimneys.ai/run/update.json`, no GitHub or mirrors);
+/// Build-time overrides (no code change needed; upstream update hosts are
+/// ignored, see above):
+/// - `--dart-define=DSH_UPDATE_CHANNEL=run` locks the build to a preview
+///   track under the mirror/feed below (no GitHub or mirrors, and no feed
+///   at all unless one of them names a non-upstream host);
 /// - `--dart-define=DSH_BETA_CHANNEL_ORIGIN=https://example.com` moves the beta
-///   channel;
-/// - `--dart-define=DSH_UPDATE_MIRROR=https://example.com` moves the copy of
-///   the release files (empty string = none);
+///   channel (with `DSH_BETA_CHANNEL_TOKEN`; no origin = no channel);
+/// - `--dart-define=DSH_UPDATE_MIRROR=https://example.com` adds a copy of
+///   the release files (empty string = none, the default);
 /// - `--dart-define=DSH_UPDATE_FEED=https://example.com/dsh/update.json`
 ///   asks another manifest in place of the copy's (empty string = none);
 /// - `--dart-define=DSH_UPDATE_MIRRORS=https://a.example/,https://b.example/`
 ///   replaces the public GitHub accelerator list (empty string = none).
 library;
 
-/// GitHub repository the releases live in.
+/// The upstream repository. Not an update source any more; the community
+/// list, star prompt and share links still point at it.
 const updateRepo = 'ccch1mneyyy/dsh-go';
+
+/// This fork's repository: where the releases the updater offers live,
+/// tagged `v<upstream version>-custom.<n>` with an arm64 APK and
+/// `SHA256SUMS` (no `update.json`).
+const forkUpdateRepo = 'bj1995112/dsh-Go';
 
 /// `releases/latest` of the REST API: tag, notes, assets with sizes and
 /// SHA-256 digests. Unauthenticated: 60 requests per hour per IP.
-final githubLatestApi = Uri.parse('https://api.github.com/repos/$updateRepo/releases/latest');
+final githubLatestApi = Uri.parse('https://api.github.com/repos/$forkUpdateRepo/releases/latest');
 
 /// The latest release's page, for "open in browser".
-final githubReleasesPage = Uri.parse('https://github.com/$updateRepo/releases/latest');
+final githubReleasesPage = Uri.parse('https://github.com/$forkUpdateRepo/releases/latest');
 
 /// A file attached to the latest release. github.com redirects to the asset
 /// CDN; not rate limited like the API and reachable through download mirrors.
-Uri githubLatestAsset(String name) => Uri.parse('https://github.com/$updateRepo/releases/latest/download/$name');
+Uri githubLatestAsset(String name) => Uri.parse('https://github.com/$forkUpdateRepo/releases/latest/download/$name');
 
 /// A file attached to the release tagged [tag].
 Uri githubReleaseAsset(String tag, String name) =>
-    Uri.parse('https://github.com/$updateRepo/releases/download/$tag/$name');
+    Uri.parse('https://github.com/$forkUpdateRepo/releases/download/$tag/$name');
 
-/// The share host (services/share-worker). It serves the beta channel under
-/// `/beta/`; public files come from [updateDownloadOrigin].
+/// The upstream share host (services/share-worker), which serves the
+/// upstream beta channel under `/beta/`. Not an update source for this
+/// fork; [defaultUpdateSources] ignores overrides pointing here.
 const updateMirrorOrigin = 'https://go.chimneys.ai';
 
-/// Our public copy of the release files (an R2 bucket): `/update.json`, the
-/// latest public manifest with absolute asset URLs, and
-/// `/download/<version>/<file>` for every file of every release.
+/// Upstream's public copy of its release files (an R2 bucket):
+/// `/update.json` and `/download/<version>/<file>`. Not an update source
+/// for this fork (upstream-signed builds cannot install over it);
+/// [defaultUpdateSources] ignores overrides pointing here.
 const updateDownloadOrigin = 'https://dl.chimneys.ai';
+
+/// Hosts that serve upstream-signed updates. A shipped build must never
+/// check or download from them, whatever the build-time overrides say.
+const upstreamUpdateHosts = {'dl.chimneys.ai', 'go.chimneys.ai'};
+
+/// [value] (a mirror/feed/channel-origin override), or '' when it points
+/// at an upstream update host: such an override is ignored, not honoured.
+/// Anything unparseable is left for the caller's own validation.
+String forkSafeUpdateDefine(String value) {
+  final host = Uri.tryParse(value.trim())?.host.toLowerCase();
+  return host != null && upstreamUpdateHosts.contains(host) ? '' : value;
+}
 
 /// Standalone preview track (`DSH Run`, package `...dsh_app.run`): serves its
 /// own manifest at `/run/update.json` and files under `/run/<version>/`.
@@ -59,7 +89,7 @@ class UpdateChannel {
 
   /// Null when [token] is empty or [origin] isn't an HTTPS origin (plain HTTP
   /// only for a loopback test server).
-  static UpdateChannel? tryCreate({required String token, String origin = updateMirrorOrigin}) {
+  static UpdateChannel? tryCreate({required String token, required String origin}) {
     final t = token.trim();
     final uri = Uri.tryParse(origin.trim().replaceFirst(RegExp(r'/+$'), ''));
     if (t.isEmpty || uri == null || uri.host.isEmpty || (uri.path.isNotEmpty && uri.path != '/')) return null;
@@ -107,8 +137,8 @@ class UpdateMirror {
 
   static const github = UpdateMirror(id: 'github', label: 'GitHub');
 
-  /// The app's own mirror at [origin] (default [updateDownloadOrigin]).
-  static UpdateMirror selfHosted([String origin = updateDownloadOrigin]) {
+  /// A self-hosted copy of the release files at [origin].
+  static UpdateMirror selfHosted(String origin) {
     final base = origin.endsWith('/') ? origin.substring(0, origin.length - 1) : origin;
     return UpdateMirror(id: 'dshgo', label: Uri.tryParse(base)?.host ?? base, releases: '$base/download/');
   }
@@ -120,7 +150,7 @@ class UpdateMirror {
     if (url.host != 'github.com') return null;
     if (releases case final base?) {
       final segments = url.pathSegments;
-      final repo = updateRepo.split('/');
+      final repo = forkUpdateRepo.split('/');
       final tagged =
           segments.length == 6 &&
           segments[0] == repo[0] &&
@@ -137,7 +167,7 @@ class UpdateMirror {
   }
 }
 
-/// Public GitHub accelerators, tried in order after our copy and GitHub
+/// Public GitHub accelerators, tried in order after any self-hosted copy and GitHub
 /// itself. They come and go (domains change every few months, and some answer
 /// 403 to whole networks); everything they serve is checked against the
 /// release's SHA-256 and, at install time, against the installed app's
@@ -148,39 +178,56 @@ const publicMirrors = [
 ];
 
 const _unset = '\u0000';
-const _mirrorDefine = String.fromEnvironment('DSH_UPDATE_MIRROR', defaultValue: updateDownloadOrigin);
+// No copy of the release files by default: the fork has none, and upstream's
+// copy must not offer upstream-signed builds. A define naming a non-upstream
+// host opts in; one naming an upstream host is ignored (forkSafeUpdateDefine).
+const _mirrorDefine = String.fromEnvironment('DSH_UPDATE_MIRROR');
 const _feedDefine = String.fromEnvironment('DSH_UPDATE_FEED', defaultValue: _unset);
 const _mirrorsDefine = String.fromEnvironment('DSH_UPDATE_MIRRORS', defaultValue: _unset);
 const _channelDefine = String.fromEnvironment('DSH_UPDATE_CHANNEL');
 const _betaTokenDefine = String.fromEnvironment('DSH_BETA_CHANNEL_TOKEN');
-const _betaOriginDefine = String.fromEnvironment('DSH_BETA_CHANNEL_ORIGIN', defaultValue: updateMirrorOrigin);
+// No default beta origin: upstream's (updateMirrorOrigin) must not be asked.
+const _betaOriginDefine = String.fromEnvironment('DSH_BETA_CHANNEL_ORIGIN');
 
 /// Whether this build is pinned to the standalone `DSH Run` preview track.
 bool get isRunUpdateChannel => _channelDefine.trim().toLowerCase() == runUpdateChannel;
 
-/// The configuration the app ships with (see the library comment for overrides).
+/// The configuration the app ships with (see the library comment for
+/// overrides): the fork's GitHub Releases API only — no upstream feed, beta
+/// channel or preview track, no `update.json` manifest (the fork publishes
+/// none), accelerators kept as a download fallback. Overrides naming an
+/// upstream update host are dropped here, so no define combination can
+/// restore checking or downloading upstream-signed builds.
 UpdateSources defaultUpdateSources() => buildUpdateSources(
-  mirror: _mirrorDefine,
-  feed: _feedDefine == _unset ? null : _feedDefine,
+  mirror: forkSafeUpdateDefine(_mirrorDefine),
+  feed: _feedDefine == _unset ? (isRunUpdateChannel ? null : '') : forkSafeUpdateDefine(_feedDefine),
   accelerators: _mirrorsDefine == _unset ? null : _mirrorsDefine,
   updateChannel: _channelDefine,
   channelToken: _betaTokenDefine,
-  channelOrigin: _betaOriginDefine,
+  channelOrigin: forkSafeUpdateDefine(_betaOriginDefine),
+  githubManifest: false,
 );
 
 /// [defaultUpdateSources] from the defines' values: [mirror] is the origin of
-/// a copy of the release files ('' = none); [feed] another manifest to ask
-/// (null = the mirror's, '' = none); [accelerators] a comma list replacing
-/// [publicMirrors] (null = keep them); [updateChannel] `'run'` pins updates
-/// strictly to `<mirror>/run/update.json` (no GitHub, no mirrors, no beta
-/// token); [channelToken] turns on the beta channel at [channelOrigin] ('' = off).
+/// a copy of the release files ('' = none, the default); [feed] another
+/// manifest to ask (null = the mirror's, '' = none); [accelerators] a comma
+/// list replacing [publicMirrors] (null = keep them); [updateChannel] `'run'`
+/// pins updates strictly to `<mirror>/run/update.json` (no GitHub, no
+/// mirrors, no beta token; no mirror or feed = no source at all);
+/// [channelToken] turns on the beta channel at [channelOrigin] (either ''
+/// = off); [githubManifest] asks the releases' `update.json` endpoints too
+/// (off by default: the fork publishes none, so the API alone answers).
+/// The defaults are the fork's shipped arrangement; naming a mirror, feed
+/// or channel explicitly is a deliberate self-hosted setup, which is why
+/// the upstream-host guard lives in [defaultUpdateSources], not here.
 UpdateSources buildUpdateSources({
-  String mirror = updateDownloadOrigin,
+  String mirror = '',
   String? feed,
   String? accelerators,
   String updateChannel = '',
   String channelToken = '',
-  String channelOrigin = updateMirrorOrigin,
+  String channelOrigin = '',
+  bool githubManifest = false,
 }) {
   final origin = mirror.trim().replaceFirst(RegExp(r'/+$'), '');
   if (updateChannel.trim().toLowerCase() == runUpdateChannel) {
@@ -204,6 +251,7 @@ UpdateSources buildUpdateSources({
     channel: UpdateChannel.tryCreate(token: channelToken, origin: channelOrigin),
     feed: feedUrl.isEmpty ? null : Uri.tryParse(feedUrl),
     mirrors: [?own, UpdateMirror.github, ...public],
+    useGithubManifest: githubManifest,
   );
 }
 
@@ -245,21 +293,31 @@ class UpdateEndpoint {
 
 /// The ordered list of update sources.
 ///
-/// Metadata ties prefer the beta channel, then our feed, then GitHub, then
+/// Metadata ties prefer the beta channel, then the configured feed, then GitHub, then
 /// accelerators. A previously selected accelerator wins ties among accelerators.
 /// Downloads use the asset URL and its configured mirrors as before.
 class UpdateSources {
-  const UpdateSources({this.channel, this.feed, this.useGithubApi = true, this.mirrors = const [UpdateMirror.github]});
+  const UpdateSources({
+    this.channel,
+    this.feed,
+    this.useGithubApi = true,
+    this.mirrors = const [UpdateMirror.github],
+    this.useGithubManifest = true,
+  });
 
   final UpdateChannel? channel;
   final Uri? feed;
   final bool useGithubApi;
   final List<UpdateMirror> mirrors;
 
+  /// Ask the releases' `update.json` (directly and through accelerators).
+  /// False for the fork, which publishes none: the API alone answers.
+  final bool useGithubManifest;
+
   List<UpdateEndpoint> metadataEndpoints({String? preferred}) {
     final manifests = [
       if (feed case final feed?) UpdateEndpoint(id: 'feed', kind: EndpointKind.manifest, url: feed, mirrorId: null),
-      for (final mirror in mirrors)
+      for (final mirror in useGithubManifest ? mirrors : const <UpdateMirror>[])
         if (mirror.rewrite(githubLatestAsset(updateManifestName)) case final url?)
           UpdateEndpoint(id: 'manifest:${mirror.id}', kind: EndpointKind.manifest, url: url, mirrorId: mirror.id),
     ];

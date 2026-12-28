@@ -1,6 +1,7 @@
 # Transient screen images: upstream durable attachment conversion has no one-request JPEG path (companion-auxiliary-integration.test.mjs).
 # Physical receipts: upstream omits companion POST, HTTP, raw usage and terminal observers at the actual provider boundary (companion-auxiliary-source.test.mjs, companion-chat-usage-integration.test.mjs).
 # Final recall admission: upstream dispatch does not recheck the accepted companion request owner after asynchronous preparation (companion-recall-engine.test.mjs).
+# 0.4.0-rc.1: request()/translate() gained the reading/identity parameters; auxiliary/chat thread after them, and response identity is recorded/reset/restored around the stale-file retry inside the physical-observer try/finally.
 --- a/node_modules/@deepseek-ai/dsh-llm-deepseek/lib/index.js
 +++ b/node_modules/@deepseek-ai/dsh-llm-deepseek/lib/index.js
 @@ -3,3 +3,3 @@
@@ -71,10 +72,10 @@
 +			auxiliary?.observer.observe({ type: "initial_provider_rejection", kind });
 +		}
 +		if (event.type !== "ping") onlyHeartbeats = false;
-@@ -2072,3 +2125,3 @@
+@@ -2163,3 +2216,3 @@
  */
--async function* translate(events, model) {
-+async function* translate(events, model, auxiliary, chat) {
+-async function* translate(events, model, identity = {}) {
++async function* translate(events, model, identity = {}, auxiliary, chat) {
  	const blocks = /* @__PURE__ */ new Map();
 @@ -2084,1 +2137,3 @@
  			if (started) return malformed("duplicate message_start");
@@ -165,15 +166,15 @@
 -	async *generate(options, connection) {
 +	async *generate(options, connection, auxiliary) {
  		const env_1 = {
-@@ -2294,3 +2412,3 @@
+@@ -2455,3 +2573,3 @@
  				watchdog.pulse();
--			});
-+			}, auxiliary);
+-			}, reading);
++			}, reading, auxiliary);
  			try {
-@@ -2318,5 +2436,10 @@
+@@ -2490,5 +2608,10 @@
  	}
--	async *request(options, connection, signal, activity) {
-+	async *request(options, connection, signal, activity, auxiliary) {
+-	async *request(options, connection, signal, activity, reading) {
++	async *request(options, connection, signal, activity, reading, auxiliary) {
 +		const chat = auxiliary === void 0 ? dshGoRecall.chatUsage(options) : void 0;
  		signal.throwIfAborted();
 -		const { messages, versions } = await prepareImages(options.messages, connection, options.model, this.dependencies.resolveAttachments?.(), this.imageAccess, signal);
@@ -212,9 +213,12 @@
 -						...this.dependencies.resolveHeaders?.(requestIdentity),
 +						...auxiliary === void 0 ? this.dependencies.resolveHeaders?.(requestIdentity) : {},
  						...auth.headers,
-@@ -2391,22 +2514,42 @@
+@@ -2567,27 +2690,47 @@
+ 						...requestIdentity.purpose === "compaction" ? { "x-deepseek-harness-compact": "1" } : {}
  					}
 -				});
+-				const identity = responseIdentity(response.headers);
+-				reading.identity = identity;
 -				if (!response.ok) {
 -					const text = await response.text();
 -					let raw;
@@ -222,13 +226,8 @@
 -						raw = JSON.parse(text);
 -					} catch (_nonJsonGatewayError) {}
 -					const detail = providerErrorDetail$1(raw);
+-					reading.identity = {};
 -					if (await files.retry(detail)) continue;
--					const failure = providerError(raw, response.status, response.headers);
--					const message = files.errorMessage(response.status, failure.message, detail);
--					throw LlmError.fromFailure({
--						...failure.failure,
--						message
--					}, { cause: new Error(text) });
 +				};
 +				// Headers and extensions may invoke plugins. Finish them before the final
 +				// admission, including on every stale-file retry, then send without await.
@@ -239,6 +238,14 @@
 +				let observationError;
 +				try {
 +					const response = await companionChatFetch(chat, physical, auxiliary, messagesURL, init);
++					const identity = responseIdentity(response.headers);
+ 					reading.identity = identity;
+-					const failure = providerError(raw, response.status, response.headers);
+-					const message = files.errorMessage(response.status, failure.message, detail);
+-					throw LlmError.fromFailure({
+-						...failure.failure,
+-						message
+-					}, { cause: new Error(text) });
 +					auxiliary?.observer.observe({ type: "http", status: response.status });
 +					dshGoRecall.chatObserve(physical.observer, "observe", { type: "http", status: response.status });
 +					if (!response.ok) {
@@ -248,7 +255,9 @@
 +							raw = JSON.parse(text);
 +						} catch (_nonJsonGatewayError) {}
 +						const detail = providerErrorDetail$1(raw);
++						reading.identity = {};
 +						if (auxiliary === void 0 && await files.retry(detail)) continue;
++						reading.identity = identity;
 +						const failure = providerError(raw, response.status, response.headers);
 +						const message = files.errorMessage(response.status, failure.message, detail);
 +						throw LlmError.fromFailure({
@@ -258,7 +267,7 @@
 +					}
 +					await extensions.accept();
 +					if (response.body === null) throw new LlmError("DeepSeek Messages returned no response body", "EMPTY_RESPONSE");
-+					yield* translate(parseSse(response.body, activity, auxiliary), options.model, auxiliary, physical.observer);
++					yield* translate(parseSse(response.body, activity, auxiliary), options.model, identity, auxiliary, physical.observer);
 +					return;
 +				} catch (error) {
 +					observationError = error;
@@ -271,6 +280,6 @@
  				}
 -				await extensions.accept();
 -				if (response.body === null) throw new LlmError("DeepSeek Messages returned no response body", "EMPTY_RESPONSE");
--				yield* translate(parseSse(response.body, activity), options.model);
+-				yield* translate(parseSse(response.body, activity), options.model, identity);
 -				return;
  			}

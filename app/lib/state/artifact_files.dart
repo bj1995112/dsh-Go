@@ -145,7 +145,11 @@ class ArtifactFiles {
       }
       if (cachedVersion == stat.version) return target;
     }
-    final rendered = await client.renderOfficePdf(sessionId, artifact.path);
+    // officeKit/render takes an absolute path only; the stat resolved it.
+    final rendered = await client.renderOfficePdf(
+      sessionId,
+      stat.absolutePath.isEmpty ? artifact.path : stat.absolutePath,
+    );
     if (rendered.pdf.isEmpty) throw const ArtifactError('unsupported');
     await dir.create(recursive: true);
     final staging = await dir.createTemp('.part-');

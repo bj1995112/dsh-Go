@@ -886,12 +886,64 @@ class CredentialStatus {
   final String? source;
 }
 
+/// One resource of a [WorkspaceEnvironment]; `dir` is the only kind in
+/// DSH 0.4, further kinds keep their wire `kind` and [path] may be empty.
+class EnvironmentResource {
+  const EnvironmentResource({required this.kind, required this.path});
+
+  factory EnvironmentResource.fromJson(Object? json) {
+    final map = asMapOrEmpty(json);
+    return EnvironmentResource(kind: asString(map['kind']) ?? '', path: asString(map['path']) ?? '');
+  }
+
+  final String kind;
+  final String path;
+
+  Map<String, Object?> toJson() => {'kind': kind, 'path': path};
+}
+
+/// A saved environment (DSH 0.4): an ordered resource list a Workspace owns
+/// as its default. The first directory is the main directory new Sessions
+/// start in; the rest are additional directories of the same workspace.
+class WorkspaceEnvironment {
+  const WorkspaceEnvironment({
+    required this.environmentId,
+    required this.resources,
+    this.createdAt,
+    this.updatedAt,
+  });
+
+  factory WorkspaceEnvironment.fromJson(Object? json) {
+    final map = asMapOrEmpty(json);
+    return WorkspaceEnvironment(
+      environmentId: asString(map['environmentId']) ?? '',
+      resources: asListOrEmpty(map['resources']).map(EnvironmentResource.fromJson).toList(growable: false),
+      createdAt: DateTime.tryParse(asString(map['createdAt']) ?? ''),
+      updatedAt: DateTime.tryParse(asString(map['updatedAt']) ?? ''),
+    );
+  }
+
+  final String environmentId;
+  final List<EnvironmentResource> resources;
+  final DateTime? createdAt;
+  final DateTime? updatedAt;
+
+  /// Directory paths in order, main directory first.
+  List<String> get directories => [
+    for (final r in resources)
+      if (r.kind == 'dir' && r.path.isNotEmpty) r.path,
+  ];
+
+  String? get mainDirectory => directories.isEmpty ? null : directories.first;
+}
+
 class Workspace {
   const Workspace({
     required this.workspaceId,
     required this.path,
     required this.title,
     required this.sessionIds,
+    this.defaultEnvironmentId,
     this.createdAt,
     this.updatedAt,
   });
@@ -903,19 +955,39 @@ class Workspace {
       path: asString(map['path']) ?? '',
       title: asString(map['title']) ?? '',
       sessionIds: asStringList(map['sessionIds']),
+      defaultEnvironmentId: asString(map['defaultEnvironmentId']),
       createdAt: DateTime.tryParse(asString(map['createdAt']) ?? ''),
       updatedAt: DateTime.tryParse(asString(map['updatedAt']) ?? ''),
     );
   }
 
   final String workspaceId;
+
+  /// Main directory of the default environment (DSH 0.4): where new
+  /// Sessions start. It changes when the environment's resources change
+  /// and several Workspaces can share it; [workspaceId] is the identity.
+  /// On a pre-0.4 Host it is the Workspace's only folder.
   final String path;
   final String title;
 
-  /// Sessions attached to this workspace (created with `workspaceId`).
+  /// Sessions accounted to this workspace (created with `workspaceId`).
   final List<String> sessionIds;
+
+  /// The saved environment this Workspace owns (DSH 0.4); null on older
+  /// Hosts, whose Workspace row names its folder directly.
+  final String? defaultEnvironmentId;
   final DateTime? createdAt;
   final DateTime? updatedAt;
+
+  Workspace copyWith({String? path, DateTime? updatedAt}) => Workspace(
+    workspaceId: workspaceId,
+    path: path ?? this.path,
+    title: title,
+    sessionIds: sessionIds,
+    defaultEnvironmentId: defaultEnvironmentId,
+    createdAt: createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
 }
 
 /// Frames of the `workspace/follow` stream.
@@ -931,6 +1003,9 @@ sealed class WorkspaceUpdate {
           asListOrEmpty(value['items']).map(Workspace.fromJson).toList(growable: false),
           asStringList(value['archivedSessionIds']),
           asStringList(value['pinnedSessionIds']),
+          environments: asListOrEmpty(value['environments'])
+              .map(WorkspaceEnvironment.fromJson)
+              .toList(growable: false),
         );
       case 'upsert':
         return WorkspaceUpsert(Workspace.fromJson(map['workspace']));
@@ -942,6 +1017,10 @@ sealed class WorkspaceUpdate {
         return WorkspaceArchivedUpdate(asStringList(map['archivedSessionIds']));
       case 'pinned':
         return WorkspacePinnedUpdate(asStringList(map['pinnedSessionIds']));
+      case 'environment':
+        return WorkspaceEnvironmentUpdate(WorkspaceEnvironment.fromJson(map['environment']));
+      case 'environmentRemoved':
+        return WorkspaceEnvironmentRemoved(asString(map['environmentId']) ?? '');
       default:
         return UnknownWorkspaceUpdate(map);
     }
@@ -949,10 +1028,19 @@ sealed class WorkspaceUpdate {
 }
 
 final class WorkspaceBaseline extends WorkspaceUpdate {
-  const WorkspaceBaseline(this.workspaces, this.archivedSessionIds, this.pinnedSessionIds);
+  const WorkspaceBaseline(
+    this.workspaces,
+    this.archivedSessionIds,
+    this.pinnedSessionIds, {
+    this.environments = const [],
+  });
   final List<Workspace> workspaces;
   final List<String> archivedSessionIds;
   final List<String> pinnedSessionIds;
+
+  /// Default environment of each Workspace in [workspaces], same order
+  /// (DSH 0.4); empty on older Hosts.
+  final List<WorkspaceEnvironment> environments;
 }
 
 final class WorkspaceUpsert extends WorkspaceUpdate {
@@ -979,6 +1067,18 @@ final class WorkspaceArchivedUpdate extends WorkspaceUpdate {
 final class WorkspacePinnedUpdate extends WorkspaceUpdate {
   const WorkspacePinnedUpdate(this.pinnedSessionIds);
   final List<String> pinnedSessionIds;
+}
+
+/// One saved environment changed (`environment` frame, DSH 0.4).
+final class WorkspaceEnvironmentUpdate extends WorkspaceUpdate {
+  const WorkspaceEnvironmentUpdate(this.environment);
+  final WorkspaceEnvironment environment;
+}
+
+/// A saved environment was deleted with its Workspace (DSH 0.4).
+final class WorkspaceEnvironmentRemoved extends WorkspaceUpdate {
+  const WorkspaceEnvironmentRemoved(this.environmentId);
+  final String environmentId;
 }
 
 final class UnknownWorkspaceUpdate extends WorkspaceUpdate {
@@ -1336,7 +1436,7 @@ class ActiveAttempt {
 }
 
 // -----------------------------------------------------------------------------
-// Durable session log events (`session/follow` `event` frames, `session/page`)
+// Durable session log events (`session/follow` `event` frames, `session/events`)
 // -----------------------------------------------------------------------------
 
 /// One durable Session event: contiguous `seq`, epoch-ms `time`, typed `data`.

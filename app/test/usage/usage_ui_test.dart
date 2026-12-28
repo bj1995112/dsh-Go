@@ -4,8 +4,10 @@
 // track ends 16 in from its right, both centred on the row, the row as far
 // from either screen edge; at 320 dp with large text in both languages
 // nothing overflows or is cut. Seeing either one only records that the person
-// was told — counting is on by default — and the switch turns the full
-// statistics off, leaving Android's daily activity.
+// was told — counting is on by default — and the switch turns the
+// statistics off entirely, Android daily activity included. These stand in
+// for a build with an endpoint configured; the fork's own builds set none,
+// so the row stays hidden and the section says nothing is sent.
 //
 //   flutter test --update-goldens test/usage/usage_ui_test.dart
 
@@ -26,6 +28,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../engine_settings/support.dart' as engine;
 import '../shell/golden_harness.dart';
 import '../support/english_preview.dart';
+import 'support.dart' show testUsageEndpoint;
 
 const _row = ValueKey('usage-notice');
 const _switch = ValueKey('usage-notice-switch');
@@ -36,6 +39,7 @@ Future<void> _pumpWelcome(
   double scale = 1,
   bool english = false,
   Brightness brightness = Brightness.light,
+  bool configured = true,
 }) async {
   if (english) useEnglish();
   tester.view.devicePixelRatio = 2;
@@ -46,7 +50,13 @@ Future<void> _pumpWelcome(
   addTearDown(tester.view.reset);
   addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   final page = WelcomePage(onStart: () {});
-  await tester.pumpWidget(goldenApp(home: english ? inEnglish(page) : page, brightness: brightness));
+  await tester.pumpWidget(
+    goldenApp(
+      home: english ? inEnglish(page) : page,
+      brightness: brightness,
+      overrides: [if (configured) usageEndpointProvider.overrideWithValue(testUsageEndpoint)],
+    ),
+  );
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 600));
 }
@@ -120,6 +130,12 @@ void main() {
       expect((await tester.runAsync(_stored))![UsageStatsController.noticedKey], isTrue);
     });
 
+    testWidgets('no endpoint (the fork default): no row to agree to', (tester) async {
+      await _pumpWelcome(tester, configured: false);
+      expect(find.byKey(_row), findsNothing);
+      expect(find.byKey(_switch), findsNothing);
+    });
+
     testWidgets('one tap anywhere on the row turns it off, and back on', (tester) async {
       await _pumpWelcome(tester);
       await tester.tap(find.text(appL10n.usageNoticeBody));
@@ -146,10 +162,13 @@ void main() {
   });
 
   group('设置 › 隐私与分享', () {
-    Future<void> pumpPrivacy(WidgetTester tester) => engine.pumpPage(
+    Future<void> pumpPrivacy(WidgetTester tester, {bool configured = true}) => engine.pumpPage(
       tester,
       const PrivacyPage(),
-      overrides: engine.engineOverrides(DshClient.withCarrier(engine.FakeSettingsHost())),
+      overrides: [
+        ...engine.engineOverrides(DshClient.withCarrier(engine.FakeSettingsHost())),
+        if (configured) usageEndpointProvider.overrideWithValue(testUsageEndpoint),
+      ],
     );
 
     testWidgets('the page counts as being told; the switch turns it all off', (tester) async {
@@ -160,7 +179,8 @@ void main() {
       expect(container.read(usageStatsProvider).noticed, isTrue);
       final tile = find.widgetWithText(InkWell, appL10n.usageStatsTitle);
       expect(tester.widget<Switch>(find.descendant(of: tile, matching: find.byType(Switch))).value, isTrue);
-      expect(find.text(appL10n.usageStatsFooter), findsOneWidget);
+      final recipient = appL10n.usageStatsRecipient(testUsageEndpoint.host);
+      expect(find.text('${appL10n.usageStatsFooter}\n$recipient'), findsOneWidget);
 
       await tester.tap(tile);
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
@@ -172,6 +192,17 @@ void main() {
       for (final key in [UsageStatsController.iidKey, UsageStatsController.daysKey]) {
         expect(stored.containsKey(key), isFalse, reason: key);
       }
+    });
+
+    testWidgets('no endpoint (the fork default): says so, switch off and locked', (tester) async {
+      await pumpPrivacy(tester, configured: false);
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+      await tester.pump();
+      expect(find.text(appL10n.usageStatsForkNotSent), findsOneWidget);
+      final tile = find.widgetWithText(InkWell, appL10n.usageStatsTitle);
+      final toggle = tester.widget<Switch>(find.descendant(of: tile, matching: find.byType(Switch)));
+      expect(toggle.value, isFalse);
+      expect(toggle.onChanged, isNull);
     });
 
     testWidgets('a cold start shows it off once it was turned off', (tester) async {
@@ -198,6 +229,7 @@ void main() {
           overrides: [
             ...engine.engineOverrides(DshClient.withCarrier(engine.FakeSettingsHost())),
             operatingSystemProvider.overrideWithValue(os),
+            usageEndpointProvider.overrideWithValue(testUsageEndpoint),
           ],
         ),
       );
@@ -218,7 +250,8 @@ void main() {
 
     testWidgets('on Android: as ever', (tester) async {
       await pump(tester, section(), 'android');
-      expect(find.text(zh.usageStatsAndroidFooter), findsOneWidget);
+      final recipient = zh.usageStatsRecipient(testUsageEndpoint.host);
+      expect(find.text('${zh.usageStatsAndroidFooter}\n$recipient'), findsOneWidget);
       expect(tester.widget<Switch>(find.byType(Switch)).onChanged, isNotNull);
     });
 

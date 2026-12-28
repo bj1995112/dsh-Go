@@ -155,6 +155,7 @@
   "hubAboutX": "Perfil en X",
   "hubAboutGithub": "Perfil en GitHub",
   "hubAboutNewVersion": "Nueva versión",
+  "hubAboutForkBuild": "Compilación personalizada · {repo}",
   "hubValueSet": "Configurado",
   "hubValueOff": "Desactivado",
   "hubValueOneStep": "Falta un paso",

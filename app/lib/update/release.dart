@@ -42,7 +42,9 @@ String get desktopAssetKey =>
 @visibleForTesting
 String? debugDesktopAssetKey;
 
-final _apkAssetPattern = RegExp(r'^dsh-go-(.+)-(arm64|x64)\.apk$');
+/// `dsh-go-1.2.0-arm64.apk`, and the fork's `dsh-go-2.3.3-arm64-fork.apk`
+/// (named for the upstream version, not the `-custom.<n>` tag).
+final _apkAssetPattern = RegExp(r'^dsh-go-(.+)-(arm64|x64)(?:-fork)?\.apk$');
 
 /// The files a release has for [desktopAssetKey], the one to prefer first.
 List<RegExp> get _desktopAssetPatterns => desktopAssetKey.startsWith('macos-')

@@ -43,7 +43,5 @@
   "pluginConfigNameTerminalPwsh": "Терминал PowerShell",
   "pluginConfigNameTerminalTools": "Инструменты терминала",
   "pluginConfigNameWorktree": "Менеджер worktree",
-  "pluginConfigNameWorktreeTools": "Инструменты worktree",
-  "pluginConfigNameRalphWorkflow": "Движок сценариев",
-  "pluginConfigNameRalphTools": "Инструменты Ralph"
+  "pluginConfigNameWorktreeTools": "Инструменты worktree"
 }

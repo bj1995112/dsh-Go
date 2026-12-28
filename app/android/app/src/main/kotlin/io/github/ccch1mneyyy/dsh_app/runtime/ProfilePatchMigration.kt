@@ -2,11 +2,13 @@ package io.github.ccch1mneyyy.dsh_app.runtime
 
 import io.github.ccch1mneyyy.dsh_app.files.GuestFiles
 import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
 
 /**
- * Strips legacy DSH 0.2.x config keys that DSH 0.3.0-rc.2 rejects with `z.never()` (or warns on
- * as deprecated, such as `agent-loop.agents`) from user `cordis.patch.yml` layers before launch.
+ * Strips legacy config keys that the bundled DSH rejects — 0.2.x keys `z.never()`-removed in
+ * 0.3.0-rc.2 (or deprecated, such as `agent-loop.agents`) and the PTC execution-mode keys
+ * 0.4.0-rc.1 narrowed to their former defaults — from user `cordis.patch.yml` layers before launch.
  *
  * In DSH 0.2.x, editing any volatile setting (such as `agent-loop.maxParallelToolCalls`)
  * persisted inherited non-volatile defaults (`agent-loop.agents: []`) into the profile patch.
@@ -18,11 +20,16 @@ object ProfilePatchMigration {
         val changed: Boolean get() = removed.isNotEmpty()
     }
 
-    // Keys removed (`z.never()`) or deprecated (`agent-loop.agents`) in DSH 0.3.0-rc.2 across dsh-base / dsh-web-app rows.
+    // Keys removed (`z.never()`) or deprecated (`agent-loop.agents`) in DSH 0.3.0-rc.2 across
+    // dsh-base / dsh-web-app rows, plus the PTC keys 0.4.0-rc.1 accepts only at their former
+    // defaults (`executionMode: persistent-in-memory`, `scriptPersistence: false`,
+    // `replScoped: true`): scoped-repl is the only mode, so a non-default value a 0.3 user
+    // persisted would refuse startup, and stripping it lands on the same scoped-repl behavior.
     private val REMOVED_KEYS: Map<String, Set<String>> = mapOf(
         "agent-loop" to setOf("agents"),
         "tools" to setOf("mode", "maxParallelSubCalls"),
         "api-session-controller" to setOf("nativeOpen"),
+        "ptc-runtime" to setOf("executionMode", "scriptPersistence", "replScoped"),
     )
 
     private val GUEST_PATCH_PATHS = listOf(
@@ -58,6 +65,240 @@ object ProfilePatchMigration {
             }
         }
         return removed
+    }
+
+    // The published @ccch1mneyyy/dsh-media 0.4.0 caps its @deepseek-ai/dsh-* peer ranges below
+    // 0.4.0-0, so DSH 0.4.0-rc.1's compatibility check skips the installed bundle layer. The
+    // plugin code itself runs on 0.4 (the in-repo 0.4.1 only widens the ranges), but that
+    // release is not on npm, so heal the installed manifest in place before launch.
+    private const val MEDIA_RANGE_SUFFIX = " || >=0.4.0-rc.1 <0.5.0-0"
+    private const val MEDIA_RUNTIME_VERSION = "0.4.0-rc.1"
+
+    // The media bundle has shipped under several scopes (official market, personal
+    // scope fallback, unscoped); heal whichever name is actually installed.
+    private fun isMediaPackage(name: String): Boolean =
+        name == "dsh-media" || name.endsWith("/dsh-media") || name == "@dsh-go/media"
+
+    /**
+     * Widens every installed dsh-media manifest's DSH ranges for 0.4 and, as a second
+     * belt, grants the exact-version exemption in each profile's compatibility.json
+     * (the mechanism dsh-app-boot reads before loading bundles). Scans every profile
+     * under the guest home rather than assuming `web`, and logs each outcome so a
+     * device log shows exactly where healing stopped. Returns true when anything changed.
+     */
+    fun migrateMediaManifest(rootfs: File, log: (String) -> Unit = {}): Boolean {
+        val profilesDir = File(rootfs, "root/.dsh/profiles")
+        val profiles = profilesDir.listFiles()?.filter { it.isDirectory } ?: emptyList()
+        if (profiles.isEmpty()) {
+            log("[dsh-app] dsh-media heal: no profiles under ${profilesDir.path}")
+            writeMediaHealStatus(rootfs, "not-installed", "no profiles")
+            return false
+        }
+        var changed = false
+        var found = false
+        var failed = false
+        for (profile in profiles) {
+            val nodeModules = File(profile, "node_modules")
+            val candidates = ArrayList<File>()
+            nodeModules.listFiles()?.forEach { entry ->
+                if (entry.name.startsWith("@")) {
+                    entry.listFiles()?.forEach { scoped ->
+                        if (isMediaPackage("${entry.name}/${scoped.name}")) {
+                            candidates += File(scoped, "package.json")
+                        }
+                    }
+                } else if (isMediaPackage(entry.name)) {
+                    candidates += File(entry, "package.json")
+                }
+            }
+            if (candidates.isEmpty()) {
+                log("[dsh-app] dsh-media heal: not installed in profile ${profile.name}")
+                continue
+            }
+            for (candidate in candidates) {
+                val guestPath = "/root/.dsh/profiles/${profile.name}/node_modules/" +
+                    candidate.parentFile!!.relativeTo(nodeModules).path + "/package.json"
+                val source = candidate.takeIf { it.isFile }
+                    ?: GuestFiles.resolve(rootfs, guestPath, PhoneStorage.GUEST_PATH)
+                found = true
+                if (source == null) {
+                    failed = true
+                    log("[dsh-app] dsh-media heal: cannot resolve $guestPath")
+                    continue
+                }
+                val before = try {
+                    source.readText()
+                } catch (e: Exception) {
+                    failed = true
+                    log("[dsh-app] dsh-media heal: cannot read $guestPath: ${e.message}")
+                    continue
+                }
+                val identity = mediaIdentity(before)
+                if (identity == null) {
+                    failed = true
+                    log("[dsh-app] dsh-media heal: $guestPath is not a dsh-media manifest")
+                    continue
+                }
+                val (name, version) = identity
+                val migrated = migrateMediaManifestText(before)
+                if (migrated == null) {
+                    log("[dsh-app] dsh-media heal: $name@$version ranges already cover 0.4")
+                } else {
+                    try {
+                        // canonicalFile follows the pnpm symlink so the real store file
+                        // the loader reads is rewritten; fall back to a direct write
+                        // when the atomic rename is refused (read-only store layout).
+                        try {
+                            SafeMode.writeAtomic(source.canonicalFile, migrated)
+                        } catch (_: Exception) {
+                            source.canonicalFile.writeText(migrated)
+                        }
+                        changed = true
+                        log("[dsh-app] dsh-media heal: widened $name@$version ranges for 0.4")
+                    } catch (e: Exception) {
+                        failed = true
+                        log("[dsh-app] dsh-media heal: cannot write $guestPath: ${e.message}")
+                    }
+                }
+                if (grantMediaExemption(profile, name, version, log)) changed = true
+            }
+        }
+        // The settings page reads this to tell "not installed" apart from
+        // "installed but the heal could not fix it" (the bundle is skipped
+        // either way, so the namespace alone cannot distinguish them).
+        writeMediaHealStatus(
+            rootfs,
+            when {
+                !found -> "not-installed"
+                failed && !changed -> "failed"
+                changed -> "healed"
+                else -> "already-ok"
+            },
+            "found=$found changed=$changed failed=$failed",
+        )
+        return changed
+    }
+
+    private fun writeMediaHealStatus(rootfs: File, state: String, detail: String) {
+        try {
+            val dir = File(rootfs, "root/.dsh").apply { mkdirs() }
+            val body = JSONObject()
+                .put("state", state)
+                .put("detail", detail)
+                .put("at", System.currentTimeMillis())
+                .toString() + "\n"
+            SafeMode.writeAtomic(File(dir, "dsh-media-heal.json"), body)
+        } catch (_: Exception) {
+            // Status is diagnostic only; never block launch on it.
+        }
+    }
+
+    /** name@version of a dsh-media manifest, or null for anything else. */
+    fun mediaIdentity(text: String): Pair<String, String>? {
+        val manifest = try {
+            JSONObject(text)
+        } catch (_: Exception) {
+            return null
+        }
+        val name = manifest.optString("name")
+        val version = manifest.optString("version")
+        if (!isMediaPackage(name) || version.isEmpty()) return null
+        return name to version
+    }
+
+    /**
+     * Merges `name@version -> [0.4.0-rc.1]` into the profile's compatibility.json,
+     * preserving other grants. A malformed existing file is left alone (the reader
+     * ignores it wholesale, so rewriting would discard user content).
+     */
+    private fun grantMediaExemption(
+        profile: File,
+        name: String,
+        version: String,
+        log: (String) -> Unit,
+    ): Boolean {
+        val file = File(profile, "compatibility.json")
+        val existing = if (file.isFile) {
+            try {
+                file.readText()
+            } catch (e: Exception) {
+                log("[dsh-app] dsh-media heal: cannot read compatibility.json: ${e.message}")
+                return false
+            }
+        } else {
+            null
+        }
+        val merged = mergeExemptionText(existing, "$name@$version", MEDIA_RUNTIME_VERSION)
+        if (merged == null) {
+            log("[dsh-app] dsh-media heal: exemption for $name@$version already present or file malformed")
+            return false
+        }
+        return try {
+            SafeMode.writeAtomic(file, merged)
+            log("[dsh-app] dsh-media heal: granted $name@$version exemption for $MEDIA_RUNTIME_VERSION")
+            true
+        } catch (e: Exception) {
+            log("[dsh-app] dsh-media heal: cannot write compatibility.json: ${e.message}")
+            false
+        }
+    }
+
+    /** Pure compatibility.json merge; null when already granted or existing text is malformed. */
+    fun mergeExemptionText(existing: String?, key: String, runtimeVersion: String): String? {
+        val root = if (existing.isNullOrBlank()) {
+            JSONObject()
+        } else {
+            try {
+                JSONObject(existing)
+            } catch (_: Exception) {
+                return null
+            }
+        }
+        // A non-array value under our key is malformed; leave the file alone
+        // rather than discarding whatever the user had there.
+        if (root.has(key) && root.optJSONArray(key) == null) return null
+        val versions = root.optJSONArray(key) ?: JSONArray()
+        for (i in 0 until versions.length()) {
+            if (versions.optString(i) == runtimeVersion) return null
+        }
+        versions.put(runtimeVersion)
+        root.put(key, versions)
+        return root.toString(2).replace("\\/", "/") + "\n"
+    }
+
+    /** Pure manifest rewrite; null when [text] is not an unmigrated dsh-media manifest. */
+    fun migrateMediaManifestText(text: String): String? {
+        val manifest = try {
+            JSONObject(text)
+        } catch (_: Exception) {
+            return null
+        }
+        if (!isMediaPackage(manifest.optString("name"))) return null
+        var changed = false
+        // engines.dsh, when present, decides alone in the compatibility check and
+        // peerDependencies are ignored, so it must be widened too.
+        manifest.optJSONObject("engines")?.let { engines ->
+            val range = engines.optString("dsh")
+            if (range.isNotEmpty() && ">=0.4.0-rc.1" !in range) {
+                engines.put("dsh", range + MEDIA_RANGE_SUFFIX)
+                changed = true
+            }
+        }
+        for (field in listOf("peerDependencies", "dependencies")) {
+            val deps = manifest.optJSONObject(field) ?: continue
+            // Snapshot the keys: values are rewritten in place below, and
+            // mutating a JSONObject while iterating its live key iterator is
+            // only safe by accident of the backing map's implementation.
+            for (name in deps.keys().asSequence().toList()) {
+                if (name != "@deepseek-ai/dsh" && !name.startsWith("@deepseek-ai/dsh-")) continue
+                val range = deps.optString(name)
+                if (range.isEmpty() || ">=0.4.0-rc.1" in range) continue
+                deps.put(name, range + MEDIA_RANGE_SUFFIX)
+                changed = true
+            }
+        }
+        if (!changed) return null
+        return manifest.toString(2).replace("\\/", "/") + "\n"
     }
 
     /** Pure migration over one `cordis.patch.yml` document, preserving comments and `!!js` tags. */

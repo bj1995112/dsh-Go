@@ -242,4 +242,111 @@ class ProfilePatchMigrationTest {
             rootfs.deleteRecursively()
         }
     }
+
+    @Test fun stripsPtcExecutionModeKeysNarrowedIn04() {
+        val before = """
+            - id: ptc-runtime
+              config:
+                executionMode: vm-script
+                scriptPersistence: true
+                replScoped: false
+                timeoutMs: 60000
+            - id: agent-loop
+              config:
+                agents: []
+        """.trimIndent() + "\n"
+
+        val result = ProfilePatchMigration.migrateText(before)
+        assertEquals(
+            listOf(
+                "ptc-runtime.executionMode",
+                "ptc-runtime.scriptPersistence",
+                "ptc-runtime.replScoped",
+                "agent-loop.agents",
+            ),
+            result.removed,
+        )
+        assertEquals(
+            """
+            - id: ptc-runtime
+              config:
+                timeoutMs: 60000
+            - id: agent-loop
+            """.trimIndent() + "\n",
+            result.text,
+        )
+        assertFalse(ProfilePatchMigration.migrateText(result.text).changed)
+    }
+
+    @Test fun widensInstalledMediaManifestRangesForDsh04() {
+        val before = """
+            {
+              "name": "@ccch1mneyyy/dsh-media",
+              "version": "0.4.0",
+              "dependencies": {
+                "@deepseek-ai/dsh-home-paths": ">=0.3.0-alpha.1 <0.4.0-0",
+                "image-size": "2.0.2"
+              },
+              "peerDependencies": {
+                "@deepseek-ai/dsh-tools": ">=0.3.0-alpha.1 <0.4.0-0",
+                "@deepseek-ai/cordis": "^4.2.0-alpha.4"
+              }
+            }
+        """.trimIndent()
+        val migrated = ProfilePatchMigration.migrateMediaManifestText(before)
+        assertNotNull(migrated)
+        assertTrue(migrated!!.contains("\">=0.3.0-alpha.1 <0.4.0-0 || >=0.4.0-rc.1 <0.5.0-0\""))
+        // Non-DSH ranges stay untouched; second run is a no-op.
+        assertTrue(migrated.contains("\"image-size\": \"2.0.2\""))
+        assertTrue(migrated.contains("\"@deepseek-ai/cordis\": \"^4.2.0-alpha.4\""))
+        assertNull(ProfilePatchMigration.migrateMediaManifestText(migrated))
+        // Other packages are never rewritten.
+        assertNull(
+            ProfilePatchMigration.migrateMediaManifestText(
+                before.replace("@ccch1mneyyy/dsh-media", "@other/plugin"),
+            ),
+        )
+        // Alternate scopes and an engines.dsh cap are healed too.
+        val scoped = ProfilePatchMigration.migrateMediaManifestText(
+            """{"name":"@ccchimneyyy/dsh-media","version":"0.4.0","engines":{"dsh":"<0.4.0-0"}}""",
+        )
+        assertNotNull(scoped)
+        assertTrue(scoped!!.contains("<0.4.0-0 || >=0.4.0-rc.1 <0.5.0-0"))
+    }
+
+    @Test fun mergesMediaExemptionIntoCompatibilityJson() {
+        val merged = ProfilePatchMigration.mergeExemptionText(
+            """{"@other/plugin@1.0.0":["0.3.0-rc.2"]}""",
+            "@ccch1mneyyy/dsh-media@0.4.0",
+            "0.4.0-rc.1",
+        )
+        assertNotNull(merged)
+        assertTrue(merged!!.contains("\"@ccch1mneyyy/dsh-media@0.4.0\""))
+        assertTrue(merged.contains("\"0.4.0-rc.1\""))
+        assertTrue(merged.contains("\"@other/plugin@1.0.0\""))
+        // Already granted or malformed input is left untouched.
+        assertNull(
+            ProfilePatchMigration.mergeExemptionText(
+                merged, "@ccch1mneyyy/dsh-media@0.4.0", "0.4.0-rc.1",
+            ),
+        )
+        assertNull(
+            ProfilePatchMigration.mergeExemptionText(
+                "not json", "@ccch1mneyyy/dsh-media@0.4.0", "0.4.0-rc.1",
+            ),
+        )
+        // A non-array value under our key is malformed, not overwritten.
+        assertNull(
+            ProfilePatchMigration.mergeExemptionText(
+                """{"@ccch1mneyyy/dsh-media@0.4.0":"0.3.0-rc.2"}""",
+                "@ccch1mneyyy/dsh-media@0.4.0",
+                "0.4.0-rc.1",
+            ),
+        )
+        assertNotNull(
+            ProfilePatchMigration.mergeExemptionText(
+                null, "@ccch1mneyyy/dsh-media@0.4.0", "0.4.0-rc.1",
+            ),
+        )
+    }
 }

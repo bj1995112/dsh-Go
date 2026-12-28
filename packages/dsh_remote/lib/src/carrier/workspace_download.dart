@@ -76,7 +76,11 @@ mixin _WorkspaceDownload on DshCarrier implements WorkspaceDownloadCarrier {
                 if (live.capabilities.contains('workspace.download.chunk.1m.v1')) 'chunkBytes': _largeDownloadChunk,
               }, timeout: callTimeout),
             )
-          : await _openBinaryRead(live, {'workspaceFileScopeId': sessionId, 'path': path}, callTimeout);
+          : await _openBinaryRead(
+              live,
+              workspaceFileWireArgs(sessionId, path, hostVersion: live.harnessVersion),
+              callTimeout,
+            );
       if (!download && opened['kind'] == 'inline') {
         final response = asMapOrEmpty(opened['response']);
         if (response['ok'] == false) throw DshRemoteException.fromJson(response['error']);

@@ -169,6 +169,74 @@ void main() {
       });
     });
 
+    test('0.4 environment model: defaultEnvironmentId, baseline environments, update/check', () async {
+      final env = {
+        'environmentId': 'env-1',
+        'resources': [
+          {'kind': 'dir', 'path': '/home/u/proj'},
+          {'kind': 'dir', 'path': '/home/u/shared'},
+        ],
+        'createdAt': '2026-10-24T05:54:09.208Z',
+        'updatedAt': '2026-10-24T05:54:09.212Z',
+      };
+      final baseline = WorkspaceUpdate.fromJson({
+        'type': 'baseline',
+        'value': {
+          'items': [
+            {..._workspace('w1', 'proj'), 'defaultEnvironmentId': 'env-1'},
+          ],
+          'environments': [env],
+          'archivedSessionIds': <Object?>[],
+          'pinnedSessionIds': <Object?>[],
+        },
+      }) as WorkspaceBaseline;
+      expect(baseline.workspaces.single.defaultEnvironmentId, 'env-1');
+      expect(baseline.environments.single.directories, ['/home/u/proj', '/home/u/shared']);
+      expect(baseline.environments.single.mainDirectory, '/home/u/proj');
+
+      final frame = WorkspaceUpdate.fromJson({'type': 'environment', 'environment': env});
+      expect(frame, isA<WorkspaceEnvironmentUpdate>());
+      expect(
+        WorkspaceUpdate.fromJson({'type': 'environmentRemoved', 'environmentId': 'env-1'}),
+        isA<WorkspaceEnvironmentRemoved>().having((u) => u.environmentId, 'environmentId', 'env-1'),
+      );
+      // Older Hosts omit the field entirely.
+      expect(Workspace.fromJson(_workspace('w0', 'old')).defaultEnvironmentId, isNull);
+
+      host.handlers['workspace/updateEnvironment'] = (_) => ok({'environment': env});
+      host.handlers['workspace/checkResources'] = (_) => ok({
+        'unavailable': [
+          {'kind': 'dir', 'path': '/gone'},
+        ],
+      });
+      final client = await connect();
+      final updated = await client.updateWorkspaceEnvironment('env-1', const [
+        EnvironmentResource(kind: 'dir', path: '/home/u/proj'),
+        EnvironmentResource(kind: 'dir', path: '/home/u/shared'),
+      ]);
+      expect(updated.environmentId, 'env-1');
+      expect(argsOf('workspace/updateEnvironment'), {
+        'request': {
+          'environmentId': 'env-1',
+          'resources': [
+            {'kind': 'dir', 'path': '/home/u/proj'},
+            {'kind': 'dir', 'path': '/home/u/shared'},
+          ],
+        },
+      });
+      final unavailable = await client.checkWorkspaceResources(const [
+        EnvironmentResource(kind: 'dir', path: '/gone'),
+      ]);
+      expect(unavailable.single.path, '/gone');
+      expect(argsOf('workspace/checkResources'), {
+        'request': {
+          'resources': [
+            {'kind': 'dir', 'path': '/gone'},
+          ],
+        },
+      });
+    });
+
     test('a `replace` frame reads as a full state; other frames do not', () {
       final replace = WorkspaceUpdate.fromJson({
         'type': 'replace',

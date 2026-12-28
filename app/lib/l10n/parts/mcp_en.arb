@@ -1,6 +1,6 @@
 {
   "mcpAddTitle": "Add MCP server",
-  "mcpImport": "Import from Codex / Claude Code",
+  "mcpImport": "Import from another tool",
   "mcpOff": "Off",
   "mcpUnrecognized": "Unrecognized entry; edit it on the host",
   "mcpNotEditable": "A connector provides this server, so it can’t be edited here",

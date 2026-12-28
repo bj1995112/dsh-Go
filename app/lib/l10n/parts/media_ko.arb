@@ -75,6 +75,8 @@
   "mediaInstallTitle": "이미지 및 동영상",
   "mediaInstallBody": "이 호스트에 아직 이미지 및 동영상 플러그인이 없어요",
   "mediaInstallAction": "이 호스트에 설치",
+  "mediaHealRestartBody": "The plugin's compatibility declaration was repaired; restart the engine to apply it. If it still doesn't appear, tap below to reinstall the bundled copy",
+  "mediaHealFailedBody": "The plugin is installed but incompatible with this engine and auto-repair failed; tap below to reinstall the bundled copy",
   "mediaUnavailableTitle": "생성 모드를 사용할 수 없어요",
   "mediaUnavailableBody": "이 호스트의 이미지 및 동영상 플러그인 버전이 호환되지 않아요. 채팅에서 직접 원하는 장면을 설명할 수는 있어요.",
   "mediaUnavailableAction": "플러그인 관리",
