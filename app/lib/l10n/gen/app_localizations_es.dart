@@ -17405,6 +17405,11 @@ class L10nEs extends L10n {
   String get hubAboutNewVersion => 'Nueva versión';
 
   @override
+  String hubAboutForkBuild(String repo) {
+    return 'Compilación personalizada · $repo';
+  }
+
+  @override
   String get hubValueSet => 'Configurado';
 
   @override
@@ -19177,7 +19182,7 @@ class L10nEs extends L10n {
   String get mcpAddTitle => 'Añadir servidor MCP';
 
   @override
-  String get mcpImport => 'Importar desde Codex / Claude Code';
+  String get mcpImport => 'Importar desde otra herramienta';
 
   @override
   String get mcpOff => 'Desactivado';
@@ -29385,24 +29390,24 @@ class L10nEs extends L10n {
   String get shellGetStarted => 'Empezar';
 
   @override
-  String get shellOfficialChannelsTitle => 'Descarga solo desde canales oficiales';
+  String get shellOfficialChannelsTitle => 'Esta es una compilación personalizada (fork)';
 
   @override
   String get shellOfficialChannelsMessage =>
-      'Han aparecido sitios no oficiales y compilaciones modificadas que imitan a DSH Go y pueden contener software malicioso. Descarga únicamente desde los canales oficiales de abajo, nunca de terceros.';
+      'Esta versión es un fork personalizado de DSH Go, publicado desde el repositorio del fork y firmado con una clave distinta a la de las compilaciones oficiales originales, por lo que no pueden instalarse una sobre otra. Las actualizaciones vienen solo de las Releases del repositorio del fork; no instales encima una versión original o de terceros, ni desinstales para cambiar de paquete (eso borra tus datos).';
 
   @override
-  String get shellOfficialDownloadSection => 'Únicos canales oficiales de descarga';
+  String get shellOfficialDownloadSection => 'Descargas y código fuente';
 
   @override
-  String get shellOfficialGithubRepo => 'Repositorio de GitHub';
+  String get shellOfficialGithubRepo => 'Repositorio del fork (descargas y actualizaciones)';
 
   @override
-  String get shellOfficialWebsite => 'Sitio web oficial';
+  String get shellOfficialWebsite => 'Proyecto original (código fuente)';
 
   @override
   String shellOfficialAuthorSection(String author) {
-    return 'Perfiles del autor · $author';
+    return 'Autor original · $author';
   }
 
   @override
@@ -37665,7 +37670,7 @@ class L10nEs extends L10n {
 
   @override
   String get updateSignatureMismatchMessage =>
-      'La versión instalada tiene otra firma (probablemente una compilación de prueba); desinstálala antes de instalar la nueva.\n\nNota: al desinstalar se borran chats, el entorno Linux y los ajustes.';
+      'La versión instalada y esta actualización están firmadas con claves distintas (por ejemplo, las compilaciones oficiales originales y las personalizadas de este fork no pueden instalarse una sobre otra), así que no se puede instalar sobre la versión actual. Tus datos no se ven afectados.\n\nInstala en su lugar un paquete firmado con la misma clave que la versión instalada (para este fork, una versión publicada en el repositorio del fork). No desinstales para evitarlo: al desinstalar se borran los chats, el entorno Linux y los ajustes.';
 
   @override
   String get updateWrongPackage => 'No es un paquete de DSH';
@@ -37795,7 +37800,7 @@ class L10nEs extends L10n {
 
   @override
   String get updateExportApkMessage =>
-      'Copia el paquete verificado en Descargas/DSH-Go para poder volver a firmarlo e instalarlo (p. ej., con MT Manager).\n\nNota: las compilaciones autofirmadas no coinciden con la firma oficial, por lo que las futuras actualizaciones desde la app mostrarán \"Las firmas no coinciden\" y requerirán firma manual.\n\nSi el sistema simplemente bloquea la instalación (p. ej., Xiaomi), prueba primero Shizuku o ADB local en \"Vía de instalación\" sin volver a firmar.';
+      'Copia el paquete verificado en Descargas/DSH-Go para poder volver a firmarlo e instalarlo (p. ej., con MT Manager).\n\nNota: las compilaciones autofirmadas no coinciden con la firma de este fork, por lo que las futuras actualizaciones desde la app mostrarán \"Las firmas no coinciden\" y requerirán firma manual.\n\nSi el sistema simplemente bloquea la instalación (p. ej., Xiaomi), prueba primero Shizuku o ADB local en \"Vía de instalación\" sin volver a firmar.';
 
   @override
   String updateExportApkDone(String path) {
@@ -37878,7 +37883,16 @@ class L10nEs extends L10n {
 
   @override
   String get usageStatsAndroidFooter =>
-      'Envía estadísticas anónimas de funciones (sin chats, archivos ni cuentas). Si se desactiva, Android solo registra actividad diaria básica.';
+      'Envía estadísticas anónimas de funciones (sin chats, archivos ni cuentas). Si se desactiva, no se envía nada, ni siquiera la actividad diaria de Android.';
+
+  @override
+  String get usageStatsForkNotSent =>
+      'Esta compilación fork no tiene un endpoint de informes configurado, así que no se envía ninguna estadística de uso.';
+
+  @override
+  String usageStatsRecipient(String host) {
+    return 'Se envía a $host.';
+  }
 
   @override
   String viewArtifactSaved(String value) {
