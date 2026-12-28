@@ -59,8 +59,8 @@ void main() {
       UsageStatsController.daysKey: ledger.encode(),
     });
     final overrides = usageOverrides(clock: () => now, http: http, onResumes: (_) {}, engine: 'proot');
-    // usageOverrides declares its device override as the third item. Replace it.
-    overrides[2] = usageDeviceProvider.overrideWithValue(const UsageDeviceChannel().read);
+    // usageOverrides declares its device override as the fifth item. Replace it.
+    overrides[4] = usageDeviceProvider.overrideWithValue(const UsageDeviceChannel().read);
     final c = ProviderContainer(overrides: overrides);
     addTearDown(c.dispose);
     c.read(usageStatsProvider);

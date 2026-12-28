@@ -6,25 +6,25 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../state/app_info.dart';
 import 'usage_ledger.dart';
 
-/// `--dart-define=DSH_USAGE_ENDPOINT=https://…` points a build elsewhere
-/// (HTTPS, or plain HTTP on loopback for a test server). It also turns the
-/// statistics on in a debug or profile build.
+/// `--dart-define=DSH_USAGE_ENDPOINT=https://…` is the only way a build
+/// reports at all (HTTPS, or plain HTTP on loopback for a test server). This
+/// fork ships no endpoint of its own and does not report to upstream's:
+/// unset or empty means no statistics are counted or sent, in any build
+/// mode. Setting it also turns the statistics on in a debug or profile
+/// build.
 const _endpointOverride = String.fromEnvironment('DSH_USAGE_ENDPOINT');
 
-/// The share host's endpoint (services/share-worker), contracts v1 to v3.
-final defaultUsageEndpoint = Uri.parse('https://go.chimneys.ai/api/usage/v1');
-
-/// [defaultUsageEndpoint], or the build's override when it is usable.
-Uri get usageEndpoint => usageEndpointFrom(_endpointOverride) ?? defaultUsageEndpoint;
+/// Where statistics go, or null when this build reports nothing.
+Uri? get usageEndpoint => usageEndpointFrom(_endpointOverride);
 
 Uri? get usageV4Endpoint {
   final endpoint = usageEndpoint;
+  if (endpoint == null) return null;
   return endpoint.path.endsWith('/v1')
       ? endpoint.replace(path: '${endpoint.path.substring(0, endpoint.path.length - 1)}4')
       : null;
@@ -38,11 +38,12 @@ Uri? usageEndpointFrom(String text) {
   return uri.scheme == 'https' || (uri.scheme == 'http' && loopback) ? uri : null;
 }
 
-/// Whether this build counts and reports at all: release builds, and builds
-/// pointed at a test endpoint. Debug runs and tests stay out of the numbers
-/// (tests switch it on where they check it).
+/// Whether this build counts and reports at all: only a build pointed at an
+/// endpoint (see [_endpointOverride]). The fork's own builds set none, so
+/// nothing is counted or sent; debug runs and tests stay out of the numbers
+/// too (tests switch it on where they check it, with a faked endpoint).
 abstract final class UsageBuild {
-  static bool active = kReleaseMode || usageEndpointFrom(_endpointOverride) != null;
+  static bool active = usageEndpoint != null;
 }
 
 /// One POST; a seam so tests never touch the network.

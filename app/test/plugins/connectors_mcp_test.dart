@@ -375,7 +375,7 @@ void main() {
       for (final pick in (args['picks']! as List).cast<Map<String, Object?>>()) {'id': pick['id'], 'status': 'imported'},
     ];
     await show(tester);
-    await tester.tap(find.text('从 Codex / Claude Code 导入'));
+    await tester.tap(find.text('从其他工具导入'));
     await pumpFrames(tester);
     // Local-scope servers start unpicked; blocked ones say why.
     expect(find.text('导入 1 个'), findsOneWidget);

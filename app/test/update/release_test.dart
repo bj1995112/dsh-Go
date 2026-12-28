@@ -17,7 +17,7 @@ void main() {
       expect(release.notes, startsWith('## 新功能\n\n- 应用内更新'));
       expect(release.notes, isNot(contains('\r')));
       expect(release.publishedAt, DateTime.utc(2026, 11, 1, 8));
-      expect(release.pageUrl.toString(), 'https://github.com/ccch1mneyyy/dsh-go/releases/tag/v1.2.0');
+      expect(release.pageUrl.toString(), 'https://github.com/bj1995112/dsh-Go/releases/tag/v1.2.0');
       expect(release.checksumsUrl.toString(), endsWith('/v1.2.0/SHA256SUMS'));
     });
 
@@ -28,7 +28,7 @@ void main() {
       expect(arm.sha256, '3a8498bcf7d895bac5c9f2f02829c9ec7064cd8bc7ef9f1792f28277d44839f2');
       expect(
         arm.url.toString(),
-        'https://github.com/ccch1mneyyy/dsh-go/releases/download/v1.2.0/dsh-go-1.2.0-arm64.apk',
+        'https://github.com/bj1995112/dsh-Go/releases/download/v1.2.0/dsh-go-1.2.0-arm64.apk',
       );
       final x64 = release.apkFor(ApkFlavor.x64)!;
       expect(x64.name, 'dsh-go-1.2.0-x64.apk');
@@ -44,6 +44,35 @@ void main() {
       final armOnly = parseGithubRelease(json);
       expect(armOnly.apkFor(ApkFlavor.arm64), isNotNull);
       expect(armOnly.apkFor(ApkFlavor.x64), isNull);
+    });
+
+    test('a fork release: -custom.<n> tag, -fork APK, SHA256SUMS', () {
+      final fork = parseGithubRelease({
+        'tag_name': 'v2.3.3-custom.2',
+        'name': 'dsh-Go v2.3.3-custom.2',
+        'html_url': 'https://github.com/bj1995112/dsh-Go/releases/tag/v2.3.3-custom.2',
+        'body': '## 中文\n\n自定义构建',
+        'assets': [
+          {
+            'name': 'dsh-go-2.3.3-arm64-fork.apk',
+            'size': 123,
+            'digest': 'sha256:${'ab' * 32}',
+            'browser_download_url':
+                'https://github.com/bj1995112/dsh-Go/releases/download/v2.3.3-custom.2/dsh-go-2.3.3-arm64-fork.apk',
+          },
+          {
+            'name': 'SHA256SUMS',
+            'browser_download_url':
+                'https://github.com/bj1995112/dsh-Go/releases/download/v2.3.3-custom.2/SHA256SUMS',
+          },
+        ],
+      });
+      expect(fork.version.name, '2.3.3-custom.2');
+      expect(fork.version.customBuild, 2);
+      final apk = fork.apkFor(ApkFlavor.arm64)!;
+      expect(apk.name, 'dsh-go-2.3.3-arm64-fork.apk');
+      expect(apk.sha256, 'ab' * 32);
+      expect(fork.checksumsUrl.toString(), endsWith('/v2.3.3-custom.2/SHA256SUMS'));
     });
 
     test('drafts, odd tags and non-objects are refused', () {
@@ -66,7 +95,7 @@ void main() {
       final arm = release.apkFor(ApkFlavor.arm64)!;
       expect(
         arm.url.toString(),
-        'https://github.com/ccch1mneyyy/dsh-go/releases/download/v1.2.0/dsh-go-1.2.0-arm64.apk',
+        'https://github.com/bj1995112/dsh-Go/releases/download/v1.2.0/dsh-go-1.2.0-arm64.apk',
       );
       expect(arm.sha256, hasLength(64));
       expect(arm.size, 14);

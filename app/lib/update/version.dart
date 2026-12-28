@@ -3,6 +3,12 @@
 /// Semver (`1.2.0`, `1.3.0-beta.2`) plus the Android build number from
 /// `pubspec.yaml` (`1.2.0+7` → versionName `1.2.0`, versionCode 7). A leading
 /// `v` (git tag) is accepted; a missing patch reads as `.0`.
+///
+/// The fork's releases are tagged `v<upstream>-custom.<n>` (`2.3.3-custom.2`):
+/// rebuilds of the bare upstream release, so a custom build sorts after the
+/// bare release of the same base (and after its pre-releases), ordered by
+/// `<n>`. The installed APK's versionName is still the bare upstream version;
+/// the update controller remembers which custom build it installed.
 class AppVersion implements Comparable<AppVersion> {
   const AppVersion(this.major, this.minor, this.patch, {this.preRelease = const [], this.build});
 
@@ -37,9 +43,18 @@ class AppVersion implements Comparable<AppVersion> {
 
   bool get isPreRelease => preRelease.isNotEmpty;
 
+  /// The fork rebuild sequence of `2.3.3-custom.2` (2); null for any other
+  /// version, including other pre-releases.
+  int? get customBuild =>
+      preRelease.length == 2 && preRelease.first == 'custom' ? int.tryParse(preRelease[1]) : null;
+
+  /// `2.3.3` of `2.3.3-custom.2` / `1.3.0-beta.2`: the upstream version, which
+  /// is also the installed APK's versionName for a custom build.
+  String get baseName => '$major.$minor.$patch';
+
   /// `1.3.0-beta.2`, without the build number: what release names and asset
   /// file names use.
-  String get name => '$major.$minor.$patch${isPreRelease ? '-${preRelease.join('.')}' : ''}';
+  String get name => '$baseName${isPreRelease ? '-${preRelease.join('.')}' : ''}';
 
   /// Semver precedence (a pre-release sorts before its release). Build numbers
   /// only break a tie when both sides have one: a tag `v1.2.0` is the same
@@ -49,8 +64,17 @@ class AppVersion implements Comparable<AppVersion> {
     for (final (a, b) in [(major, other.major), (minor, other.minor), (patch, other.patch)]) {
       if (a != b) return a.compareTo(b);
     }
-    final pre = _comparePreRelease(preRelease, other.preRelease);
-    if (pre != 0) return pre;
+    // Same base: a fork rebuild (`-custom.<n>`) is newer than the bare
+    // release, which is newer than a pre-release. Two custom builds order
+    // by sequence; anything else keeps semver pre-release precedence.
+    if (customBuild != null || other.customBuild != null) {
+      int rank(AppVersion v) => v.customBuild != null ? 2 : (v.preRelease.isEmpty ? 1 : 0);
+      if (rank(this) != rank(other)) return rank(this).compareTo(rank(other));
+      if (customBuild != other.customBuild) return customBuild!.compareTo(other.customBuild!);
+    } else {
+      final pre = _comparePreRelease(preRelease, other.preRelease);
+      if (pre != 0) return pre;
+    }
     if (build != null && other.build != null) return build!.compareTo(other.build!);
     return 0;
   }

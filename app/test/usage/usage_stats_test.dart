@@ -1,9 +1,10 @@
 // Anonymous usage statistics end to end on the phone's side, the network
-// faked: on by default; each past day once, the day after; back 7 days at
-// most; off leaves only Android's daily-activity base row, with its other
-// counts and their local data gone; a new install id every 90 days; 3 quiet
-// tries a day; a body with exactly the contract's fields; and the counts
-// coming from where they happen.
+// faked, standing in for a build with an endpoint configured (the fork's
+// own builds set none and report nothing): on by default; each past day
+// once, the day after; back 7 days at most; off sends nothing at all,
+// Android daily activity included, and its local data is gone; a new
+// install id every 90 days; 3 quiet tries a day; a body with exactly the
+// contract's fields; and the counts coming from where they happen.
 
 import 'dart:async';
 import 'dart:convert';
@@ -21,6 +22,7 @@ import 'package:dsh_app/usage/usage_stats.dart';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -45,6 +47,7 @@ Future<ProviderContainer> start({
   PhoneChannel? phone,
   UsageDevice phoneFacts = testDevice,
   String? platform,
+  List<Override> extra = const [],
 }) async {
   SharedPreferences.setMockInitialValues(prefs);
   final container = ProviderContainer(
@@ -58,6 +61,7 @@ Future<ProviderContainer> start({
         device: phoneFacts,
       ),
       if (platform != null) operatingSystemProvider.overrideWithValue(platform),
+      ...extra,
     ],
   );
   addTearDown(container.dispose);
@@ -162,26 +166,50 @@ void main() {
   });
   tearDown(() => UsageBuild.active = wasActive);
 
+  test('no endpoint configured: the fork default reports nothing', () {
+    // No --dart-define=DSH_USAGE_ENDPOINT in this build, as in the fork's.
+    expect(usageEndpoint, isNull);
+    expect(usageV4Endpoint, isNull);
+    expect(wasActive, isFalse, reason: 'a build with no endpoint does not count or send');
+    expect(usageEndpointFrom(''), isNull);
+    expect(usageEndpointFrom('  '), isNull);
+  });
+
+  test('endpoint empty: even switched on, Android sends no daily activity', () async {
+    now = DateTime.utc(2026, 10, 28, 9);
+    final c = await start(
+      platform: 'android',
+      extra: [usageEndpointProvider.overrideWithValue(null), usageV4EndpointProvider.overrideWithValue(null)],
+    );
+    await c.count(UsageCount.turns, 2);
+    now = now.add(const Duration(days: 1));
+    await c.comeBack();
+    await c.usage.send();
+    expect(http.requests, isEmpty);
+  });
+
   for (final status in [503, 404]) {
     test('v4 $status backoff survives a restart without losing the sealed day', () async {
       now = DateTime.utc(2026, 10, 28, 9);
-      final first = await start(platform: 'android', prefs: {UsageStatsController.enabledKey: false});
+      final first = await start(platform: 'android');
       http.reply = status;
       now = now.add(const Duration(days: 1));
       await first.comeBack();
-      expect(http.requests, hasLength(1));
-      final original = http.requests.single;
+      List<Map<String, Object?>> v4() => http.requests.where((body) => body['v'] == 4).toList();
+      expect(v4(), hasLength(1));
+      final original = v4().single;
+      final sent = http.requests.length;
       final restarted = await start(platform: 'android', prefs: (await stored()).cast<String, Object>());
       await restarted.comeBack();
-      expect(http.requests, hasLength(1));
+      expect(http.requests, hasLength(sent), reason: 'still backing off, v1 and v4 alike');
       http.reply = 204;
       now = now.add(status == 404 ? const Duration(days: 1) : UsageStatsController.retryGap);
       await restarted.comeBack();
-      expect(http.requests[1], original);
+      expect(v4()[1], original, reason: 'the sealed day goes out unchanged');
     });
   }
 
-  test('Android daily activity is on by default; off leaves only that, on the same install id', () async {
+  test('Android daily activity rides the switch: off, nothing goes out and its data is gone', () async {
     now = DateTime.utc(2026, 10, 28, 9);
     final c = await start(platform: 'android');
     await c.count(UsageCount.turns, 2);
@@ -199,21 +227,43 @@ void main() {
 
     await c.usage.setEnabled(false);
     await settle();
+    // The daily-activity ledger goes with the rest, install id included.
+    final prefs = await stored();
+    for (final key in [
+      UsageStatsController.v4LedgerKey,
+      UsageStatsController.v4FailedKey,
+      UsageStatsController.v4ClosedKey,
+    ]) {
+      expect(prefs.containsKey(key), isFalse, reason: key);
+    }
     final sent = http.requests.length;
-    now = now.add(const Duration(days: 1));
-    await c.comeBack();
-    // The daily-activity package alone: no v1, no tokens, no device model.
-    expect(http.requests, hasLength(sent + 1));
-    final daily = http.requests.last;
-    expect(daily['v'], 4);
-    expect(daily['base'], [1, 0]);
-    expect(daily.keys, isNot(contains('chat_log')));
-    expect(daily.keys, isNot(contains('extra')));
-    expect([daily['maker'], daily['model'], daily['rom']], ['', '', '']);
-    expect(
-      (jsonDecode((await stored())[UsageStatsController.v4LedgerKey] as String) as Map<String, dynamic>)['iid'],
-      iid,
+    for (var d = 0; d < 3; d++) {
+      now = now.add(const Duration(days: 1));
+      await c.count(UsageCount.turns);
+      await c.comeBack();
+    }
+    // No v1, and no Android daily-activity package either.
+    expect(http.requests, hasLength(sent));
+
+    // A cold start remembers it is off, stale daily data and all.
+    final again = await start(
+      platform: 'android',
+      prefs: {...Map<String, Object>.from(await stored()), UsageStatsController.v4LedgerKey: '{"iid":"stale"}'},
     );
+    await settle();
+    now = now.add(const Duration(days: 1));
+    await again.comeBack();
+    expect(http.requests, hasLength(sent));
+    expect((await stored()).containsKey(UsageStatsController.v4LedgerKey), isFalse);
+
+    // On again: a new v4 install id, nothing from before.
+    await again.usage.setEnabled(true);
+    now = now.add(const Duration(days: 1));
+    await again.comeBack();
+    final resumed = http.requests.where((body) => body['v'] == 4).toList();
+    expect(resumed, hasLength(2));
+    expect(resumed.last['iid'], isNot(iid));
+    expect(resumed.last['base'], [1, 1], reason: 'first foreground of the new ledger');
   });
 
   test('on by default: counted and sent even before the switch was ever shown', () async {

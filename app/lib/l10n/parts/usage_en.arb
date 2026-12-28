@@ -8,5 +8,14 @@
   "usageV4Notice": "Daily summaries of feature usage, token counts, and crashes. No chats.",
   "usageUpgradeLearn": "Learn more",
   "usageUpgradeOff": "Turn off",
-  "usageStatsAndroidFooter": "Sends anonymous feature stats (no chats, files, or accounts). When off, Android collects daily active counts only."
+  "usageStatsAndroidFooter": "Sends anonymous feature stats (no chats, files, or accounts). When off, nothing is sent—Android daily activity included.",
+  "usageStatsForkNotSent": "This fork build has no reporting endpoint configured, so no usage statistics are sent.",
+  "usageStatsRecipient": "Sent to {host}.",
+  "@usageStatsRecipient": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  }
 }

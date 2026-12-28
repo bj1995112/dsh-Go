@@ -8,5 +8,14 @@
   "usageV4Notice": "Resúmenes diarios de uso de funciones, tokens y fallos. Sin chats.",
   "usageUpgradeLearn": "Más información",
   "usageUpgradeOff": "Desactivar",
-  "usageStatsAndroidFooter": "Envía estadísticas anónimas de funciones (sin chats, archivos ni cuentas). Si se desactiva, Android solo registra actividad diaria básica."
+  "usageStatsAndroidFooter": "Envía estadísticas anónimas de funciones (sin chats, archivos ni cuentas). Si se desactiva, no se envía nada, ni siquiera la actividad diaria de Android.",
+  "usageStatsForkNotSent": "Esta compilación fork no tiene un endpoint de informes configurado, así que no se envía ninguna estadística de uso.",
+  "usageStatsRecipient": "Se envía a {host}.",
+  "@usageStatsRecipient": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  }
 }

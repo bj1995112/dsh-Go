@@ -102,10 +102,13 @@ extension CustomMcpApi on DshClient {
     await rpc.call('connectors/setServerEnabled', {'id': id, 'enabled': enabled, 'revision': revision});
   }
 
-  /// The Codex `config.toml` and the Claude Code `.claude.json` the Host
-  /// reads, in that order, with the servers each holds. Writes nothing.
-  Future<List<McpImportSource>> scanMcpImports() async =>
-      asListOrEmpty(await rpc.call('connectors/scanImports')).map(McpImportSource.fromJson).toList(growable: false);
+  /// The configuration files the Host reads (Codex, Claude Code, Kimi Code,
+  /// ZCode, Antigravity), in that order, with the servers each holds. A
+  /// source of a kind this client does not know yet is skipped, not an
+  /// error. Writes nothing.
+  Future<List<McpImportSource>> scanMcpImports() async => asListOrEmpty(
+    await rpc.call('connectors/scanImports'),
+  ).map(McpImportSource.tryFromJson).whereType<McpImportSource>().toList(growable: false);
 
   /// Imports previewed [items], one outcome each in their order. The Host
   /// reads the files again and skips an item whose entry changed since.

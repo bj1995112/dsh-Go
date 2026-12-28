@@ -214,7 +214,7 @@ void main() {
           },
         },
       });
-      SharedPreferences.setMockInitialValues({'update_latest': manifestJson});
+      SharedPreferences.setMockInitialValues({'update_latest_fork': manifestJson});
       http.routes[feed] = (_, _) => textResponse(manifestJson);
 
       messenger.setMockMethodCallHandler(channel, (call) async {

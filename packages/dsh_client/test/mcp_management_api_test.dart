@@ -146,6 +146,42 @@ void main() {
     expect(servers[0].blocked, isNull);
   });
 
+  test('import scan reads the newer sources and skips a kind it does not know', () async {
+    host.handlers['connectors/scanImports'] = (_) => _ok([
+      {'kind': 'codex', 'path': '/home/me/.codex/config.toml', 'state': 'missing'},
+      {'kind': 'claude-code', 'path': '/home/me/.claude.json', 'state': 'missing'},
+      {
+        'kind': 'kimi-code',
+        'path': '/home/me/.kimi-code/mcp.json',
+        'state': 'read',
+        'servers': [
+          {'id': 'kimi-id', 'digest': 'd1', 'name': 'kimi-docs', 'disabled': false},
+        ],
+      },
+      {'kind': 'zcode', 'path': '/home/me/.zcode/mcp.json', 'state': 'missing'},
+      {'kind': 'antigravity', 'path': '/home/me/.gemini/config/mcp_config.json', 'state': 'missing'},
+      // A newer Host's next tool: skipped, the rest of the scan still reads.
+      {
+        'kind': 'some-future-tool',
+        'path': '/home/me/.future/mcp.json',
+        'state': 'read',
+        'servers': [
+          {'id': 'future-id', 'digest': 'd9', 'name': 'future-docs', 'disabled': false},
+        ],
+      },
+    ]);
+    final client = await connect();
+    final sources = await client.scanMcpImports();
+    expect(sources.map((s) => s.kind), [
+      McpImportSourceKind.codex,
+      McpImportSourceKind.claudeCode,
+      McpImportSourceKind.kimiCode,
+      McpImportSourceKind.zcode,
+      McpImportSourceKind.antigravity,
+    ]);
+    expect(sources[2].servers.single.name, 'kimi-docs');
+  });
+
   test('import sends id and digest per pick and returns outcomes in pick order', () async {
     host.handlers['connectors/scanImports'] = (_) => _ok(_importSources);
     host.handlers['connectors/importServers'] = (args) {

@@ -1161,7 +1161,10 @@ class MarketEngagementController extends Notifier<MarketEngagementState> {
   }
 
   /// Checks whether anonymous telemetry is currently enabled in user settings.
+  /// A build with no usage endpoint (this fork's default) reports nothing,
+  /// install counts included, whatever the stored switch says.
   Future<bool> _isAnonymousStatsEnabled() async {
+    if (ref.read(usageEndpointProvider) == null) return false;
     final usage = ref.read(usageStatsProvider);
     if (usage.loaded) return usage.enabled;
     if (!usage.enabled) return false;

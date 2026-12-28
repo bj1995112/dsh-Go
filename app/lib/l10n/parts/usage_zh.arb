@@ -8,5 +8,14 @@
   "usageV4Notice": "按日汇总功能使用、模型用量和崩溃情况，不含对话。",
   "usageUpgradeLearn": "了解",
   "usageUpgradeOff": "关闭",
-  "usageStatsAndroidFooter": "上报匿名功能统计（不含对话、文件和账号）。关闭后 Android 仅统计基础日活。"
+  "usageStatsAndroidFooter": "上报匿名功能统计（不含对话、文件和账号）。关闭后不再上报，Android 日活也不统计。",
+  "usageStatsForkNotSent": "此 Fork 版未配置上报端点，默认不发送任何使用统计。",
+  "usageStatsRecipient": "接收方：{host}。",
+  "@usageStatsRecipient": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  }
 }
