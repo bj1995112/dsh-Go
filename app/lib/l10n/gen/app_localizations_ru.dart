@@ -17936,11 +17936,6 @@ class L10nRu extends L10n {
   String get hubAboutNewVersion => 'Доступно обновление';
 
   @override
-  String hubAboutForkBuild(String repo) {
-    return 'Пользовательская сборка · $repo';
-  }
-
-  @override
   String get hubValueSet => 'Задано';
 
   @override
@@ -18382,16 +18377,6 @@ class L10nRu extends L10n {
 
   @override
   String get whaleIslandCardVerseSakuraLoft => 'Чай наполовину остыл,\nа лепестки всё падают.';
-
-  @override
-  String get hubFeedback => 'Сообщить о проблеме';
-
-  @override
-  String get hubPrivacyThirdParty => 'Сторонние сервисы';
-
-  @override
-  String get hubPrivacyThirdPartyBody =>
-      'Эти функции работают на сервисах автора оригинала; у этой пользовательской сборки своих замен нет, поэтому при использовании данные уходят на соответствующие серверы:\n· Ссылки для обмена, Мастерская, рынок плагинов: go.chimneys.ai (сервис автора оригинала)\n· Форум сообщества: forum.chimneys.ai (сервис автора оригинала; сообщения хранятся на его сервере)\n· Удалённый ретранслятор: dsh.r2049.cn (сервис DSH Remote; можно указать свой сервер)\n· Зеркала проверки и загрузки обновлений: ghfast.top, gh-proxy.com (сторонние ускорители GitHub)\nАнонимная статистика использования в этой сборке по умолчанию не отправляется.';
 
   @override
   String get iosSaveToFiles => 'Сохранить в «Файлы»';
@@ -19753,7 +19738,7 @@ class L10nRu extends L10n {
   String get mcpAddTitle => 'Добавить сервер MCP';
 
   @override
-  String get mcpImport => 'Импорт из другого инструмента';
+  String get mcpImport => 'Импорт из Codex / Claude Code';
 
   @override
   String get mcpOff => 'Отключён';
@@ -29722,9 +29707,6 @@ class L10nRu extends L10n {
       'свой канал,сторонний канал,ретранслятор,агрегатор,API-ключ,официальный вход,OAuth,локальный шлюз,сменить канал';
 
   @override
-  String get searchKwFeedback => 'отзыв,баг,ошибка,issue';
-
-  @override
   String get selfUpdateTransport => 'Способ установки';
 
   @override
@@ -30223,24 +30205,24 @@ class L10nRu extends L10n {
   String get shellGetStarted => 'Начать';
 
   @override
-  String get shellOfficialChannelsTitle => 'Это пользовательская сборка форка';
+  String get shellOfficialChannelsTitle => 'Скачивайте только из официальных источников';
 
   @override
   String get shellOfficialChannelsMessage =>
-      'Эта версия — пользовательский форк DSH Go, публикуемый из репозитория форка и подписанный другим ключом, чем официальные сборки оригинала, поэтому они не могут устанавливаться поверх друг друга. Обновления приходят только из Releases репозитория форка; не устанавливайте поверх неё оригинальную или стороннюю сборку и не удаляйте приложение ради замены пакета (это сотрёт данные).';
+      'Появились поддельные сайты и модифицированные сборки, выдающие себя за DSH Go — они могут содержать вредоносный код. Скачивайте приложение только по официальным ссылкам ниже и никогда из сторонних источников.';
 
   @override
-  String get shellOfficialDownloadSection => 'Загрузки и исходный код';
+  String get shellOfficialDownloadSection => 'Единственные официальные каналы загрузки';
 
   @override
-  String get shellOfficialGithubRepo => 'Репозиторий форка (загрузки и обновления)';
+  String get shellOfficialGithubRepo => 'Репозиторий GitHub';
 
   @override
-  String get shellOfficialWebsite => 'Исходный проект (оригинальный код)';
+  String get shellOfficialWebsite => 'Официальный сайт';
 
   @override
   String shellOfficialAuthorSection(String author) {
-    return 'Автор оригинала · $author';
+    return 'Страницы автора · $author';
   }
 
   @override
