@@ -16502,6 +16502,11 @@ class L10nKo extends L10n {
   String get hubAboutNewVersion => '새 버전 있음';
 
   @override
+  String hubAboutForkBuild(String repo) {
+    return '사용자 지정 빌드 · $repo';
+  }
+
+  @override
   String get hubValueSet => '설정됨';
 
   @override
@@ -18199,7 +18204,7 @@ class L10nKo extends L10n {
   String get mcpAddTitle => 'MCP 서버 추가';
 
   @override
-  String get mcpImport => 'Codex / Claude Code에서 가져오기';
+  String get mcpImport => '다른 도구에서 가져오기';
 
   @override
   String get mcpOff => '꺼짐';
@@ -27836,24 +27841,24 @@ class L10nKo extends L10n {
   String get shellGetStarted => '시작하기';
 
   @override
-  String get shellOfficialChannelsTitle => '공식 다운로드 경로를 확인하세요';
+  String get shellOfficialChannelsTitle => '이것은 Fork 커스텀 빌드예요';
 
   @override
   String get shellOfficialChannelsMessage =>
-      '최근 DSH Go를 사칭한 비공식 사이트와 변조된 설치 파일이 발견되었으며 악성코드 위험이 있어요. 반드시 아래 유일한 공식 경로에서만 다운로드하고 서드파티 출처는 이용하지 마세요.';
+      '이 버전은 업스트림 DSH Go의 Fork 커스텀 빌드로, Fork 저장소에서 배포되며 서명이 업스트림 공식 빌드와 달라 서로 덮어씌워 설치할 수 없어요. 업데이트는 Fork 저장소의 Releases에서만 제공돼요. 업스트림 버전이나 서드파티 변형 패키지로 덮어씌우거나, 패키지를 바꾸려고 제거하지 마세요(데이터가 삭제돼요).';
 
   @override
-  String get shellOfficialDownloadSection => '유일한 공식 다운로드 경로';
+  String get shellOfficialDownloadSection => '다운로드와 소스';
 
   @override
-  String get shellOfficialGithubRepo => 'GitHub 저장소';
+  String get shellOfficialGithubRepo => 'Fork 저장소(다운로드와 업데이트)';
 
   @override
-  String get shellOfficialWebsite => '공식 웹사이트';
+  String get shellOfficialWebsite => '업스트림 프로젝트(원본 소스)';
 
   @override
   String shellOfficialAuthorSection(String author) {
-    return '개발자 공식 프로필 · $author';
+    return '업스트림 개발자 · $author';
   }
 
   @override
@@ -35574,7 +35579,7 @@ class L10nKo extends L10n {
 
   @override
   String get updateSignatureMismatchMessage =>
-      '현재 설치된 버전의 서명이 달라요(주로 테스트 빌드). 기존 앱을 제거한 뒤 새 버전을 설치해야 해요.\n\n참고: 앱을 제거하면 모든 채팅, Linux 환경, 설정이 삭제돼요.';
+      '현재 설치된 버전과 이 업데이트 패키지의 서명이 달라요(예: 업스트림 공식 빌드와 이 Fork의 커스텀 빌드는 서로 덮어씌울 수 없어요). 그래서 덮어씌워 설치할 수 없으며, 기존 데이터에는 영향이 없어요.\n\n설치된 버전과 같은 서명의 패키지로 덮어씌워 업데이트해 주세요(Fork 버전은 Fork 저장소의 릴리스를 사용하세요). 이를 위해 기존 앱을 제거하지 마세요. 제거하면 모든 채팅, Linux 환경, 설정이 삭제돼요.';
 
   @override
   String get updateWrongPackage => 'DSH 설치 파일이 아니에요';
@@ -35701,7 +35706,7 @@ class L10nKo extends L10n {
 
   @override
   String get updateExportApkMessage =>
-      '검증된 설치 파일을 \'다운로드/DSH-Go\'로 복사해 MT Manager 등으로 재서명해 설치할 수 있게 해요.\n\n참고: 자체 서명은 공식 서명과 달라 이후 앱 내 업데이트마다 \'서명 불일치\'가 발생해 매번 직접 재서명해야 해요.\n\n단순 시스템 차단(샤오미 등)이라면 재서명이 필요 없는 \'설치 경로\'의 Shizuku나 로컬 ADB를 먼저 시도해 보세요.';
+      '검증된 설치 파일을 \'다운로드/DSH-Go\'로 복사해 MT Manager 등으로 재서명해 설치할 수 있게 해요.\n\n참고: 자체 서명은 이 Fork의 서명과 달라 이후 앱 내 업데이트마다 \'서명 불일치\'가 발생해 매번 직접 재서명해야 해요.\n\n단순 시스템 차단(샤오미 등)이라면 재서명이 필요 없는 \'설치 경로\'의 Shizuku나 로컬 ADB를 먼저 시도해 보세요.';
 
   @override
   String updateExportApkDone(String path) {
@@ -35780,7 +35785,15 @@ class L10nKo extends L10n {
   String get usageUpgradeOff => '끄기';
 
   @override
-  String get usageStatsAndroidFooter => '익명 기능 통계를 전송해요(대화, 파일, 계정 제외). 끄면 Android에서는 기본 일일 활성 수만 집계해요.';
+  String get usageStatsAndroidFooter => '익명 기능 통계를 전송해요(대화, 파일, 계정 제외). 끄면 Android 일일 활성 수를 포함해 아무것도 전송되지 않아요.';
+
+  @override
+  String get usageStatsForkNotSent => '이 포크 빌드에는 보고 엔드포인트가 설정되어 있지 않아 사용 통계를 전혀 전송하지 않아요.';
+
+  @override
+  String usageStatsRecipient(String host) {
+    return '전송 대상: $host.';
+  }
 
   @override
   String viewArtifactSaved(String value) {
