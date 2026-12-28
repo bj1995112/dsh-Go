@@ -16440,11 +16440,6 @@ class L10nZh extends L10n {
   String get hubAboutNewVersion => '有新版本';
 
   @override
-  String hubAboutForkBuild(String repo) {
-    return '自定义构建 · $repo';
-  }
-
-  @override
   String get hubValueSet => '已设置';
 
   @override
@@ -16840,16 +16835,6 @@ class L10nZh extends L10n {
 
   @override
   String get whaleIslandCardVerseSakuraLoft => '茶凉了一半，\n花还在落。';
-
-  @override
-  String get hubFeedback => '问题反馈';
-
-  @override
-  String get hubPrivacyThirdParty => '第三方服务';
-
-  @override
-  String get hubPrivacyThirdPartyBody =>
-      '以下功能由原作者运营的服务提供，本自定义构建未自建替代服务，使用时会把相关数据发往对应服务器：\n· 分享链接、创意工坊、插件市场：go.chimneys.ai（原作者运营）\n· 社区论坛：forum.chimneys.ai（原作者运营，发帖数据保存在其服务器）\n· 远程中继：dsh.r2049.cn（DSH Remote 服务；也可在远程主机设置中改用自建服务器）\n· 更新检查与下载加速镜像：ghfast.top、gh-proxy.com（第三方 GitHub 加速服务，仅转发本 Fork 的 Release 请求）\n匿名使用统计在本构建中默认不上报。';
 
   @override
   String get iosSaveToFiles => '存到「文件」';
@@ -18135,7 +18120,7 @@ class L10nZh extends L10n {
   String get mcpAddTitle => '添加 MCP 服务器';
 
   @override
-  String get mcpImport => '从其他工具导入';
+  String get mcpImport => '从 Codex / Claude Code 导入';
 
   @override
   String get mcpOff => '已关闭';
@@ -27279,9 +27264,6 @@ class L10nZh extends L10n {
   String get searchKwAgentChannels => '自定义渠道,第三方渠道,第三方中转,中转站,聚合站,API Key,官方登录,OAuth,本地网关,切换渠道';
 
   @override
-  String get searchKwFeedback => '反馈,报错,bug,问题,Issues';
-
-  @override
   String get selfUpdateTransport => '安装路线';
 
   @override
@@ -27710,24 +27692,23 @@ class L10nZh extends L10n {
   String get shellGetStarted => '开始';
 
   @override
-  String get shellOfficialChannelsTitle => '这是 Fork 自定义构建版';
+  String get shellOfficialChannelsTitle => '认准官方下载渠道';
 
   @override
-  String get shellOfficialChannelsMessage =>
-      '本版是基于上游 DSH Go 的 Fork 自定义构建，由 Fork 仓库发布，签名与上游官方包不同，两者不能互相覆盖安装。更新只来自 Fork 仓库的 Releases；请勿用上游包或第三方改版包覆盖，也不要为换包卸载旧版（卸载会清空数据）。';
+  String get shellOfficialChannelsMessage => '近期出现冒充 DSH Go 的盗版网站和改版安装包，存在投毒风险。请仅通过下方唯一官方渠道下载，切勿从第三方获取。';
 
   @override
-  String get shellOfficialDownloadSection => '下载与源码';
+  String get shellOfficialDownloadSection => '唯一官方下载渠道';
 
   @override
-  String get shellOfficialGithubRepo => 'Fork 仓库（本版下载与更新）';
+  String get shellOfficialGithubRepo => 'GitHub 仓库';
 
   @override
-  String get shellOfficialWebsite => '上游项目（源码出处）';
+  String get shellOfficialWebsite => '官方网站';
 
   @override
   String shellOfficialAuthorSection(String author) {
-    return '上游作者 · $author';
+    return '作者本人主页 · $author';
   }
 
   @override

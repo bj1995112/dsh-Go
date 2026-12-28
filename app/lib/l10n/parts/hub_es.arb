@@ -155,7 +155,6 @@
   "hubAboutX": "Perfil en X",
   "hubAboutGithub": "Perfil en GitHub",
   "hubAboutNewVersion": "Nueva versión",
-  "hubAboutForkBuild": "Compilación personalizada · {repo}",
   "hubValueSet": "Configurado",
   "hubValueOff": "Desactivado",
   "hubValueOneStep": "Falta un paso",
@@ -278,8 +277,5 @@
   "whaleIslandCardVerseForestLetter": "A mitad de una carta,\nlos árboles tras la ventana reverdecen un poco más.",
   "whaleIslandCardVerseSunsetAmber": "Al ponerse el sol,\nla casita se iluminó.",
   "whaleIslandCardVerseDeepseaCabin": "Fuera, el mar profundo.\nDentro, una lámpara cálida.",
-  "whaleIslandCardVerseSakuraLoft": "El té medio frío,\nlas flores siguen cayendo.",
-  "hubFeedback": "Informar de un problema",
-  "hubPrivacyThirdParty": "Servicios de terceros",
-  "hubPrivacyThirdPartyBody": "Estas funciones usan servicios operados por el autor original; esta compilación personalizada no tiene reemplazos propios, así que al usarlas los datos van a esos servidores:\n· Enlaces para compartir, Taller, mercado de complementos: go.chimneys.ai (operado por el autor original)\n· Foro de la comunidad: forum.chimneys.ai (operado por el autor original; las publicaciones se guardan en su servidor)\n· Relé remoto: dsh.r2049.cn (servicio DSH Remote; se puede usar un servidor propio)\n· Espejos de actualización y descarga: ghfast.top, gh-proxy.com (aceleradores de GitHub de terceros)\nLas estadísticas anónimas de uso no se envían por defecto en esta compilación."
+  "whaleIslandCardVerseSakuraLoft": "El té medio frío,\nlas flores siguen cayendo."
 }

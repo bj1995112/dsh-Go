@@ -1,6 +1,6 @@
 {
   "mcpAddTitle": "MCP 서버 추가",
-  "mcpImport": "다른 도구에서 가져오기",
+  "mcpImport": "Codex / Claude Code에서 가져오기",
   "mcpOff": "꺼짐",
   "mcpUnrecognized": "인식할 수 없는 설정이에요. 호스트에서만 수정할 수 있어요",
   "mcpNotEditable": "이 서버는 커넥터가 제공하므로 여기서 수정할 수 없어요",

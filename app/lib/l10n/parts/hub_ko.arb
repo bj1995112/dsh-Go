@@ -155,7 +155,6 @@
   "hubAboutX": "X 프로필",
   "hubAboutGithub": "GitHub 프로필",
   "hubAboutNewVersion": "새 버전 있음",
-  "hubAboutForkBuild": "사용자 지정 빌드 · {repo}",
   "hubValueSet": "설정됨",
   "hubValueOff": "꺼짐",
   "hubValueOneStep": "한 단계 남음",
@@ -278,8 +277,5 @@
   "whaleIslandCardVerseForestLetter": "편지를 반쯤 쓰는 사이\n창밖 나무들이 조금 더 푸르러졌어요.",
   "whaleIslandCardVerseSunsetAmber": "해가 천천히 저물어 갈 때\n작은 집의 불빛이 환하게 켜져요.",
   "whaleIslandCardVerseDeepseaCabin": "창밖에는 아주 깊은 바다,\n선실 안에는 포근한 불빛.",
-  "whaleIslandCardVerseSakuraLoft": "차가 반쯤 식어 가는 동안에도\n꽃잎은 계속 흩날려요.",
-  "hubFeedback": "문제 신고",
-  "hubPrivacyThirdParty": "타사 서비스",
-  "hubPrivacyThirdPartyBody": "다음 기능은 원작자가 운영하는 서비스로 제공되며, 이 커스텀 빌드에는 자체 대체 서비스가 없어 사용 시 관련 데이터가 해당 서버로 전송됩니다:\n· 공유 링크, 워크숍, 플러그인 마켓: go.chimneys.ai (원작자 운영)\n· 커뮤니티 포럼: forum.chimneys.ai (원작자 운영, 게시글은 해당 서버에 저장)\n· 원격 중계: dsh.r2049.cn (DSH Remote 서비스, 자체 서버로 변경 가능)\n· 업데이트 확인/다운로드 가속 미러: ghfast.top, gh-proxy.com (타사 GitHub 가속 서비스)\n익명 사용 통계는 이 빌드에서 기본적으로 전송되지 않습니다."
+  "whaleIslandCardVerseSakuraLoft": "차가 반쯤 식어 가는 동안에도\n꽃잎은 계속 흩날려요."
 }
