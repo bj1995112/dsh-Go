@@ -16502,11 +16502,6 @@ class L10nKo extends L10n {
   String get hubAboutNewVersion => '새 버전 있음';
 
   @override
-  String hubAboutForkBuild(String repo) {
-    return '사용자 지정 빌드 · $repo';
-  }
-
-  @override
   String get hubValueSet => '설정됨';
 
   @override
@@ -16905,16 +16900,6 @@ class L10nKo extends L10n {
 
   @override
   String get whaleIslandCardVerseSakuraLoft => '차가 반쯤 식어 가는 동안에도\n꽃잎은 계속 흩날려요.';
-
-  @override
-  String get hubFeedback => '문제 신고';
-
-  @override
-  String get hubPrivacyThirdParty => '타사 서비스';
-
-  @override
-  String get hubPrivacyThirdPartyBody =>
-      '다음 기능은 원작자가 운영하는 서비스로 제공되며, 이 커스텀 빌드에는 자체 대체 서비스가 없어 사용 시 관련 데이터가 해당 서버로 전송됩니다:\n· 공유 링크, 워크숍, 플러그인 마켓: go.chimneys.ai (원작자 운영)\n· 커뮤니티 포럼: forum.chimneys.ai (원작자 운영, 게시글은 해당 서버에 저장)\n· 원격 중계: dsh.r2049.cn (DSH Remote 서비스, 자체 서버로 변경 가능)\n· 업데이트 확인/다운로드 가속 미러: ghfast.top, gh-proxy.com (타사 GitHub 가속 서비스)\n익명 사용 통계는 이 빌드에서 기본적으로 전송되지 않습니다.';
 
   @override
   String get iosSaveToFiles => '\'파일\'에 저장';
@@ -18214,7 +18199,7 @@ class L10nKo extends L10n {
   String get mcpAddTitle => 'MCP 서버 추가';
 
   @override
-  String get mcpImport => '다른 도구에서 가져오기';
+  String get mcpImport => 'Codex / Claude Code에서 가져오기';
 
   @override
   String get mcpOff => '꺼짐';
@@ -27416,9 +27401,6 @@ class L10nKo extends L10n {
   String get searchKwAgentChannels => '사용자 지정 채널,서드파티 채널,릴레이,집계 서비스,API 키,공식 로그인,OAuth,로컬 게이트웨이,채널 전환';
 
   @override
-  String get searchKwFeedback => '피드백,버그,신고,issue';
-
-  @override
   String get selfUpdateTransport => '설치 경로';
 
   @override
@@ -27854,24 +27836,24 @@ class L10nKo extends L10n {
   String get shellGetStarted => '시작하기';
 
   @override
-  String get shellOfficialChannelsTitle => '이것은 Fork 커스텀 빌드예요';
+  String get shellOfficialChannelsTitle => '공식 다운로드 경로를 확인하세요';
 
   @override
   String get shellOfficialChannelsMessage =>
-      '이 버전은 업스트림 DSH Go의 Fork 커스텀 빌드로, Fork 저장소에서 배포되며 서명이 업스트림 공식 빌드와 달라 서로 덮어씌워 설치할 수 없어요. 업데이트는 Fork 저장소의 Releases에서만 제공돼요. 업스트림 버전이나 서드파티 변형 패키지로 덮어씌우거나, 패키지를 바꾸려고 제거하지 마세요(데이터가 삭제돼요).';
+      '최근 DSH Go를 사칭한 비공식 사이트와 변조된 설치 파일이 발견되었으며 악성코드 위험이 있어요. 반드시 아래 유일한 공식 경로에서만 다운로드하고 서드파티 출처는 이용하지 마세요.';
 
   @override
-  String get shellOfficialDownloadSection => '다운로드와 소스';
+  String get shellOfficialDownloadSection => '유일한 공식 다운로드 경로';
 
   @override
-  String get shellOfficialGithubRepo => 'Fork 저장소(다운로드와 업데이트)';
+  String get shellOfficialGithubRepo => 'GitHub 저장소';
 
   @override
-  String get shellOfficialWebsite => '업스트림 프로젝트(원본 소스)';
+  String get shellOfficialWebsite => '공식 웹사이트';
 
   @override
   String shellOfficialAuthorSection(String author) {
-    return '업스트림 개발자 · $author';
+    return '개발자 공식 프로필 · $author';
   }
 
   @override
