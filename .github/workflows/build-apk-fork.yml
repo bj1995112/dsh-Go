@@ -251,8 +251,23 @@ jobs:
       - name: Repack the bundled dsh-media archive
         run: python3 tooling/pack-dsh-media.py
 
+      # The release sequence this build will publish as, compiled into the
+      # APK so its update check knows its own -custom.<n> (versionName stays
+      # the bare upstream version). 0 for a non-release dispatch.
+      - name: Compute the custom release sequence
+        if: github.event_name != 'workflow_dispatch' || inputs.release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^version:[[:space:]]*\([^+[:space:]]*\).*/\1/p' app/pubspec.yaml)
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/tags?per_page=100" --jq '.[].name' \
+            | sed -n "s/^v${version}-custom\.\([0-9][0-9]*\)$/\1/p" \
+            | sort -n | tail -1)
+          echo "CUSTOM_N=$(( ${latest:-0} + 1 ))" >> "$GITHUB_ENV"
+
       - name: Build the APK
-        run: bash tooling/build-apk.sh -f arm64 --no-companion --no-star
+        run: bash tooling/build-apk.sh -f arm64 --no-companion --no-star -- "--dart-define=DSH_CUSTOM_BUILD=${CUSTOM_N:-0}"
 
       - name: Rename and checksum
         id: assets
@@ -294,10 +309,7 @@ jobs:
         run: |
           set -euo pipefail
           version=$(sed -n 's/^version:[[:space:]]*\([^+[:space:]]*\).*/\1/p' app/pubspec.yaml)
-          latest=$(gh api "repos/$GITHUB_REPOSITORY/tags?per_page=100" --jq '.[].name' \
-            | sed -n "s/^v${version}-custom\.\([0-9][0-9]*\)$/\1/p" \
-            | sort -n | tail -1)
-          n=$(( ${latest:-0} + 1 ))
+          n=${CUSTOM_N:-1}
           tag="v${version}-custom.${n}"
           echo "Publishing $tag"
           git fetch --no-tags origin main >/dev/null 2>&1 || true
