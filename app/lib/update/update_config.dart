@@ -37,6 +37,13 @@ const updateRepo = 'ccch1mneyyy/dsh-go';
 /// `SHA256SUMS` (no `update.json`).
 const forkUpdateRepo = 'bj1995112/dsh-Go';
 
+/// This build's fork sequence (`-custom.<n>`), compiled in by the release
+/// workflow (`--dart-define=DSH_CUSTOM_BUILD=<n>`); 0 for a build that is
+/// not a numbered custom release. The APK's versionName stays the bare
+/// upstream version, so without this a hand-installed custom build reads
+/// as the bare release and its own release looks like an update.
+const customBuildNumber = int.fromEnvironment('DSH_CUSTOM_BUILD');
+
 /// `releases/latest` of the REST API: tag, notes, assets with sizes and
 /// SHA-256 digests. Unauthenticated: 60 requests per hour per IP.
 final githubLatestApi = Uri.parse('https://api.github.com/repos/$forkUpdateRepo/releases/latest');
@@ -333,6 +340,16 @@ class UpdateSources {
       ...manifests.where((e) => !e.isAccelerator),
       if (useGithubApi)
         UpdateEndpoint(id: 'api', kind: EndpointKind.githubApi, url: githubLatestApi, mirrorId: UpdateMirror.github.id),
+      // api.github.com is often unreachable or rate-limited by shared IP;
+      // the public accelerators proxy it too, so a check still answers.
+      if (useGithubApi)
+        for (final mirror in mirrors.where((m) => m.prefix != null))
+          UpdateEndpoint(
+            id: 'api:${mirror.id}',
+            kind: EndpointKind.githubApi,
+            url: Uri.parse('${mirror.prefix}$githubLatestApi'),
+            mirrorId: mirror.id,
+          ),
       ..._preferFirst(manifests.where((e) => e.isAccelerator).toList(), (e) => e.id == preferred),
     ];
   }
