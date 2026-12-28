@@ -18384,6 +18384,16 @@ class L10nRu extends L10n {
   String get whaleIslandCardVerseSakuraLoft => 'Чай наполовину остыл,\nа лепестки всё падают.';
 
   @override
+  String get hubFeedback => 'Сообщить о проблеме';
+
+  @override
+  String get hubPrivacyThirdParty => 'Сторонние сервисы';
+
+  @override
+  String get hubPrivacyThirdPartyBody =>
+      'Эти функции работают на сервисах автора оригинала; у этой пользовательской сборки своих замен нет, поэтому при использовании данные уходят на соответствующие серверы:\n· Ссылки для обмена, Мастерская, рынок плагинов: go.chimneys.ai (сервис автора оригинала)\n· Форум сообщества: forum.chimneys.ai (сервис автора оригинала; сообщения хранятся на его сервере)\n· Удалённый ретранслятор: dsh.r2049.cn (сервис DSH Remote; можно указать свой сервер)\n· Зеркала проверки и загрузки обновлений: ghfast.top, gh-proxy.com (сторонние ускорители GitHub)\nАнонимная статистика использования в этой сборке по умолчанию не отправляется.';
+
+  @override
   String get iosSaveToFiles => 'Сохранить в «Файлы»';
 
   @override
@@ -29710,6 +29720,9 @@ class L10nRu extends L10n {
   @override
   String get searchKwAgentChannels =>
       'свой канал,сторонний канал,ретранслятор,агрегатор,API-ключ,официальный вход,OAuth,локальный шлюз,сменить канал';
+
+  @override
+  String get searchKwFeedback => 'отзыв,баг,ошибка,issue';
 
   @override
   String get selfUpdateTransport => 'Способ установки';
