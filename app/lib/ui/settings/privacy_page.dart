@@ -67,6 +67,15 @@ class PrivacyPage extends ConsumerWidget {
               ),
             ],
           ),
+        SettingsSection(
+          title: l10n.hubPrivacyThirdParty,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              child: Text(l10n.hubPrivacyThirdPartyBody),
+            ),
+          ],
+        ),
         if (engine != null && engine.served(logNamespace))
           ...schemaFormGroups([
             SchemaFormSection(

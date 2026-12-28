@@ -412,7 +412,18 @@ class AppUpdateController extends Notifier<AppUpdateState> {
   /// marker and reads as the bare release, so the same custom build may be
   /// offered once; skipping it or installing it in-app settles that.
   AppVersion _withCustomMarker(AppVersion current, SharedPreferences prefs) {
-    if (current.preRelease.isNotEmpty || current.build == null) return current;
+    if (current.preRelease.isNotEmpty) return current;
+    // A numbered custom release knows its own sequence at build time.
+    if (customBuildNumber > 0) {
+      return AppVersion(
+        current.major,
+        current.minor,
+        current.patch,
+        preRelease: ['custom', '$customBuildNumber'],
+        build: current.build,
+      );
+    }
+    if (current.build == null) return current;
     final marker = prefs.getString(_customKey)?.split('|');
     final installed = marker == null ? null : AppVersion.tryParse(marker.first);
     final before = marker == null || marker.length < 2 ? null : int.tryParse(marker[1]);

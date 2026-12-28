@@ -85,6 +85,7 @@ class UpdateChecker {
     if (githubAnswered < 0 || results[githubAnswered] is! ReleaseInfo) {
       for (final endpoint in endpoints.where((e) => e.kind == EndpointKind.githubApi)) {
         collect(endpoint, await _try(endpoint));
+        if (latest != null) break;
       }
     }
     // Unofficial mirrors keep checks working when all official routes fail,

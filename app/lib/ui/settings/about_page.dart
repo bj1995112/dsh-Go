@@ -9,7 +9,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
-import '../../plugins/seams/slot_catalog.dart' show slotCatalogRelease;
 import '../../state/app_info.dart';
 import '../../state/easter_egg_state.dart';
 import '../../state/star_prompt.dart' show starLinkOpenerProvider;
@@ -23,22 +22,10 @@ import '../update/update_tiles.dart';
 import 'easter_egg_sheet.dart';
 import 'settings_widgets.dart';
 
-/// This fork's repository; the About row naming it opens it.
-const _forkRepo = 'bj1995112/dsh-Go';
-const _forkUrl = 'https://github.com/$_forkRepo';
-
-/// The installed version as the app shows it: `2.3.3-custom · DSH 0.4.0-rc.1`.
-///
-/// No build flag marks a custom build (the fork's release tag carries
-/// `-custom.<n>`, the installed versionName does not), so the suffix is fixed
-/// here unless the installed name already carries it. The DSH release is the
-/// slot catalog's, the engine release this build's seating table came from.
-String installedVersionLabel(WidgetRef ref) {
-  // What Android reports as installed (the compiled-in constant until it does).
-  final installed = ref.watch(appUpdateProvider.select((s) => s.current));
-  final name = installed.name.contains('-custom') ? installed.name : '${installed.name}-custom';
-  return '$name · DSH $slotCatalogRelease';
-}
+/// The installed version as the app shows it ([AppInfo.versionLabel] over
+/// what the platform reports installed).
+String installedVersionLabel(WidgetRef ref) =>
+    AppInfo.versionLabel(ref.watch(appUpdateProvider.select((s) => s.current.name)));
 
 class AboutPage extends ConsumerWidget {
   const AboutPage({super.key});
@@ -57,7 +44,7 @@ class AboutPage extends ConsumerWidget {
             // The full label is long, so it sits under the title instead of
             // squeezing into the right-hand value slot.
             SettingsTile(spot: Spots.version, subtitle: version),
-            _linkTile(context, ref, 'about-fork-build', l10n.hubAboutForkBuild(_forkRepo), null, _forkUrl),
+            _linkTile(context, ref, 'about-fork-build', l10n.hubAboutForkBuild(AppInfo.forkRepo), null, AppInfo.forkUrl),
             const AppUpdateTiles(),
             SettingsTile(
               key: const ValueKey('settings-star'),

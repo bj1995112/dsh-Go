@@ -16842,6 +16842,16 @@ class L10nZh extends L10n {
   String get whaleIslandCardVerseSakuraLoft => '茶凉了一半，\n花还在落。';
 
   @override
+  String get hubFeedback => '问题反馈';
+
+  @override
+  String get hubPrivacyThirdParty => '第三方服务';
+
+  @override
+  String get hubPrivacyThirdPartyBody =>
+      '以下功能由原作者运营的服务提供，本自定义构建未自建替代服务，使用时会把相关数据发往对应服务器：\n· 分享链接、创意工坊、插件市场：go.chimneys.ai（原作者运营）\n· 社区论坛：forum.chimneys.ai（原作者运营，发帖数据保存在其服务器）\n· 远程中继：dsh.r2049.cn（DSH Remote 服务；也可在远程主机设置中改用自建服务器）\n· 更新检查与下载加速镜像：ghfast.top、gh-proxy.com（第三方 GitHub 加速服务，仅转发本 Fork 的 Release 请求）\n匿名使用统计在本构建中默认不上报。';
+
+  @override
   String get iosSaveToFiles => '存到「文件」';
 
   @override
@@ -27267,6 +27277,9 @@ class L10nZh extends L10n {
 
   @override
   String get searchKwAgentChannels => '自定义渠道,第三方渠道,第三方中转,中转站,聚合站,API Key,官方登录,OAuth,本地网关,切换渠道';
+
+  @override
+  String get searchKwFeedback => '反馈,报错,bug,问题,Issues';
 
   @override
   String get selfUpdateTransport => '安装路线';

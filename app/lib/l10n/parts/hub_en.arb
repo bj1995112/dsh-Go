@@ -389,5 +389,8 @@
   "whaleIslandCardVerseForestLetter": "Halfway through a letter,\nthe trees outside turned a little greener.",
   "whaleIslandCardVerseSunsetAmber": "As the sun went down,\nthe little house lit up.",
   "whaleIslandCardVerseDeepseaCabin": "Outside, the deep sea.\nInside, a warm lamp.",
-  "whaleIslandCardVerseSakuraLoft": "The tea half cold,\nthe blossoms still falling."
+  "whaleIslandCardVerseSakuraLoft": "The tea half cold,\nthe blossoms still falling.",
+  "hubFeedback": "Report an issue",
+  "hubPrivacyThirdParty": "Third-party services",
+  "hubPrivacyThirdPartyBody": "These features run on services operated by the original author; this custom build has no replacements of its own, so using them sends the relevant data to those servers:\n· Share links, Workshop, plugin market: go.chimneys.ai (operated by the original author)\n· Community forum: forum.chimneys.ai (operated by the original author; posts are stored on its server)\n· Remote relay: dsh.r2049.cn (the DSH Remote service; a self-hosted server can be set under Remote hosts)\n· Update check/download mirrors: ghfast.top, gh-proxy.com (third-party GitHub accelerators, only relaying this fork's Release requests)\nAnonymous usage statistics are not sent by default in this build."
 }
