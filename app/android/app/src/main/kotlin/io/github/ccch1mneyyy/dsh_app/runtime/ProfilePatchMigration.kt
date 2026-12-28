@@ -254,9 +254,6 @@ object ProfilePatchMigration {
                 return null
             }
         }
-        // A non-array value under our key is malformed; leave the file alone
-        // rather than discarding whatever the user had there.
-        if (root.has(key) && root.optJSONArray(key) == null) return null
         val versions = root.optJSONArray(key) ?: JSONArray()
         for (i in 0 until versions.length()) {
             if (versions.optString(i) == runtimeVersion) return null
@@ -286,10 +283,7 @@ object ProfilePatchMigration {
         }
         for (field in listOf("peerDependencies", "dependencies")) {
             val deps = manifest.optJSONObject(field) ?: continue
-            // Snapshot the keys: values are rewritten in place below, and
-            // mutating a JSONObject while iterating its live key iterator is
-            // only safe by accident of the backing map's implementation.
-            for (name in deps.keys().asSequence().toList()) {
+            for (name in deps.keys()) {
                 if (name != "@deepseek-ai/dsh" && !name.startsWith("@deepseek-ai/dsh-")) continue
                 val range = deps.optString(name)
                 if (range.isEmpty() || ">=0.4.0-rc.1" in range) continue
