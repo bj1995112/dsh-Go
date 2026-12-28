@@ -17202,11 +17202,6 @@ class L10nEn extends L10n {
   String get hubAboutNewVersion => 'Update available';
 
   @override
-  String hubAboutForkBuild(String repo) {
-    return 'Custom build · $repo';
-  }
-
-  @override
   String get hubValueSet => 'Set';
 
   @override
@@ -17627,16 +17622,6 @@ class L10nEn extends L10n {
 
   @override
   String get whaleIslandCardVerseSakuraLoft => 'The tea half cold,\nthe blossoms still falling.';
-
-  @override
-  String get hubFeedback => 'Report an issue';
-
-  @override
-  String get hubPrivacyThirdParty => 'Third-party services';
-
-  @override
-  String get hubPrivacyThirdPartyBody =>
-      'These features run on services operated by the original author; this custom build has no replacements of its own, so using them sends the relevant data to those servers:\n· Share links, Workshop, plugin market: go.chimneys.ai (operated by the original author)\n· Community forum: forum.chimneys.ai (operated by the original author; posts are stored on its server)\n· Remote relay: dsh.r2049.cn (the DSH Remote service; a self-hosted server can be set under Remote hosts)\n· Update check/download mirrors: ghfast.top, gh-proxy.com (third-party GitHub accelerators, only relaying this fork\'s Release requests)\nAnonymous usage statistics are not sent by default in this build.';
 
   @override
   String get iosSaveToFiles => 'Save to Files';
@@ -18973,7 +18958,7 @@ class L10nEn extends L10n {
   String get mcpAddTitle => 'Add MCP server';
 
   @override
-  String get mcpImport => 'Import from another tool';
+  String get mcpImport => 'Import from Codex / Claude Code';
 
   @override
   String get mcpOff => 'Off';
@@ -28563,9 +28548,6 @@ class L10nEn extends L10n {
       'custom channel,third-party channel,relay,aggregator,API key,official sign-in,OAuth,local gateway,switch channel';
 
   @override
-  String get searchKwFeedback => 'feedback,bug,report,issue,github';
-
-  @override
   String get selfUpdateTransport => 'Installation route';
 
   @override
@@ -29041,24 +29023,24 @@ class L10nEn extends L10n {
   String get shellGetStarted => 'Start';
 
   @override
-  String get shellOfficialChannelsTitle => 'This is a custom fork build';
+  String get shellOfficialChannelsTitle => 'Download only from official channels';
 
   @override
   String get shellOfficialChannelsMessage =>
-      'This build is a custom fork of upstream DSH Go, published from the fork repository and signed with a different key than upstream official builds, so the two cannot install over each other. Updates come only from the fork repository\'s Releases; do not install an upstream or third-party repack over it, and do not uninstall to switch packages (that erases your data).';
+      'Unofficial websites and modified builds posing as DSH Go have appeared and may contain malware. Download only from the official channels below, never from third-party sources.';
 
   @override
-  String get shellOfficialDownloadSection => 'Downloads and source';
+  String get shellOfficialDownloadSection => 'Official download channels';
 
   @override
-  String get shellOfficialGithubRepo => 'Fork repository (downloads & updates)';
+  String get shellOfficialGithubRepo => 'GitHub repository';
 
   @override
-  String get shellOfficialWebsite => 'Upstream project (original source)';
+  String get shellOfficialWebsite => 'Official website';
 
   @override
   String shellOfficialAuthorSection(String author) {
-    return 'Upstream author · $author';
+    return 'Author profiles · $author';
   }
 
   @override
