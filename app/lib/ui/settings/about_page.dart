@@ -21,11 +21,14 @@ import '../theme/theme.dart';
 import '../update/update_tiles.dart';
 import 'easter_egg_sheet.dart';
 import 'settings_widgets.dart';
+import 'stargazer_plaque.dart';
 
-/// The installed version as the app shows it ([AppInfo.versionLabel] over
-/// what the platform reports installed).
-String installedVersionLabel(WidgetRef ref) =>
-    AppInfo.versionLabel(ref.watch(appUpdateProvider.select((s) => s.current.name)));
+/// The installed version as the app shows it: `0.9.6 (10271234)`.
+String installedVersionLabel(WidgetRef ref) {
+  // What Android reports as installed (the compiled-in constant until it does).
+  final installed = ref.watch(appUpdateProvider.select((s) => s.current));
+  return installed.build == null ? installed.name : '${installed.name} (${installed.build})';
+}
 
 class AboutPage extends ConsumerWidget {
   const AboutPage({super.key});
@@ -39,12 +42,13 @@ class AboutPage extends ConsumerWidget {
     return AppPage.list(
       title: l10n.hubAbout,
       children: [
+        const StargazerPlaqueCard(),
         SettingsSection(
           children: [
-            // The full label is long, so it sits under the title instead of
-            // squeezing into the right-hand value slot.
-            SettingsTile(spot: Spots.version, subtitle: version),
-            _linkTile(context, ref, 'about-fork-build', l10n.hubAboutForkBuild(AppInfo.forkRepo), null, AppInfo.forkUrl),
+            SettingsTile(
+              spot: Spots.version,
+              value: Text(version, style: AppType.tabular(theme.textTheme.bodyMedium!)),
+            ),
             const AppUpdateTiles(),
             SettingsTile(
               key: const ValueKey('settings-star'),
@@ -69,7 +73,7 @@ class AboutPage extends ConsumerWidget {
           title: l10n.hubAboutAuthor,
           children: [
             const _AuthorKnockTile(),
-            _linkTile(
+            _authorLink(
               context,
               ref,
               'about-author-website',
@@ -78,7 +82,7 @@ class AboutPage extends ConsumerWidget {
               AppInfo.authorWebsiteUrl,
               onVisited: () => ref.read(easterEggProvider.notifier).markHorizonVisited(),
             ),
-            _linkTile(
+            _authorLink(
               context,
               ref,
               'about-author-bilibili',
@@ -86,8 +90,8 @@ class AboutPage extends ConsumerWidget {
               AppInfo.authorBilibiliName,
               AppInfo.authorBilibiliUrl,
             ),
-            _linkTile(context, ref, 'about-author-x', l10n.hubAboutX, AppInfo.authorXHandle, AppInfo.authorXUrl),
-            _linkTile(
+            _authorLink(context, ref, 'about-author-x', l10n.hubAboutX, AppInfo.authorXHandle, AppInfo.authorXUrl),
+            _authorLink(
               context,
               ref,
               'about-author-github',
@@ -121,14 +125,12 @@ class AboutPage extends ConsumerWidget {
     );
   }
 
-  /// A row that opens [url] outside the app: the fork's repository and the
-  /// original author's profiles.
-  Widget _linkTile(
+  Widget _authorLink(
     BuildContext context,
     WidgetRef ref,
     String key,
     String title,
-    String? subtitle,
+    String handle,
     String url, {
     VoidCallback? onVisited,
   }) => Semantics(
@@ -136,16 +138,16 @@ class AboutPage extends ConsumerWidget {
     child: SettingsTile(
       key: ValueKey(key),
       title: title,
-      subtitle: subtitle,
+      subtitle: handle,
       trailing: Icon(AppIcons.openExternal, size: 18, color: DshColors.of(context).textTertiary),
       onTap: () {
         onVisited?.call();
-        unawaited(_openExternalLink(context, ref, Uri.parse(url)));
+        unawaited(_openAuthorLink(context, ref, Uri.parse(url)));
       },
     ),
   );
 
-  Future<void> _openExternalLink(BuildContext context, WidgetRef ref, Uri url) async {
+  Future<void> _openAuthorLink(BuildContext context, WidgetRef ref, Uri url) async {
     final l10n = context.l10n;
     final messenger = ScaffoldMessenger.maybeOf(context);
     try {

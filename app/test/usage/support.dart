@@ -57,12 +57,6 @@ class NoPhone extends PhoneChannel {
 
 const testDevice = UsageDevice(app: '0.9.9', build: 10301000, sdk: 34, abi: 'arm64-v8a', maker: 'vivo');
 
-/// The endpoint a configured build reports to; the fork's own builds set
-/// none and report nothing (usage_net.dart), so tests that check reporting
-/// stand in for a configured build with this.
-final testUsageEndpoint = Uri.parse('https://go.chimneys.ai/api/usage/v1');
-final testUsageV4Endpoint = Uri.parse('https://go.chimneys.ai/api/usage/v4');
-
 /// Everything usage statistics reach for, faked: [clock], [http], the
 /// phone, and the app coming to the front through [onResumes].
 List<Override> usageOverrides({
@@ -77,8 +71,6 @@ List<Override> usageOverrides({
 }) => [
   usageClockProvider.overrideWithValue(clock),
   usageHttpProvider.overrideWithValue(http),
-  usageEndpointProvider.overrideWithValue(testUsageEndpoint),
-  usageV4EndpointProvider.overrideWithValue(testUsageV4Endpoint),
   usageDeviceProvider.overrideWithValue(() async => device),
   usageLanguageProvider.overrideWithValue(() => lang),
   usageResumesProvider.overrideWithValue((onResume) {

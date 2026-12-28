@@ -316,23 +316,11 @@ void main() {
         );
       });
 
-      // No usage endpoint (the fork default) -> no install report either.
-      final fork = ProviderContainer(
-        overrides: [
-          marketVoterIdentityStoreProvider.overrideWithValue(store),
-          marketApiHttpClientProvider.overrideWithValue(mockHttp),
-        ],
-      );
-      addTearDown(fork.dispose);
-      await fork.read(marketEngagementProvider.notifier).reportInstall('plugin:demo-pkg');
-      expect(sent, isEmpty);
-
-      // Endpoint configured and enabled by default -> sends install report.
+      // Enabled by default -> sends install report.
       final container = ProviderContainer(
         overrides: [
           marketVoterIdentityStoreProvider.overrideWithValue(store),
           marketApiHttpClientProvider.overrideWithValue(mockHttp),
-          usageEndpointProvider.overrideWithValue(Uri.parse('https://example.com/api/usage/v1')),
         ],
       );
       addTearDown(container.dispose);
@@ -359,7 +347,6 @@ void main() {
         overrides: [
           marketVoterIdentityStoreProvider.overrideWithValue(store),
           marketApiHttpClientProvider.overrideWithValue(mockHttp),
-          usageEndpointProvider.overrideWithValue(Uri.parse('https://example.com/api/usage/v1')),
         ],
       );
       addTearDown(fresh.dispose);

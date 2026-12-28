@@ -11,10 +11,11 @@ Settings are grouped into six areas: AI, Capabilities, Appearance, General, Host
 
 Tap **Search settings** at the top and type a name or everyday phrase in English or Chinese ("dark", "keep alive", "don't ask", "api key"). Renamed settings match their old names too. Tap a result to jump straight to that row; when nothing matches, you can send the question to the AI in a new chat.
 
-## Top card
+## Top card and Whale Island
 
 The top card shows your DeepSeek account or API key and balance; tap it to open your account ([Open](dshgo://open/account)). The bottom line shows the local engine state and opens its page. If no local runtime is installed, you aren't signed in, and a remote host is active, the card shows that host instead.
 
+Below the top card, **Whale Island · 3D Diorama** opens the offline 360° 3D cabin; see About DSH Go below.
 
 ## AI
 
@@ -53,7 +54,7 @@ The top card shows your DeepSeek account or API key and balance; tap it to open 
 - **Privacy and sharing** ([Open](dshgo://open/privacy)):
   - **My shared links** ([Open](dshgo://open/shared-links)): see [Sharing and replay](07-sharing.md).
   - **Share configuration**: select the current host's settings, plugins, Workshop items, skills and personal preferences to share as a link, QR code or file (installed Workshop items on this phone can also be shared as a setup even when no host is connected).
-  - **Send anonymous usage stats** ([Open](dshgo://open/usage-stats)): not sent by default in this custom build (no reporting endpoint); the **Third-party services** list on the same page names who operates share/Workshop/market, the forum, the remote relay and the update mirrors; see [Troubleshooting](11-faq.md).
+  - **Send anonymous usage stats** ([Open](dshgo://open/usage-stats)): on by default, off anytime; see [Troubleshooting](11-faq.md).
   - **Upload chat logs to DeepSeek**: shown when the current host provides it.
 
 ## Simple mode
@@ -75,12 +76,13 @@ Put away what you won't use: **Companion room**, **Tavern**, **Pet**, **Whale Is
 ## Help and about
 
 - **Help**: starts a new chat asking what the app can do so the AI answers from this guide (hidden in Web mode).
-- **Report an issue**: opens this fork's GitHub Issues (bj1995112/dsh-Go); report custom-build problems there, not upstream.
+- **Community** ([Open](dshgo://open/community)): user groups and the forum.
 - **Diagnostics** ([Open](dshgo://open/diagnostics)): inspect the environment, export a diagnostics bundle, **Let the AI read diagnostics**, or turn on **Automatic failure analysis** (off by default); see [Troubleshooting](11-faq.md).
 - **About DSH Go** ([Open](dshgo://open/about)):
-  - **Version**: the full version label, e.g. `2.3.3-custom · DSH 0.4.0-rc.1` (upstream version, custom build and DSH engine version); the Settings hub and diagnostics bundle show the same label. The custom-build row below (bj1995112/dsh-Go) opens this fork's repository. Shows **Update available** on the Settings hub when a release is ready.
+  - **Whale Island · 3D Diorama** and Stargazer nameplate: the top card opens the offline 360° 3D diorama, where you can verify a GitHub star to claim a unique global serial number and export a six-palette **Whale Island card**; see [Companion room, Porch and Whale Island](19-companion.md).
+  - **Version**: current version and build number in parentheses, e.g. `1.8.1 (10251234)`. Shows **Update available** on the Settings hub when a release is ready.
   - **Check for updates**:
-    - Android: updates come only from this fork's GitHub Releases (checks and downloads may use accelerator mirrors); inspect **What’s new**, tap **Update now**, then **Install** once verified (first install requires allowing app installs), or **Skip this version**. The app closes to install while keeping chats and settings. Normal layered engine updates replace only app-managed runtime components and preserve existing apt / npm / pip tools and workspaces; only a full base-system replacement requires reinstalling software outside `/root` (see [Engine and remote hosts](03-engine-hosts.md)). Builds with a different signature (such as test packages) cannot update in place and require uninstalling first, which erases chats, local runtime and settings.
+    - Android: inspect **What’s new**, tap **Update now**, then **Install** once verified (first install requires allowing app installs), or **Skip this version**. The app closes to install while keeping chats and settings. Normal layered engine updates replace only app-managed runtime components and preserve existing apt / npm / pip tools and workspaces; only a full base-system replacement requires reinstalling software outside `/root` (see [Engine and remote hosts](03-engine-hosts.md)). Builds with a different signature (such as test packages) cannot update in place and require uninstalling first, which erases chats, local runtime and settings.
     - **Installation route** (Android): besides normal installation, you can choose Shizuku or local ADB (same-signer, higher-build updates for this app only, with native confirmation; no root, no Phone control required, and no automatic retry on failure). If the system blocks installs, use **Save the package** in the update window to export the APK to Downloads/DSH-Go and re-sign it manually; re-signed packages break future official in-app updates, so prefer Shizuku or local ADB when available.
     - iOS: no in-app APK self-update; install new releases through your iOS distribution channel.
   - **Check automatically**: on by default, checking on launch or resume at most once per 24 hours after a successful check; skipped versions aren't offered again and nothing installs automatically.

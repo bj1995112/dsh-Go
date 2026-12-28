@@ -1,5 +1,5 @@
-// 「从其他工具导入」: the servers in the configuration files the Host reads
-// (Codex, Claude Code, Kimi Code, ZCode, Antigravity), one file at a time. Picks
+// 「从 Codex / Claude Code 导入」: the servers in the Codex config.toml and
+// the Claude Code .claude.json the Host reads, one file at a time. Picks
 // start as the official dialog's: everything importable except local-scope
 // servers and those the source has off, and at most one of names that only
 // differ in case, - or _ (they would share a credential reference). An
@@ -25,15 +25,6 @@ Future<bool> showMcpImportSheet(BuildContext context) async =>
     await showAppSheet<bool>(context, heightFactor: 0.85, builder: (_) => const McpImportSheet()) ?? false;
 
 String _fold(String name) => name.toLowerCase().replaceAll(RegExp('[-_]'), '');
-
-/// The source tools' own names; not translated.
-String _sourceLabel(McpImportSourceKind kind) => switch (kind) {
-  McpImportSourceKind.codex => 'Codex',
-  McpImportSourceKind.claudeCode => 'Claude Code',
-  McpImportSourceKind.kimiCode => 'Kimi Code',
-  McpImportSourceKind.zcode => 'ZCode',
-  McpImportSourceKind.antigravity => 'Antigravity',
-};
 
 class McpImportSheet extends ConsumerStatefulWidget {
   const McpImportSheet({super.key});
@@ -68,8 +59,7 @@ class _McpImportSheetState extends ConsumerState<McpImportSheet> {
       if (!mounted) return;
       setState(() {
         _sources = sources;
-        // A scan of only unknown kinds answers nothing this client can show.
-        _shown = sources.where((s) => s.servers.isNotEmpty).firstOrNull?.kind ?? sources.firstOrNull?.kind ?? _shown;
+        _shown = sources.where((s) => s.servers.isNotEmpty).firstOrNull?.kind ?? sources.first.kind;
         _picked.clear();
         final folded = <String>{};
         for (final item in _all) {
@@ -142,13 +132,14 @@ class _McpImportSheetState extends ConsumerState<McpImportSheet> {
           padding: const EdgeInsets.fromLTRB(SheetTitleBar.inset, 0, SheetTitleBar.inset, 12),
           child: Text(l10n.mcpImportNote, style: theme.textTheme.bodySmall?.copyWith(color: colors.textTertiary)),
         ),
-        // One segment per file the Host answered with, so an older Host's
-        // two files look as they always did and a newer one's five all show.
-        if (sources != null && sources.length > 1 && results == null)
+        if (sources != null && results == null)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
             child: SegmentedPill<McpImportSourceKind>(
-              segments: [for (final s in sources) PillSegment(s.kind, _sourceLabel(s.kind))],
+              segments: const [
+                PillSegment(McpImportSourceKind.codex, 'Codex'),
+                PillSegment(McpImportSourceKind.claudeCode, 'Claude Code'),
+              ],
               selected: _shown,
               onChanged: (kind) => setState(() => _shown = kind),
             ),
@@ -170,7 +161,7 @@ class _McpImportSheetState extends ConsumerState<McpImportSheet> {
               ],
             ),
             _ => switch (source) {
-              null => _Message(text: l10n.mcpImportEmpty),
+              null => const SizedBox.shrink(),
               McpImportSource(state: 'missing', :final path) => _Message(text: l10n.mcpImportMissing(path)),
               McpImportSource(state: 'unreadable', :final path) => _Message(text: l10n.mcpImportUnreadable(path)),
               McpImportSource(:final servers) when servers.isEmpty => _Message(text: l10n.mcpImportEmpty),

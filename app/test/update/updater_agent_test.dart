@@ -51,13 +51,7 @@ void main() {
   test('only the beta channel hears the version and ABI', () async {
     // The channel is down: the check goes on to GitHub.
     final http = FakeHttp({_feed: (_, _) => textResponse('', status: 503)});
-    final sources = buildUpdateSources(
-      channelToken: _token,
-      channelOrigin: 'https://go.chimneys.ai',
-      mirror: 'https://dl.chimneys.ai',
-      githubManifest: true,
-    );
-    final checker = UpdateChecker(http: http, sources: sources, userAgent: _agent);
+    final checker = UpdateChecker(http: http, sources: buildUpdateSources(channelToken: _token), userAgent: _agent);
     await checker.check();
     expect(http.requests.length, greaterThan(1));
     for (final (url, headers) in http.requests) {
@@ -77,14 +71,7 @@ void main() {
         updateInstallerProvider.overrideWithValue(
           FakeInstaller(app: const InstalledApp(versionName: '0.9.9', versionCode: 10301000, abi: 'arm64')),
         ),
-        updateSourcesProvider.overrideWithValue(
-          buildUpdateSources(
-            channelToken: _token,
-            channelOrigin: 'https://go.chimneys.ai',
-            mirror: 'https://dl.chimneys.ai',
-            githubManifest: true,
-          ),
-        ),
+        updateSourcesProvider.overrideWithValue(buildUpdateSources(channelToken: _token)),
         updateClockProvider.overrideWithValue(() => DateTime(2026, 10, 30, 9)),
         updateFlavorNameProvider.overrideWithValue('arm64'),
         updateDirectoryProvider.overrideWithValue(() async => dir),

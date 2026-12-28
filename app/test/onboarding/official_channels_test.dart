@@ -24,8 +24,11 @@ import 'local_optional_support.dart';
 import 'parallel_setup_support.dart';
 
 const _expectedLinks = [
-  ('fork-channel-github', 'https://github.com/bj1995112/dsh-Go'),
-  ('fork-channel-upstream', 'https://github.com/ccch1mneyyy/dsh-go'),
+  ('official-channel-github', 'https://github.com/ccch1mneyyy/dsh-go'),
+  ('official-channel-website', 'https://go.chimneys.ai'),
+  ('official-channel-bilibili', 'https://b23.tv/9WBns6Y'),
+  ('official-channel-x', 'https://x.com/cccch1mneyyyy'),
+  ('official-channel-author-github', 'https://github.com/ccch1mneyyy'),
 ];
 
 void main() {
@@ -250,15 +253,17 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('fork and upstream links open expected URLs and continue fires callback', (tester) async {
+    testWidgets('all 5 official and author channel links open expected URLs and continue fires callback', (tester) async {
       var continued = 0;
       await pumpPage(tester, onContinue: () => continued++);
 
-      expect(find.text('这是 Fork 自定义构建版'), findsOneWidget);
-      expect(find.textContaining('不能互相覆盖'), findsOneWidget);
-      expect(find.text('github.com/bj1995112/dsh-Go'), findsOneWidget);
+      expect(find.text('认准官方下载渠道'), findsOneWidget);
+      expect(find.textContaining('盗版网站'), findsOneWidget);
       expect(find.text('github.com/ccch1mneyyy/dsh-go'), findsOneWidget);
-      expect(find.text('go.chimneys.ai'), findsNothing);
+      expect(find.text('go.chimneys.ai'), findsOneWidget);
+      expect(find.text('ccchimneyyy'), findsOneWidget);
+      expect(find.text('@cccch1mneyyyy'), findsOneWidget);
+      expect(find.text('@ccch1mneyyy'), findsOneWidget);
 
       for (final (key, url) in _expectedLinks) {
         final finder = find.byKey(ValueKey(key));
@@ -296,10 +301,10 @@ void main() {
       );
 
       await pumpPage(tester);
-      await tester.tap(find.byKey(const ValueKey('fork-channel-github')));
+      await tester.tap(find.byKey(const ValueKey('official-channel-website')));
       await tester.pumpAndSettle();
 
-      expect(copiedText, 'https://github.com/bj1995112/dsh-Go');
+      expect(copiedText, 'https://go.chimneys.ai');
       expect(find.text('没能打开浏览器，网址已复制'), findsOneWidget);
     });
 

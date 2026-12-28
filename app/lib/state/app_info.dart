@@ -1,6 +1,5 @@
 import '../l10n/l10n.dart';
-import '../plugins/seams/slot_catalog.dart' show slotCatalogRelease;
-import '../update/update_config.dart' show customBuildNumber, forkUpdateRepo, updateMirrorOrigin, updateRepo;
+import '../update/update_config.dart' show updateMirrorOrigin, updateRepo;
 
 /// Build-time app metadata.
 ///
@@ -14,26 +13,6 @@ abstract final class AppInfo {
   static String get displayVersion {
     final parts = version.split('+');
     return parts.length == 2 ? '${parts[0]} (${parts[1]})' : version;
-  }
-
-  /// This fork's repository and where its users report problems.
-  static const forkRepo = forkUpdateRepo;
-  static const forkUrl = 'https://github.com/$forkRepo';
-  static const forkIssuesUrl = '$forkUrl/issues';
-
-  /// The one version label every surface shows — settings hub, About,
-  /// diagnostics: `2.3.3-custom · DSH 0.4.0-rc.1`. [installedName] is what
-  /// the platform reports installed (the update state's current name, which
-  /// already carries `-custom.<n>` for a numbered build); without it the
-  /// compiled-in [version] and build sequence stand in. The DSH release is
-  /// the slot catalog's, the engine release this build's seating table came
-  /// from, so no surface can quote a different engine.
-  static String versionLabel([String? installedName]) {
-    var name = installedName ?? version.split('+').first;
-    if (!name.contains('-custom')) {
-      name = customBuildNumber > 0 ? '$name-custom.$customBuildNumber' : '$name-custom';
-    }
-    return '$name · DSH $slotCatalogRelease';
   }
 
   /// The app's name as the phone shows it: launcher, Recents, notifications, system

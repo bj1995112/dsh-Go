@@ -737,12 +737,13 @@ abstract final class Spots {
     keywords: (l) => l.searchKwHelp,
     condition: SpotCondition.nativeUi,
   );
-  static final feedback = SettingSpot(
-    'feedback',
+  static final community = SettingSpot(
+    'community',
     page: SettingsPageId.hub,
     group: _help,
-    title: (l) => l.hubFeedback,
-    keywords: (l) => l.searchKwFeedback,
+    title: (l) => l.hubSettingsCommunity,
+    keywords: (l) => l.searchKwCommunity,
+    condition: SpotCondition.communityShown,
   );
 
   // The agents the Host can run (AgentsPage); a row of the hub, not an
@@ -1387,7 +1388,7 @@ final _rows = <SettingSpot>[
   Spots.foldTurns,
   Spots.language,
   Spots.askAi,
-  Spots.feedback,
+  Spots.community,
   Spots.agents,
   Spots.addProvider,
   Spots.permissionCurrent,

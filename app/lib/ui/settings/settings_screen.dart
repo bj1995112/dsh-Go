@@ -1,7 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart' show Clipboard, ClipboardData;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -15,7 +13,6 @@ import '../../runtime/runtime_state.dart';
 import '../../state/agent_backend_state.dart';
 import '../../state/account_state.dart';
 import '../../state/android_features.dart';
-import '../../state/app_info.dart';
 import '../../state/ask_ai.dart' show askAiAvailableProvider;
 import '../../state/balance_state.dart';
 import '../../state/connection_state.dart';
@@ -26,7 +23,6 @@ import '../../state/hosts_state.dart';
 import '../../state/phone_state.dart';
 import '../../state/plugins_state.dart';
 import '../../state/sessions_state.dart';
-import '../../state/star_prompt.dart' show starLinkOpenerProvider;
 import '../../state/settings_state.dart';
 import '../../state/slim_mode_state.dart';
 import '../../state/system_actions_state.dart';
@@ -44,7 +40,8 @@ import '../engine/engine_status.dart';
 import '../engine_settings/engine_settings_hub.dart';
 import '../engine_settings/web_search_page.dart';
 import 'media_settings_page.dart';
-import 'stargazer_plaque.dart' show StargazerHubPill;
+import 'stargazer_plaque.dart' show StargazerHubPill, WhaleIslandSettingsBanner;
+import '../features/feature_catalog.dart' show communityPage;
 import '../features/feature_format.dart' show permissionName;
 import '../features/permission_page.dart';
 import '../onboarding/api_key_page.dart' show maskApiKey;
@@ -184,6 +181,7 @@ class SettingsScreen extends ConsumerWidget {
                 ),
         ),
         const SettingsOverview(),
+        if (slim.shows(SlimFeature.whaleIsland)) const WhaleIslandSettingsBanner(),
         SettingsSection(
           title: l10n.hubGroupAi,
           children: [
@@ -415,14 +413,13 @@ class SettingsScreen extends ConsumerWidget {
                 value: Text(l10n.askAiTooltip),
                 onTap: () => unawaited(askAi(context, AskAiTopic.overview)),
               ),
-            SettingsTile(
-              key: const ValueKey('settings-feedback'),
-              icon: AppIcons.feedback,
-              tint: SettingsHues.help,
-              spot: Spots.feedback,
-              value: Text(AppInfo.forkRepo),
-              onTap: () => unawaited(_openForkIssues(context, ref)),
-            ),
+            if (slim.shows(SlimFeature.community))
+              SettingsTile(
+                icon: AppIcons.community,
+                tint: SettingsHues.help,
+                spot: Spots.community,
+                onTap: () => _push(context, communityPage()),
+              ),
             SettingsTile(
               icon: AppIcons.diagnostics,
               tint: SettingsHues.help,
@@ -436,11 +433,8 @@ class SettingsScreen extends ConsumerWidget {
               value: newVersion
                   ? UpdateBadge(l10n.hubAboutNewVersion)
                   : ref.watch(easterEggProvider.select((s) => s.isStargazer))
-                  ? StargazerHubPill(version: AppInfo.versionLabel(update.current.name))
-                  : Text(
-                      AppInfo.versionLabel(update.current.name),
-                      style: AppType.tabular(Theme.of(context).textTheme.bodyMedium!),
-                    ),
+                  ? StargazerHubPill(version: update.current.name)
+                  : Text(update.current.name, style: AppType.tabular(Theme.of(context).textTheme.bodyMedium!)),
               onTap: () => _push(context, const AboutPage()),
             ),
           ],
@@ -471,29 +465,6 @@ class SettingsScreen extends ConsumerWidget {
     );
     final spot = _sectionSpotId(initialSection);
     return spot == null ? stack : SpotFocus(target: spot, child: stack);
-  }
-
-  /// 问题反馈 opens this fork's Issues outside the app; with no browser to
-  /// open, the address is copied instead (as on the About page).
-  Future<void> _openForkIssues(BuildContext context, WidgetRef ref) async {
-    final l10n = context.l10n;
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    try {
-      if (await ref.read(starLinkOpenerProvider)(Uri.parse(AppInfo.forkIssuesUrl))) return;
-    } catch (_) {
-      // Fall through to copying.
-    }
-    var copied = true;
-    try {
-      await Clipboard.setData(const ClipboardData(text: AppInfo.forkIssuesUrl));
-    } catch (_) {
-      copied = false;
-    }
-    if (messenger?.mounted ?? false) {
-      messenger!.showSnackBar(
-        SnackBar(content: Text(copied ? l10n.shellBrowserUrlCopied : l10n.stateBrowserOpenFailed)),
-      );
-    }
   }
 
   /// 权限's value: the default for new conversations, and whether it is one
