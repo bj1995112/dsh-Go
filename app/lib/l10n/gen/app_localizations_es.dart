@@ -17833,6 +17833,16 @@ class L10nEs extends L10n {
   String get whaleIslandCardVerseSakuraLoft => 'El té medio frío,\nlas flores siguen cayendo.';
 
   @override
+  String get hubFeedback => 'Informar de un problema';
+
+  @override
+  String get hubPrivacyThirdParty => 'Servicios de terceros';
+
+  @override
+  String get hubPrivacyThirdPartyBody =>
+      'Estas funciones usan servicios operados por el autor original; esta compilación personalizada no tiene reemplazos propios, así que al usarlas los datos van a esos servidores:\n· Enlaces para compartir, Taller, mercado de complementos: go.chimneys.ai (operado por el autor original)\n· Foro de la comunidad: forum.chimneys.ai (operado por el autor original; las publicaciones se guardan en su servidor)\n· Relé remoto: dsh.r2049.cn (servicio DSH Remote; se puede usar un servidor propio)\n· Espejos de actualización y descarga: ghfast.top, gh-proxy.com (aceleradores de GitHub de terceros)\nLas estadísticas anónimas de uso no se envían por defecto en esta compilación.';
+
+  @override
   String get iosSaveToFiles => 'Guardar en Archivos';
 
   @override
@@ -28908,6 +28918,9 @@ class L10nEs extends L10n {
   @override
   String get searchKwAgentChannels =>
       'canal personalizado,canal de terceros,retransmisor,agregador,clave API,inicio de sesión oficial,OAuth,puerta de enlace local,cambiar canal';
+
+  @override
+  String get searchKwFeedback => 'comentarios,error,informar,issue';
 
   @override
   String get selfUpdateTransport => 'Vía de instalación';
