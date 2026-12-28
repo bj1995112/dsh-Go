@@ -335,6 +335,14 @@ class ProfilePatchMigrationTest {
                 "not json", "@ccch1mneyyy/dsh-media@0.4.0", "0.4.0-rc.1",
             ),
         )
+        // A non-array value under our key is malformed, not overwritten.
+        assertNull(
+            ProfilePatchMigration.mergeExemptionText(
+                """{"@ccch1mneyyy/dsh-media@0.4.0":"0.3.0-rc.2"}""",
+                "@ccch1mneyyy/dsh-media@0.4.0",
+                "0.4.0-rc.1",
+            ),
+        )
         assertNotNull(
             ProfilePatchMigration.mergeExemptionText(
                 null, "@ccch1mneyyy/dsh-media@0.4.0", "0.4.0-rc.1",
