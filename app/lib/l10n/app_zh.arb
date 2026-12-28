@@ -10328,14 +10328,6 @@
   "hubAboutX": "X 主页",
   "hubAboutGithub": "GitHub 主页",
   "hubAboutNewVersion": "有新版本",
-  "hubAboutForkBuild": "自定义构建 · {repo}",
-  "@hubAboutForkBuild": {
-    "placeholders": {
-      "repo": {
-        "type": "String"
-      }
-    }
-  },
   "hubValueSet": "已设置",
   "hubValueOff": "未开启",
   "hubValueOneStep": "还差一步",
@@ -10563,9 +10555,6 @@
   "whaleIslandCardVerseSunsetAmber": "太阳落下去的时候，\n屋子亮了起来。",
   "whaleIslandCardVerseDeepseaCabin": "舱外是很深的海，\n舱里是很暖的灯。",
   "whaleIslandCardVerseSakuraLoft": "茶凉了一半，\n花还在落。",
-  "hubFeedback": "问题反馈",
-  "hubPrivacyThirdParty": "第三方服务",
-  "hubPrivacyThirdPartyBody": "以下功能由原作者运营的服务提供，本自定义构建未自建替代服务，使用时会把相关数据发往对应服务器：\n· 分享链接、创意工坊、插件市场：go.chimneys.ai（原作者运营）\n· 社区论坛：forum.chimneys.ai（原作者运营，发帖数据保存在其服务器）\n· 远程中继：dsh.r2049.cn（DSH Remote 服务；也可在远程主机设置中改用自建服务器）\n· 更新检查与下载加速镜像：ghfast.top、gh-proxy.com（第三方 GitHub 加速服务，仅转发本 Fork 的 Release 请求）\n匿名使用统计在本构建中默认不上报。",
   "iosSaveToFiles": "存到「文件」",
   "iosFilesFolderHint": "文件 App 的 DSH Go 文件夹",
   "iosSavingToFiles": "正在存到「文件」…",
@@ -11137,7 +11126,7 @@
   "marketReactionPolished": "细节精致",
   "marketReactionFun": "好玩有趣",
   "mcpAddTitle": "添加 MCP 服务器",
-  "mcpImport": "从其他工具导入",
+  "mcpImport": "从 Codex / Claude Code 导入",
   "mcpOff": "已关闭",
   "mcpUnrecognized": "无法识别的配置，只能在主机上改",
   "mcpNotEditable": "这个服务器由连接器提供，不能在这里改",
@@ -16685,7 +16674,6 @@
   "searchKwSlimMode": "精简,简洁,收起,隐藏,功能太多,臃肿,伙伴,小屋,酒馆,桌宠,宠物,鲸屿,社区,论坛",
   "searchKwAgents": "Agent,Claude,Codex,Antigravity,agy,外部 Agent,登录 Agent,权限模式,跳过权限",
   "searchKwAgentChannels": "自定义渠道,第三方渠道,第三方中转,中转站,聚合站,API Key,官方登录,OAuth,本地网关,切换渠道",
-  "searchKwFeedback": "反馈,报错,bug,问题,Issues",
   "selfUpdateTransport": "安装路线",
   "selfUpdateSystem": "正常安装（默认）",
   "selfUpdateShizuku": "Shizuku",
@@ -16961,12 +16949,12 @@
   "shellEngineLogs": "引擎日志",
   "shellWelcomeMessage": "把 DeepSeek 智能体\n装进口袋",
   "shellGetStarted": "开始",
-  "shellOfficialChannelsTitle": "这是 Fork 自定义构建版",
-  "shellOfficialChannelsMessage": "本版是基于上游 DSH Go 的 Fork 自定义构建，由 Fork 仓库发布，签名与上游官方包不同，两者不能互相覆盖安装。更新只来自 Fork 仓库的 Releases；请勿用上游包或第三方改版包覆盖，也不要为换包卸载旧版（卸载会清空数据）。",
-  "shellOfficialDownloadSection": "下载与源码",
-  "shellOfficialGithubRepo": "Fork 仓库（本版下载与更新）",
-  "shellOfficialWebsite": "上游项目（源码出处）",
-  "shellOfficialAuthorSection": "上游作者 · {author}",
+  "shellOfficialChannelsTitle": "认准官方下载渠道",
+  "shellOfficialChannelsMessage": "近期出现冒充 DSH Go 的盗版网站和改版安装包，存在投毒风险。请仅通过下方唯一官方渠道下载，切勿从第三方获取。",
+  "shellOfficialDownloadSection": "唯一官方下载渠道",
+  "shellOfficialGithubRepo": "GitHub 仓库",
+  "shellOfficialWebsite": "官方网站",
+  "shellOfficialAuthorSection": "作者本人主页 · {author}",
   "@shellOfficialAuthorSection": {
     "placeholders": {
       "author": {
