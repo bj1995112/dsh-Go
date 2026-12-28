@@ -16877,6 +16877,16 @@ class L10nJa extends L10n {
   String get whaleIslandCardVerseSakuraLoft => 'お茶がぬるくなっても、\n花びらはまだ舞っている。';
 
   @override
+  String get hubFeedback => '問題を報告';
+
+  @override
+  String get hubPrivacyThirdParty => 'サードパーティサービス';
+
+  @override
+  String get hubPrivacyThirdPartyBody =>
+      '以下の機能は原作者が運営するサービスで提供されており、このカスタムビルドに代替サービスはありません。使用すると関連データが各サーバーへ送信されます：\n· 共有リンク、ワークショップ、プラグインマーケット：go.chimneys.ai（原作者運営）\n· コミュニティフォーラム：forum.chimneys.ai（原作者運営、投稿はそのサーバーに保存）\n· リモート中継：dsh.r2049.cn（DSH Remote サービス。自前サーバーへの変更も可能）\n· 更新チェック/ダウンロード高速化ミラー：ghfast.top、gh-proxy.com（第三者の GitHub 高速化サービス）\n匿名の使用統計はこのビルドでは既定で送信されません。';
+
+  @override
   String get iosSaveToFiles => '「ファイル」に保存';
 
   @override
@@ -27355,6 +27365,9 @@ class L10nJa extends L10n {
 
   @override
   String get searchKwAgentChannels => 'カスタムチャンネル,サードパーティチャンネル,リレー,APIキー,公式ログイン,OAuth,ローカルゲートウェイ,チャンネル切替';
+
+  @override
+  String get searchKwFeedback => 'フィードバック,バグ,報告,issue';
 
   @override
   String get selfUpdateTransport => 'インストール経路';
