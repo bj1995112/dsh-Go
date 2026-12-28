@@ -16474,11 +16474,6 @@ class L10nJa extends L10n {
   String get hubAboutNewVersion => '新バージョンあり';
 
   @override
-  String hubAboutForkBuild(String repo) {
-    return 'カスタムビルド · $repo';
-  }
-
-  @override
   String get hubValueSet => '設定済み';
 
   @override
@@ -16875,16 +16870,6 @@ class L10nJa extends L10n {
 
   @override
   String get whaleIslandCardVerseSakuraLoft => 'お茶がぬるくなっても、\n花びらはまだ舞っている。';
-
-  @override
-  String get hubFeedback => '問題を報告';
-
-  @override
-  String get hubPrivacyThirdParty => 'サードパーティサービス';
-
-  @override
-  String get hubPrivacyThirdPartyBody =>
-      '以下の機能は原作者が運営するサービスで提供されており、このカスタムビルドに代替サービスはありません。使用すると関連データが各サーバーへ送信されます：\n· 共有リンク、ワークショップ、プラグインマーケット：go.chimneys.ai（原作者運営）\n· コミュニティフォーラム：forum.chimneys.ai（原作者運営、投稿はそのサーバーに保存）\n· リモート中継：dsh.r2049.cn（DSH Remote サービス。自前サーバーへの変更も可能）\n· 更新チェック/ダウンロード高速化ミラー：ghfast.top、gh-proxy.com（第三者の GitHub 高速化サービス）\n匿名の使用統計はこのビルドでは既定で送信されません。';
 
   @override
   String get iosSaveToFiles => '「ファイル」に保存';
@@ -18183,7 +18168,7 @@ class L10nJa extends L10n {
   String get mcpAddTitle => 'MCP サーバーを追加';
 
   @override
-  String get mcpImport => '他のツールからインポート';
+  String get mcpImport => 'Codex / Claude Code からインポート';
 
   @override
   String get mcpOff => 'オフ';
@@ -27367,9 +27352,6 @@ class L10nJa extends L10n {
   String get searchKwAgentChannels => 'カスタムチャンネル,サードパーティチャンネル,リレー,APIキー,公式ログイン,OAuth,ローカルゲートウェイ,チャンネル切替';
 
   @override
-  String get searchKwFeedback => 'フィードバック,バグ,報告,issue';
-
-  @override
   String get selfUpdateTransport => 'インストール経路';
 
   @override
@@ -27803,24 +27785,24 @@ class L10nJa extends L10n {
   String get shellGetStarted => 'はじめる';
 
   @override
-  String get shellOfficialChannelsTitle => 'これはForkのカスタムビルドです';
+  String get shellOfficialChannelsTitle => '公式ダウンロード経路をご確認ください';
 
   @override
   String get shellOfficialChannelsMessage =>
-      '本版は上流DSH GoのForkカスタムビルドで、Forkリポジトリから配布され、署名は上流公式版と異なるため互いに上書きインストールできません。更新はForkリポジトリのReleasesのみから提供されます。上流版や第三者の改変版で上書きしたり、入れ替えのためにアンインストールしたりしないでください（データが消去されます）。';
+      '最近DSH Goになりすました偽サイトや改ざんパッケージが出回っており、マルウェア混入の恐れがあります。必ず下記の公式経路のみからダウンロードし、第三者サイトからは入手しないでください。';
 
   @override
-  String get shellOfficialDownloadSection => 'ダウンロードとソース';
+  String get shellOfficialDownloadSection => '唯一の公式ダウンロード経路';
 
   @override
-  String get shellOfficialGithubRepo => 'Forkリポジトリ（ダウンロードと更新）';
+  String get shellOfficialGithubRepo => 'GitHubリポジトリ';
 
   @override
-  String get shellOfficialWebsite => '上流プロジェクト（ソース出处）';
+  String get shellOfficialWebsite => '公式サイト';
 
   @override
   String shellOfficialAuthorSection(String author) {
-    return '上流作者 · $author';
+    return '作者プロフィール · $author';
   }
 
   @override
