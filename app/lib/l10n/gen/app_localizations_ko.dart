@@ -16907,6 +16907,16 @@ class L10nKo extends L10n {
   String get whaleIslandCardVerseSakuraLoft => '차가 반쯤 식어 가는 동안에도\n꽃잎은 계속 흩날려요.';
 
   @override
+  String get hubFeedback => '문제 신고';
+
+  @override
+  String get hubPrivacyThirdParty => '타사 서비스';
+
+  @override
+  String get hubPrivacyThirdPartyBody =>
+      '다음 기능은 원작자가 운영하는 서비스로 제공되며, 이 커스텀 빌드에는 자체 대체 서비스가 없어 사용 시 관련 데이터가 해당 서버로 전송됩니다:\n· 공유 링크, 워크숍, 플러그인 마켓: go.chimneys.ai (원작자 운영)\n· 커뮤니티 포럼: forum.chimneys.ai (원작자 운영, 게시글은 해당 서버에 저장)\n· 원격 중계: dsh.r2049.cn (DSH Remote 서비스, 자체 서버로 변경 가능)\n· 업데이트 확인/다운로드 가속 미러: ghfast.top, gh-proxy.com (타사 GitHub 가속 서비스)\n익명 사용 통계는 이 빌드에서 기본적으로 전송되지 않습니다.';
+
+  @override
   String get iosSaveToFiles => '\'파일\'에 저장';
 
   @override
@@ -27404,6 +27414,9 @@ class L10nKo extends L10n {
 
   @override
   String get searchKwAgentChannels => '사용자 지정 채널,서드파티 채널,릴레이,집계 서비스,API 키,공식 로그인,OAuth,로컬 게이트웨이,채널 전환';
+
+  @override
+  String get searchKwFeedback => '피드백,버그,신고,issue';
 
   @override
   String get selfUpdateTransport => '설치 경로';
