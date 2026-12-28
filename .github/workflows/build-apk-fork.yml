@@ -11,7 +11,48 @@ name: Build APK (fork)
 on:
   push:
     branches: [custom]
-    paths-ignore: ['.github/**', '**.md']
+    # Whitelist what can change the arm64 APK. A push to custom touching
+    # any of these still builds and auto-publishes a Release exactly as
+    # before; a push touching only docs/, site/, the iOS/OHOS/desktop
+    # platform trees, or tests no longer builds (or releases) an
+    # identical APK. Pattern order matters: the negatives below exclude
+    # from the positives above them, and the final positives re-include
+    # Markdown bundled as an asset (skills, license notices).
+    # .github/ stays excluded as before, so a workflow-only push does
+    # not cut a spurious release; test workflow changes with
+    # workflow_dispatch (release: false). Dispatch is not path-filtered,
+    # so sync-upstream's version-change dispatch still always builds
+    # and releases.
+    paths:
+      - 'app/**'
+      - 'packages/**'
+      - 'runtime/**'
+      - 'tooling/**'
+      - '!app/ios/**'
+      - '!app/ohos/**'
+      - '!app/linux/**'
+      - '!app/macos/**'
+      - '!app/windows/**'
+      - '!app/test/**'
+      - '!app/integration_test/**'
+      - '!app/tool/*_test.dart'
+      - '!app/tool/test_*.py'
+      - '!packages/*/test/**'
+      - '!packages/*/benchmark/**'
+      - '!runtime/ios/**'
+      - '!runtime/ohos/**'
+      - '!runtime/tests/**'
+      - '!runtime/tools/**'
+      - '!runtime/test-host.sh'
+      - '!tooling/ios/**'
+      - '!tooling/ohos/**'
+      - '!tooling/desktop/**'
+      - '!tooling/phone_task_benchmark/**'
+      - '!tooling/companion/*.test.mjs'
+      - '!tooling/test_*.py'
+      - '!**.md'
+      - 'app/assets/**.md'
+      - 'packages/*/assets/**.md'
   workflow_dispatch:
     inputs:
       release:
@@ -22,9 +63,11 @@ on:
 permissions:
   contents: write
 
+# A newer build on the same branch supersedes the older one: cancel it
+# instead of queueing a stale APK build (and stale release) behind it.
 concurrency:
-  group: build-apk-fork
-  cancel-in-progress: false
+  group: build-apk-fork-${{ github.ref }}
+  cancel-in-progress: true
 
 env:
   FLUTTER_VERSION: 3.47.7
@@ -225,7 +268,12 @@ jobs:
           ls -lh "$out/$apk"
           cat "$out/SHA256SUMS"
 
+      # Only for a non-release dispatch: when a Release is published
+      # below, the APK already lands there, so an artifact copy would
+      # just duplicate the upload and storage. The APK is already a
+      # zip, so store it uncompressed instead of recompressing it.
       - name: Upload the APK as a run artifact
+        if: github.event_name == 'workflow_dispatch' && !inputs.release
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dsh-go-apk-arm64
@@ -234,6 +282,7 @@ jobs:
             ${{ steps.assets.outputs.out }}/SHA256SUMS
           if-no-files-found: error
           retention-days: 14
+          compression-level: 0
 
       # Versioning: v<upstream version>-custom.<n>. The upstream version comes
       # from app/pubspec.yaml; n increments per custom release of that version
