@@ -155,6 +155,7 @@
   "hubAboutX": "Профиль X",
   "hubAboutGithub": "Профиль GitHub",
   "hubAboutNewVersion": "Доступно обновление",
+  "hubAboutForkBuild": "Пользовательская сборка · {repo}",
   "hubValueSet": "Задано",
   "hubValueOff": "Выкл.",
   "hubValueOneStep": "Ещё один шаг",

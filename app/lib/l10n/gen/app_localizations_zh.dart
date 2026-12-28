@@ -16440,6 +16440,11 @@ class L10nZh extends L10n {
   String get hubAboutNewVersion => '有新版本';
 
   @override
+  String hubAboutForkBuild(String repo) {
+    return '自定义构建 · $repo';
+  }
+
+  @override
   String get hubValueSet => '已设置';
 
   @override
@@ -18120,7 +18125,7 @@ class L10nZh extends L10n {
   String get mcpAddTitle => '添加 MCP 服务器';
 
   @override
-  String get mcpImport => '从 Codex / Claude Code 导入';
+  String get mcpImport => '从其他工具导入';
 
   @override
   String get mcpOff => '已关闭';
@@ -27692,23 +27697,24 @@ class L10nZh extends L10n {
   String get shellGetStarted => '开始';
 
   @override
-  String get shellOfficialChannelsTitle => '认准官方下载渠道';
+  String get shellOfficialChannelsTitle => '这是 Fork 自定义构建版';
 
   @override
-  String get shellOfficialChannelsMessage => '近期出现冒充 DSH Go 的盗版网站和改版安装包，存在投毒风险。请仅通过下方唯一官方渠道下载，切勿从第三方获取。';
+  String get shellOfficialChannelsMessage =>
+      '本版是基于上游 DSH Go 的 Fork 自定义构建，由 Fork 仓库发布，签名与上游官方包不同，两者不能互相覆盖安装。更新只来自 Fork 仓库的 Releases；请勿用上游包或第三方改版包覆盖，也不要为换包卸载旧版（卸载会清空数据）。';
 
   @override
-  String get shellOfficialDownloadSection => '唯一官方下载渠道';
+  String get shellOfficialDownloadSection => '下载与源码';
 
   @override
-  String get shellOfficialGithubRepo => 'GitHub 仓库';
+  String get shellOfficialGithubRepo => 'Fork 仓库（本版下载与更新）';
 
   @override
-  String get shellOfficialWebsite => '官方网站';
+  String get shellOfficialWebsite => '上游项目（源码出处）';
 
   @override
   String shellOfficialAuthorSection(String author) {
-    return '作者本人主页 · $author';
+    return '上游作者 · $author';
   }
 
   @override
@@ -35402,7 +35408,8 @@ class L10nZh extends L10n {
   String get updateSignatureMismatch => '签名不一致，不能直接覆盖';
 
   @override
-  String get updateSignatureMismatchMessage => '当前已装版本签名不同（多为测试包），需先卸载旧版再装新版。\n\n注意：卸载会清空所有对话、Linux 环境和设置。';
+  String get updateSignatureMismatchMessage =>
+      '当前已装版本与这个更新包签名不同（例如上游官方包与本 Fork 自定义包不能互相覆盖），无法直接覆盖安装，现有数据不会受影响。\n\n请改用与已装版本同签名的安装包覆盖更新（Fork 版请用 Fork 仓库发布的包）。切勿为此卸载旧版：卸载会清空所有对话、Linux 环境和设置。';
 
   @override
   String get updateWrongPackage => '不是 DSH 的安装包';
@@ -35528,7 +35535,7 @@ class L10nZh extends L10n {
 
   @override
   String get updateExportApkMessage =>
-      '将已校验的安装包复制到「下载/DSH-Go」，供 MT 管理器等工具重签安装。\n\n注意：自签名与官方签名不同，之后 App 内更新都会提示「签名不一致」，每次需手动重签。\n\n若只是系统拦截（小米等机型），建议先试「安装路线」里的 Shizuku 或本机 ADB，无需重签。';
+      '将已校验的安装包复制到「下载/DSH-Go」，供 MT 管理器等工具重签安装。\n\n注意：自签名与本 Fork 的签名不同，之后 App 内更新都会提示「签名不一致」，每次需手动重签。\n\n若只是系统拦截（小米等机型），建议先试「安装路线」里的 Shizuku 或本机 ADB，无需重签。';
 
   @override
   String updateExportApkDone(String path) {
@@ -35606,7 +35613,15 @@ class L10nZh extends L10n {
   String get usageUpgradeOff => '关闭';
 
   @override
-  String get usageStatsAndroidFooter => '上报匿名功能统计（不含对话、文件和账号）。关闭后 Android 仅统计基础日活。';
+  String get usageStatsAndroidFooter => '上报匿名功能统计（不含对话、文件和账号）。关闭后不再上报，Android 日活也不统计。';
+
+  @override
+  String get usageStatsForkNotSent => '此 Fork 版未配置上报端点，默认不发送任何使用统计。';
+
+  @override
+  String usageStatsRecipient(String host) {
+    return '接收方：$host。';
+  }
 
   @override
   String viewArtifactSaved(String value) {

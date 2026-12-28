@@ -155,6 +155,14 @@
   "hubAboutX": "X profile",
   "hubAboutGithub": "GitHub profile",
   "hubAboutNewVersion": "Update available",
+  "hubAboutForkBuild": "Custom build · {repo}",
+  "@hubAboutForkBuild": {
+    "placeholders": {
+      "repo": {
+        "type": "String"
+      }
+    }
+  },
   "hubValueSet": "Set",
   "hubValueOff": "Off",
   "hubValueOneStep": "One step left",

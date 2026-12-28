@@ -155,6 +155,7 @@
   "hubAboutX": "X プロフィール",
   "hubAboutGithub": "GitHub プロフィール",
   "hubAboutNewVersion": "新バージョンあり",
+  "hubAboutForkBuild": "カスタムビルド · {repo}",
   "hubValueSet": "設定済み",
   "hubValueOff": "オフ",
   "hubValueOneStep": "あと1歩",
