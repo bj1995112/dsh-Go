@@ -93,7 +93,7 @@ abstract final class DiagnosticsBundle {
     return {
       'generatedAt': s.at.toUtc().toIso8601String(),
       'timeZoneOffsetMinutes': s.at.timeZoneOffset.inMinutes,
-      'app': {'version': AppInfo.version, ...s.native.app},
+      'app': {'version': AppInfo.versionLabel(), 'compiledVersion': AppInfo.version, ...s.native.app},
       'device': s.native.device,
       'runtime': {
         'phase': status.phase.name,
