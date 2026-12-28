@@ -30869,6 +30869,24 @@ abstract class L10n {
   /// **'茶凉了一半，\n花还在落。'**
   String get whaleIslandCardVerseSakuraLoft;
 
+  /// No description provided for @hubFeedback.
+  ///
+  /// In zh, this message translates to:
+  /// **'问题反馈'**
+  String get hubFeedback;
+
+  /// No description provided for @hubPrivacyThirdParty.
+  ///
+  /// In zh, this message translates to:
+  /// **'第三方服务'**
+  String get hubPrivacyThirdParty;
+
+  /// No description provided for @hubPrivacyThirdPartyBody.
+  ///
+  /// In zh, this message translates to:
+  /// **'以下功能由原作者运营的服务提供，本自定义构建未自建替代服务，使用时会把相关数据发往对应服务器：\n· 分享链接、创意工坊、插件市场：go.chimneys.ai（原作者运营）\n· 社区论坛：forum.chimneys.ai（原作者运营，发帖数据保存在其服务器）\n· 远程中继：dsh.r2049.cn（DSH Remote 服务；也可在远程主机设置中改用自建服务器）\n· 更新检查与下载加速镜像：ghfast.top、gh-proxy.com（第三方 GitHub 加速服务，仅转发本 Fork 的 Release 请求）\n匿名使用统计在本构建中默认不上报。'**
+  String get hubPrivacyThirdPartyBody;
+
   /// No description provided for @iosSaveToFiles.
   ///
   /// In zh, this message translates to:
@@ -49906,6 +49924,12 @@ abstract class L10n {
   /// In zh, this message translates to:
   /// **'自定义渠道,第三方渠道,第三方中转,中转站,聚合站,API Key,官方登录,OAuth,本地网关,切换渠道'**
   String get searchKwAgentChannels;
+
+  /// No description provided for @searchKwFeedback.
+  ///
+  /// In zh, this message translates to:
+  /// **'反馈,报错,bug,问题,Issues'**
+  String get searchKwFeedback;
 
   /// No description provided for @selfUpdateTransport.
   ///
