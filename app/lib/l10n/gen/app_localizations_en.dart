@@ -17202,6 +17202,11 @@ class L10nEn extends L10n {
   String get hubAboutNewVersion => 'Update available';
 
   @override
+  String hubAboutForkBuild(String repo) {
+    return 'Custom build · $repo';
+  }
+
+  @override
   String get hubValueSet => 'Set';
 
   @override
@@ -18958,7 +18963,7 @@ class L10nEn extends L10n {
   String get mcpAddTitle => 'Add MCP server';
 
   @override
-  String get mcpImport => 'Import from Codex / Claude Code';
+  String get mcpImport => 'Import from another tool';
 
   @override
   String get mcpOff => 'Off';
@@ -29023,24 +29028,24 @@ class L10nEn extends L10n {
   String get shellGetStarted => 'Start';
 
   @override
-  String get shellOfficialChannelsTitle => 'Download only from official channels';
+  String get shellOfficialChannelsTitle => 'This is a custom fork build';
 
   @override
   String get shellOfficialChannelsMessage =>
-      'Unofficial websites and modified builds posing as DSH Go have appeared and may contain malware. Download only from the official channels below, never from third-party sources.';
+      'This build is a custom fork of upstream DSH Go, published from the fork repository and signed with a different key than upstream official builds, so the two cannot install over each other. Updates come only from the fork repository\'s Releases; do not install an upstream or third-party repack over it, and do not uninstall to switch packages (that erases your data).';
 
   @override
-  String get shellOfficialDownloadSection => 'Official download channels';
+  String get shellOfficialDownloadSection => 'Downloads and source';
 
   @override
-  String get shellOfficialGithubRepo => 'GitHub repository';
+  String get shellOfficialGithubRepo => 'Fork repository (downloads & updates)';
 
   @override
-  String get shellOfficialWebsite => 'Official website';
+  String get shellOfficialWebsite => 'Upstream project (original source)';
 
   @override
   String shellOfficialAuthorSection(String author) {
-    return 'Author profiles · $author';
+    return 'Upstream author · $author';
   }
 
   @override
@@ -37102,7 +37107,7 @@ class L10nEn extends L10n {
 
   @override
   String get updateSignatureMismatchMessage =>
-      'The installed version has a different signature (likely a test build), so uninstall it before installing this update.\n\nNote: uninstalling erases chats, Linux, and settings.';
+      'The installed build and this update are signed with different keys (for example, upstream official builds and this fork\'s custom builds cannot install over each other), so this update cannot be installed over the current version. Your data is untouched.\n\nInstall a package signed with the same key as the installed build instead (for this fork, a release from the fork repository). Do not uninstall to work around this: uninstalling erases chats, the Linux environment, and settings.';
 
   @override
   String get updateWrongPackage => 'This isn’t a DSH package';
@@ -37231,7 +37236,7 @@ class L10nEn extends L10n {
 
   @override
   String get updateExportApkMessage =>
-      'Copies the verified package to Downloads/DSH-Go so you can re-sign and install it (e.g., with MT Manager).\n\nNote: self-signed builds won\'t match our official signature, so future in-app updates will always fail with a signature mismatch and need manual re-signing.\n\nIf the system just blocks installs (e.g., Xiaomi), try Shizuku or on-device ADB under “Installation route” first—no re-signing needed.';
+      'Copies the verified package to Downloads/DSH-Go so you can re-sign and install it (e.g., with MT Manager).\n\nNote: self-signed builds won\'t match this fork\'s signature, so future in-app updates will always fail with a signature mismatch and need manual re-signing.\n\nIf the system just blocks installs (e.g., Xiaomi), try Shizuku or on-device ADB under “Installation route” first—no re-signing needed.';
 
   @override
   String updateExportApkDone(String path) {
@@ -37312,7 +37317,16 @@ class L10nEn extends L10n {
 
   @override
   String get usageStatsAndroidFooter =>
-      'Sends anonymous feature stats (no chats, files, or accounts). When off, Android collects daily active counts only.';
+      'Sends anonymous feature stats (no chats, files, or accounts). When off, nothing is sent—Android daily activity included.';
+
+  @override
+  String get usageStatsForkNotSent =>
+      'This fork build has no reporting endpoint configured, so no usage statistics are sent.';
+
+  @override
+  String usageStatsRecipient(String host) {
+    return 'Sent to $host.';
+  }
 
   @override
   String viewArtifactSaved(String value) {
