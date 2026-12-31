@@ -32,10 +32,11 @@ jobs:
         with:
           ref: custom
           fetch-depth: 0
+          token: ${{ secrets.SYNC_TOKEN || github.token }}
 
       - name: Merge upstream and dispatch build on version change
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.SYNC_TOKEN || github.token }}
         run: |
           set -euo pipefail
           git config user.name 'github-actions[bot]'
