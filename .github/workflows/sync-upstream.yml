@@ -4,7 +4,8 @@
 # scheduled workflows execute). It mirrors upstream main into this fork's
 # main branch, merges upstream main into custom (the owner's modifications
 # live here), and dispatches the APK build only when the app version changed.
-# A merge conflict fails the run instead of guessing; fix it manually.
+# Conflicts resolve to custom (fork modifications win); non-conflicting
+# upstream changes merge in. Ancestry still records upstream as merged.
 name: Sync upstream
 
 on:
@@ -61,7 +62,7 @@ jobs:
             exit 0
           fi
 
-          git merge --no-edit upstream/main
+          git merge --no-edit -X ours upstream/main
           new_version="$(grep -m1 '^version:' app/pubspec.yaml | awk '{print $2}')"
           echo "Version after merge: $new_version"
           git push origin HEAD:custom
