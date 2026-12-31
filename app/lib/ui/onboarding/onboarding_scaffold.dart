@@ -245,14 +245,14 @@ class OnboardingSwitcher extends StatelessWidget {
 class OnboardingHeader extends StatelessWidget {
   const OnboardingHeader({
     super.key,
-    this.icon,
+    required this.icon,
     required this.title,
     this.message,
     this.iconBackground,
     this.iconColor,
   });
 
-  final IconData? icon;
+  final IconData icon;
   final String title;
   final String? message;
   final Color? iconBackground;
@@ -266,19 +266,17 @@ class OnboardingHeader extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (icon case final icon?) ...[
-          DecoratedBox(
-            decoration: ShapeDecoration(
-              color: iconBackground ?? scheme.primaryContainer,
-              shape: Squircle.border(AppShape.md),
-            ),
-            child: SizedBox.square(
-              dimension: 52,
-              child: Icon(icon, size: 26, color: iconColor ?? scheme.onPrimaryContainer),
-            ),
+        DecoratedBox(
+          decoration: ShapeDecoration(
+            color: iconBackground ?? scheme.primaryContainer,
+            shape: Squircle.border(AppShape.md),
           ),
-          const SizedBox(height: 22),
-        ],
+          child: SizedBox.square(
+            dimension: 52,
+            child: Icon(icon, size: 26, color: iconColor ?? scheme.onPrimaryContainer),
+          ),
+        ),
+        const SizedBox(height: 22),
         Text(title, style: theme.textTheme.headlineMedium),
         if (message case final message?) ...[
           const SizedBox(height: 6),

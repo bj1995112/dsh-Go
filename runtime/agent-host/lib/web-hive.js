@@ -65,8 +65,7 @@ export function createWebHive(dataRoot) {
       sessions.set(key, row);
       if (fresh) hub.rooms.resumed(key);
     }
-    // A phone that joined while WebDSH was online hasn't seen the ACP fallback yet.
-    hub.rooms.look({ discover: id === 'dsh' && !sources.has(id) && hub.node.links.size > 0 });
+    hub.rooms.look();
   }
 
   async function start(owner) {

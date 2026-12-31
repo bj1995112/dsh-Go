@@ -19,21 +19,12 @@ import 'settings_state.dart';
 /// The source of a *display* snapshot. No endpoint token, password, header or
 /// credential value is retained. The format version separates future DTOs.
 class ReadListIdentity {
-  const ReadListIdentity(this.digest) : ownerDigest = digest;
+  const ReadListIdentity(this.digest);
 
-  static String _digest(List<Object?> fields) => sha256.convert(utf8.encode(jsonEncode([1, ...fields]))).toString();
-
-  factory ReadListIdentity.of(List<Object?> fields) => ReadListIdentity(_digest(fields));
-
-  ReadListIdentity._account(List<Object?> owner, int epoch)
-    : digest = _digest([...owner, epoch]),
-      ownerDigest = _digest(owner);
+  factory ReadListIdentity.of(List<Object?> fields) =>
+      ReadListIdentity(sha256.convert(utf8.encode(jsonEncode([1, ...fields]))).toString());
 
   final String digest;
-
-  /// In-memory drafts may outlive a credential refresh only when the account
-  /// is known independently. Disk snapshots always use [digest].
-  final String ownerDigest;
 
   @override
   bool operator ==(Object other) => other is ReadListIdentity && digest == other.digest;
@@ -105,26 +96,15 @@ final _readListMuxProvider = StreamProvider.autoDispose.family<_ReadListMux, Dsh
   }),
 );
 
-/// Optional Host feeds wait for an existing handshake and must not start
-/// an idle connection themselves.
-MuxGeneration? watchReadListGeneration(Ref ref, DshClient client) {
-  ref.watch(_readListMuxProvider(client));
-  return client.mux.generation;
-}
-
 /// A previous connection carried through AsyncLoading is not a live source.
-/// Host identity must match the selection even if both views share a client.
-HostConnection? selectedHostConnection(AsyncValue<HostConnection?> value, HostRef selected) {
+/// In particular, an unknown SSH selection can fall back to the local engine
+/// in activeConnectionProvider; that fallback never qualifies for this cache.
+HostConnection? readListConnection(AsyncValue<HostConnection?> value, HostRef selected) {
   if (value.isLoading || value.hasError) return null;
   final connection = value.value;
-  if (connection == null || connection.kind != selected.kind) return null;
+  if (connection == null || !connection.hasDsh || connection.kind != selected.kind) return null;
   if (!selected.isLocal && connection.hostId != selected.id) return null;
   return connection;
-}
-
-HostConnection? readListConnection(AsyncValue<HostConnection?> value, HostRef selected) {
-  final connection = selectedHostConnection(value, selected);
-  return connection != null && connection.hasDsh ? connection : null;
 }
 
 /// RemoteConnectionController can retain its last client during reconnect.
@@ -195,17 +175,19 @@ final readListIdentityProvider = Provider<ReadListIdentity?>((ref) {
         _ => null,
       };
       if (accountId == null || accountId.length > 256 || root.length > 4096 || version.length > 256) return null;
-      final owner = ['local', root, version, mode.name, rootEpoch.generation, account.phase.name, accountId];
-      return account.phase == AccountPhase.signedIn
-          ? ReadListIdentity._account(owner, epoch)
-          : ReadListIdentity.of([...owner, epoch]);
+      return ReadListIdentity.of([
+        'local',
+        root,
+        version,
+        mode.name,
+        rootEpoch.generation,
+        account.phase.name,
+        accountId,
+        epoch,
+      ]);
     case HostKind.computer:
       // Nothing here vouches for who the lists belong to; they are read afresh.
       return null;
-    case HostKind.direct:
-      // A direct host's id identifies an immutable base URL, including the mount path.
-      if (connection == null) return null;
-      return ReadListIdentity.of(['direct', selected.id, epoch, connection.client.mux.generation?.home]);
     case HostKind.ssh:
       final hosts = ref.watch(hostsProvider);
       final host = hosts.sshById(selected.id);
@@ -261,7 +243,7 @@ final readListIdentityProvider = Provider<ReadListIdentity?>((ref) {
           (host.harnessVersion?.length ?? 0) > 256) {
         return null;
       }
-      return ReadListIdentity._account([
+      return ReadListIdentity.of([
         'relay',
         server,
         state.user!.id,
@@ -269,6 +251,7 @@ final readListIdentityProvider = Provider<ReadListIdentity?>((ref) {
         host.id,
         host.fingerprint,
         host.harnessVersion,
-      ], epoch);
+        epoch,
+      ]);
   }
 });

@@ -10,7 +10,6 @@ import 'package:flutter/gestures.dart' show kLongPressTimeout, kTouchSlop;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:gpt_markdown/gpt_markdown.dart' show CodeTextSpan;
 
 import '../../../desktop/platform.dart';
 import '../../../desktop/ui/right_click.dart';
@@ -19,7 +18,6 @@ import '../../../l10n/l10n.dart';
 import '../../speech/speech_ui.dart';
 import '../../theme/theme.dart';
 import '../secret_mask.dart';
-import 'message_actions.dart' show copyMessage;
 import 'message_menu.dart';
 
 /// A message's text, selectable where it is: a long-press selects the word
@@ -85,7 +83,7 @@ class _MessageSelectionState extends State<MessageSelection> with AutomaticKeepA
 
   /// A pointer just came up where it went down: the region's own tap, if it
   /// takes it, settles within the same event.
-  PointerUpEvent? _tapUp;
+  bool _tapUp = false;
 
   void _watch(ValueListenable<SelectableRegionSelectionStatus>? status) {
     if (identical(status, _status)) return;
@@ -94,25 +92,9 @@ class _MessageSelectionState extends State<MessageSelection> with AutomaticKeepA
   }
 
   void _onStatus() {
-    final tap = _tapUp;
-    if (tap == null || _status?.value != SelectableRegionSelectionStatus.finalized) return;
-    _tapUp = null;
-    if (_hadSelection || _selected.isNotEmpty) return;
-
-    // Inspect only a settled tap. Giving each code span its own recognizer
-    // would compete with selection and steal taps from code inside links.
-    if (!isDesktop && !widget.live && widget.text.contains('`')) {
-      final box = context.findRenderObject() as RenderBox;
-      final hits = BoxHitTestResult();
-      box.hitTest(hits, position: box.globalToLocal(tap.position));
-      for (final entry in hits.path) {
-        if (entry.target case CodeTextSpan(text: final code?, recognizer: null)) {
-          unawaited(copyMessage(context, code));
-          return;
-        }
-      }
-    }
-    widget.onTap?.call();
+    if (!_tapUp || _status?.value != SelectableRegionSelectionStatus.finalized) return;
+    _tapUp = false;
+    if (!_hadSelection && _selected.isEmpty) widget.onTap?.call();
   }
 
   void _onPointerUp(PointerUpEvent event) {
@@ -121,8 +103,8 @@ class _MessageSelectionState extends State<MessageSelection> with AutomaticKeepA
     if (down == null || down.pointer != event.pointer) return;
     if ((event.position - down.position).distance > kTouchSlop) return;
     if (event.timeStamp - down.timeStamp >= kLongPressTimeout) return;
-    _tapUp = event;
-    scheduleMicrotask(() => _tapUp = null);
+    _tapUp = true;
+    scheduleMicrotask(() => _tapUp = false);
   }
 
   @override
@@ -165,7 +147,7 @@ class _MessageSelectionState extends State<MessageSelection> with AutomaticKeepA
               onMore();
             },
           );
-    final toolbar = glassSelectionToolbar(context, region.contextMenuAnchors, [
+    return glassSelectionToolbar(context, region.contextMenuAnchors, [
       if (onEdit != null)
         ContextMenuButtonItem(
           label: MessageAction.edit.label,
@@ -201,9 +183,6 @@ class _MessageSelectionState extends State<MessageSelection> with AutomaticKeepA
       ?item(ContextMenuButtonType.selectAll),
       ...system.where((i) => !ours.contains(i.type)),
     ]);
-    // Tapping a non-focusable control such as Thinking doesn't blur the region.
-    // Hide only the toolbar so selection handles can still start a drag.
-    return TapRegion(onTapOutside: (_) => region.hideToolbar(false), child: toolbar);
   }
 
   @override
@@ -235,7 +214,7 @@ class _MessageSelectionState extends State<MessageSelection> with AutomaticKeepA
                 onPointerDown: (event) {
                   _down = event;
                   _hadSelection = _selected.isNotEmpty;
-                  _tapUp = null;
+                  _tapUp = false;
                 },
                 onPointerUp: _onPointerUp,
                 onPointerCancel: (_) => _down = null,

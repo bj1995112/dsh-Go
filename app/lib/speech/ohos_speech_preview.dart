@@ -29,8 +29,6 @@ class OhosSpeechSpeaker implements CompanionSpeaker {
   @override
   String? lastError;
   @override
-  int? lastCustomStatusFor(CompanionVoiceSettings settings) => null;
-  @override
   Stream<CompanionVoiceEvent> get events => _events.stream;
   @override
   Stream<void> get stops => _phone.stops;
@@ -53,7 +51,7 @@ class OhosSpeechSpeaker implements CompanionSpeaker {
   // This provider is used for non-DeepSeek SpeakerOut and for settings
   // previews. DeepSeek read-aloud itself selects _OhosDeepSeekOut directly.
   @override
-  void speak(String id, String text, {bool flush = false, bool call = false, Future<void> Function()? beforePlay}) {
+  void speak(String id, String text, {bool flush = false}) {
     if (flush) stop();
     if (!_disposed && !_settings.usesDeepSeekSpeech && _settings.source == CompanionVoiceSource.system) {
       _phone.speak(id, text, flush: flush);

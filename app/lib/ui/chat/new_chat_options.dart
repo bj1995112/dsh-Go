@@ -49,10 +49,12 @@ String? newChatPresetToApply(List<AgentPresetInfo>? all, String? picked) {
   return fallback != null && fallback.broken == null ? fallback.id : null;
 }
 
-/// A withdrawn choice needs a new decision. With no catalog, let the Host
-/// validate the explicit choice instead of silently using a wider default.
-bool newChatPermissionMissing(PermissionState? state, String? picked) =>
-    picked != null && state != null && state.options.isNotEmpty && !state.options.any((o) => o.value == picked);
+/// The permission to apply to a new session for [picked]: null (keep the
+/// effective default) when nothing is picked or the Host no longer offers it.
+String? newChatPermissionToApply(PermissionState? state, String? picked) {
+  if (picked == null || state == null) return picked;
+  return state.options.any((o) => o.value == picked) ? picked : null;
+}
 
 IconData presetIcon(String id) => switch (id) {
   'standard' => AppIcons.presetStandard,
@@ -73,16 +75,13 @@ String effectiveNewChatPermission(
   required bool safeMode,
 }) => local && autoApprove && !safeMode ? 'danger-full-access' : state.hostDefault;
 
-/// The chip and both pickers must agree, even when only a remote host exists.
-final newChatPermissionProvider = Provider.autoDispose.family<String, PermissionState>((ref, state) {
-  final local = ref.watch(activeConnectionProvider.select((c) => c.value?.isLocal ?? false));
-  return effectiveNewChatPermission(
-    state,
-    local: local,
-    autoApprove: local && ref.watch(settingsProvider.select((s) => s.autoApproveCommands)),
-    safeMode: local && ref.watch(localRuntimeProvider.select((s) => s.status.inSafeMode)),
-  );
-});
+/// [effectiveNewChatPermission] for this screen, read once (callbacks).
+String _readEffectivePermission(WidgetRef ref, PermissionState state) => effectiveNewChatPermission(
+  state,
+  local: ref.read(activeConnectionProvider).value?.isLocal ?? false,
+  autoApprove: ref.read(settingsProvider).autoApproveCommands,
+  safeMode: ref.read(localRuntimeProvider).status.inSafeMode,
+);
 
 /// The options row: the agent preset, the permissions and (with folders) the
 /// drawer folder this new chat starts with — light items in one centred line.
@@ -109,7 +108,13 @@ class NewChatOptions extends ConsumerWidget {
 
     final permissions = ref.watch(permissionStateProvider(null)).value;
     final hasPermissions = permissions != null && permissions.options.isNotEmpty;
-    final permission = hasPermissions ? pending.permission ?? ref.watch(newChatPermissionProvider(permissions)) : null;
+    final local = ref.watch(activeConnectionProvider.select((c) => c.value?.isLocal ?? false));
+    final autoApprove = ref.watch(settingsProvider.select((s) => s.autoApproveCommands));
+    final safeMode = ref.watch(localRuntimeProvider.select((s) => s.status.inSafeMode));
+    final permission = hasPermissions
+        ? pending.permission ??
+              effectiveNewChatPermission(permissions, local: local, autoApprove: autoApprove, safeMode: safeMode)
+        : null;
     String? permissionLabel;
     if (permissions != null && permission != null) {
       String? hostName;
@@ -148,7 +153,7 @@ class NewChatOptions extends ConsumerWidget {
           presetIcon(shownPreset.id),
           agentPresetName(shownPreset),
           l10n.featuresAgentPresets,
-          () => unawaited(pickPreset(context, ref)),
+          () => unawaited(_pickPreset(context, ref)),
         ),
       if (permissionLabel != null)
         item(
@@ -156,7 +161,7 @@ class NewChatOptions extends ConsumerWidget {
           AppIcons.permissions,
           permissionLabel,
           l10n.featuresPermissions,
-          () => unawaited(pickPermission(context, ref)),
+          () => unawaited(_pickPermission(context, ref)),
         ),
       if (folderLabel != null && onFolder != null)
         item(const ValueKey('new-chat-folder'), AppIcons.folder, folderLabel!, l10n.viewNewChatFolder, onFolder!),
@@ -169,71 +174,52 @@ class NewChatOptions extends ConsumerWidget {
 
   /// A pick belongs to the screen it was made on: the same host/connection
   /// and still no session.
-  static bool Function() _owner(WidgetRef ref, {String? fromSession}) {
+  static bool Function() _owner(WidgetRef ref) {
     final scope = ref.read(modelSelectionScopeProvider);
-    final revision = ref.read(currentSessionProvider.notifier).selectionRevision;
-    return () =>
-        identical(ref.read(modelSelectionScopeProvider), scope) &&
-        ref.read(currentSessionProvider) == fromSession &&
-        ref.read(currentSessionProvider.notifier).selectionRevision == revision;
+    return () => identical(ref.read(modelSelectionScopeProvider), scope) && ref.read(currentSessionProvider) == null;
   }
 
-  /// A failed mount may not be marked broken in the catalog. Disable it in
-  /// this picker only. A choice changes the draft and never retries sending.
-  /// From the overview the choice starts a new chat, leaving the old preset
-  /// and draft alone. The host only lets a blank session adopt a preset.
-  static Future<bool> pickPreset(
-    BuildContext context,
-    WidgetRef ref, {
-    String? rejectedPreset,
-    String? fromSession,
-  }) async {
-    final current = _owner(ref, fromSession: fromSession);
+  Future<void> _pickPreset(BuildContext context, WidgetRef ref) async {
+    final current = _owner(ref);
     final presets = newChatPresets(ref.read(agentPresetsProvider).value);
     final fallback = defaultPreset(presets);
-    if (fallback == null) return false;
-    bool available(AgentPresetInfo preset) => preset.broken == null && preset.id != rejectedPreset;
+    if (presets.isEmpty || fallback == null) return;
     final selected = ref.read(pendingNewChatModesProvider).preset ?? fallback.id;
     final pick = await showAppSheet<String>(
       context,
       isScrollControlled: true,
       builder: (sheet) => _ChoiceSheet(
-        title: fromSession == null ? sheet.l10n.viewNewChatPresetTitle : sheet.l10n.viewStartChatFromPreset,
+        title: sheet.l10n.viewNewChatPresetTitle,
         rows: [
           for (final preset in presets)
             _Choice(
               value: preset.id,
               icon: presetIcon(preset.id),
               title: agentPresetName(preset),
-              subtitle: available(preset) ? agentPresetDescription(preset) : sheet.l10n.viewNewChatUnavailable,
+              subtitle: preset.broken != null ? sheet.l10n.viewNewChatUnavailable : agentPresetDescription(preset),
               meta: preset.id == fallback.id ? sheet.l10n.viewNewChatDefault : null,
-              enabled: available(preset),
+              enabled: preset.broken == null,
             ),
         ],
         selected: selected,
       ),
     );
     // The options may be gone by now (a session opened): `ref` with them.
-    if (pick == null || !context.mounted || !current()) return false;
-    // A rejected Host default can disagree with the cached list. Name the
-    // replacement explicitly even when the list marks it as the default.
-    final useDefault = rejectedPreset == null && pick == fallback.id;
-    ref.read(pendingNewChatModesProvider.notifier).selectPreset(useDefault ? null : pick);
-    if (fromSession != null) ref.read(currentSessionProvider.notifier).select(null);
-    return true;
+    if (pick == null || !context.mounted || !current()) return;
+    ref.read(pendingNewChatModesProvider.notifier).selectPreset(pick == fallback.id ? null : pick);
   }
 
-  static Future<void> pickPermission(BuildContext context, WidgetRef ref, {bool unavailable = false}) async {
+  Future<void> _pickPermission(BuildContext context, WidgetRef ref) async {
     final current = _owner(ref);
     final state = ref.read(permissionStateProvider(null)).value;
     if (state == null || state.options.isEmpty) return;
-    final fallback = ref.read(newChatPermissionProvider(state));
+    final fallback = _readEffectivePermission(ref, state);
     final selected = ref.read(pendingNewChatModesProvider).permission ?? fallback;
     final pick = await showAppSheet<String>(
       context,
       isScrollControlled: true,
       builder: (sheet) => _ChoiceSheet(
-        title: unavailable ? sheet.l10n.viewNewChatPermissionGone : sheet.l10n.viewNewChatPermissionTitle,
+        title: sheet.l10n.viewNewChatPermissionTitle,
         rows: [
           for (final option in state.options)
             _Choice(

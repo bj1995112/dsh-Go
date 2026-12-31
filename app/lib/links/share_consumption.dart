@@ -1,8 +1,6 @@
 // OH incoming cache ownership only. A channel receipt is not file consumption.
 import 'package:flutter/services.dart';
 
-import '../state/attachments.dart' show maxAttachments;
-
 class ShareConsumption {
   ShareConsumption._(this.id, this._channel, Set<String> paths) : _remaining = Set.of(paths), _paths = paths;
 
@@ -17,7 +15,7 @@ class ShareConsumption {
     if (id is! String ||
         !_uuid.hasMatch(id) ||
         paths.isEmpty ||
-        paths.length > maxAttachments ||
+        paths.length > 9 ||
         _byId.containsKey(id) ||
         _byId.length >= 8) {
       return null;

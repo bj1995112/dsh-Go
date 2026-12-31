@@ -24,7 +24,6 @@ import '../../state/hosts_state.dart';
 import '../../state/remote_pairing_state.dart';
 import '../../state/unified_hosts.dart';
 import '../account/account_widgets.dart' show AccountTile;
-import '../common/gallery_retry.dart';
 import '../shell/page_frame.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
@@ -874,17 +873,12 @@ class _CameraScannerState extends State<_CameraScanner> {
     final messenger = ScaffoldMessenger.maybeOf(context);
     final XFile? picked;
     try {
-      picked = await pickGalleryOrFile(
-        context,
-        gallery: () => ImagePicker().pickImage(source: ImageSource.gallery, requestFullMetadata: false),
-        files: () async => (await pickImageDocument())?.xFile,
-        current: () => !_reported,
-      );
+      picked = await ImagePicker().pickImage(source: ImageSource.gallery, requestFullMetadata: false);
     } catch (_) {
-      if (mounted) messenger?.showSnackBar(SnackBar(content: Text(l10n.chatReadImageFailed)));
+      messenger?.showSnackBar(SnackBar(content: Text(l10n.remotePairImageNoCode)));
       return;
     }
-    if (picked == null || !mounted || _reported) return;
+    if (picked == null || !mounted) return;
     BarcodeCapture? capture;
     try {
       await _initialization;

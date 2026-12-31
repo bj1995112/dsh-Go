@@ -36,10 +36,7 @@ for (const [name, Hub] of [['host', HostHub], ['bridge', BridgeHub]]) for (const
     skip: process.platform === 'win32', timeout: 10_000,
   }, async () => {
     const root = mkdtempSync(join(tmpdir(), 'agent-login-stop-'));
-    const keys = [
-      'PATH', 'DSH_GO_NO_HOST_ENV_PROBE', 'OPENAI_API_KEY', 'CODEX_API_KEY', 'CODEX_EXECUTABLE', 'CLAUDE_CODE_EXECUTABLE',
-    ];
-    const saved = Object.fromEntries(keys.map(key => [key, process.env[key]]));
+    const saved = Object.fromEntries(['PATH', 'OPENAI_API_KEY', 'CODEX_API_KEY'].map(key => [key, process.env[key]]));
     const script = join(root, 'login.cjs');
     writeFileSync(script, `
 const { writeFileSync, renameSync } = require('node:fs');
@@ -72,10 +69,9 @@ renameSync(file + '.tmp', file);
     }
     symlinkSync(command, join(root, 'claude'));
     symlinkSync(command, join(root, 'codex'));
-    // Do not let the login shell replace these two test executables with installed clients.
-    for (const key of keys) delete process.env[key];
     process.env.PATH = root;
-    process.env.DSH_GO_NO_HOST_ENV_PROBE = '1';
+    delete process.env.OPENAI_API_KEY;
+    delete process.env.CODEX_API_KEY;
     const hub = new Hub({ dataRoot: join(root, 'data') });
     let checking, disposal, timer;
     const pids = [];

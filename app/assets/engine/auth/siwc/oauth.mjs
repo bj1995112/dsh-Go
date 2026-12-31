@@ -108,13 +108,9 @@ async function browserCode({ hostId, selected, state, nonce, verifier, notify, s
       failed(error('invalid_callback', 'OpenAI returned a malformed authorization callback.'))
     } else if (providerError) {
       reply(res, 400, 'Authorization was not completed. Return to the app.')
-      if (providerError === 'login_challenge_not_found_in_session') {
-        failed(error('challenge_expired', 'The OpenAI authorization session expired.'))
-      } else if (providerError === 'access_denied') {
-        failed(error('access_denied', 'ChatGPT authorization was declined.'))
-      } else {
-        failed(error('authorization_rejected', 'OpenAI declined the authorization request.'))
-      }
+      failed(providerError === 'access_denied'
+        ? error('access_denied', 'ChatGPT authorization was declined.')
+        : error('authorization_rejected', 'OpenAI declined the authorization request.'))
     } else if (!nonEmpty(code) || (selected
       ? params.has('client_id') && client !== selected.clientId
       : !issuedClient(client))) {
@@ -316,7 +312,7 @@ export function createSiwcOAuth({ fetch = globalThis.fetch, store, getHostId, on
     return { subject: claims.sub, email: nonEmpty(claims.email) ? claims.email : previous?.email ?? null }
   }
 
-  async function authorize(notify, signal, newAccount, onCallback) {
+  async function authorize(notify, signal, newAccount) {
     checkSignal(signal)
     if (pendingSignOut) throw signOutIncomplete()
     await waitFor(load(), signal)
@@ -339,8 +335,6 @@ export function createSiwcOAuth({ fetch = globalThis.fetch, store, getHostId, on
         if (reconnecting && cause.code === 'siwc_access_denied') consentRetry = true
         throw cause
       })
-      // The loopback listener is closed. Stop offering its URL during the exchange.
-      onCallback?.()
       let body
       try {
         body = await exchange({
@@ -492,7 +486,7 @@ export function createSiwcOAuth({ fetch = globalThis.fetch, store, getHostId, on
   }
 
   return {
-    async signIn({ notify, signal, newAccount = false, onCallback }) {
+    async signIn({ notify, signal, newAccount = false }) {
       checkSignal(signal)
       if (pendingSignOut) throw signOutIncomplete()
       if (signInController || signingOut) throw error('busy', 'Another OpenAI authorization operation is in progress.')
@@ -500,7 +494,7 @@ export function createSiwcOAuth({ fetch = globalThis.fetch, store, getHostId, on
       signInController = controller
       const combined = signal ? AbortSignal.any([signal, controller.signal]) : controller.signal
       try {
-        return await serialize(() => authorize(notify, combined, newAccount === true, onCallback))
+        return await serialize(() => authorize(notify, combined, newAccount === true))
       } finally {
         signInController = undefined
       }

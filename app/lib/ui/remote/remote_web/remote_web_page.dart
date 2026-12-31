@@ -10,8 +10,6 @@ import 'package:dsh_remote/dsh_remote.dart'
         RemoteHostSession,
         RemoteRpcException,
         RemoteTunnelCarrier;
-import 'package:flutter/foundation.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:webview_flutter/webview_flutter.dart';
@@ -78,12 +76,6 @@ class _RemoteWebView extends ConsumerStatefulWidget {
 }
 
 class _RemoteWebViewState extends ConsumerState<_RemoteWebView> {
-  // AppPage can bounce even when its sliver fits the screen. Let the WebView
-  // win vertical drags inside it, leaving sideways navigation to the route.
-  static final _gestures = <Factory<OneSequenceGestureRecognizer>>{
-    Factory<VerticalDragGestureRecognizer>(VerticalDragGestureRecognizer.new),
-  };
-
   late final RemoteDshWeb _web;
   late final WebViewGuard _guard;
   late final AppLifecycleListener _lifecycle;
@@ -406,8 +398,7 @@ class _RemoteWebViewState extends ConsumerState<_RemoteWebView> {
                       )
                     : Stack(
                         children: [
-                          if (controller != null && _root != null)
-                            WebViewWidget(controller: controller, gestureRecognizers: _gestures),
+                          if (controller != null && _root != null) WebViewWidget(controller: controller),
                           if (!_ready)
                             Center(
                               child: Column(

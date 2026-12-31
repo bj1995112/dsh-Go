@@ -117,8 +117,6 @@ typedef RelayStateCallback = void Function(RelayConnectionState state, HostLinkE
 /// protocol), implemented by `DshRemoteRelayBackend`. [UnavailableRelayBackend]
 /// turns the relay off; tests use a fake.
 abstract class RelayBackend {
-  const RelayBackend();
-
   /// False when the relay is turned off ([UnavailableRelayBackend]).
   bool get available;
 
@@ -143,13 +141,6 @@ abstract class RelayBackend {
 
   /// Hosts on the account with live presence. [refresh] bypasses caches.
   Future<List<RelayHost>> listHosts({bool refresh = false});
-
-  /// Fresh presence and trust for the selected Host. Backends that can
-  /// resolve a single descriptor need not wait for the rest of the directory.
-  Future<RelayHost?> resolveHost(String hostId) async {
-    final hosts = await listHosts(refresh: true);
-    return hosts.where((host) => host.id == hostId).firstOrNull;
-  }
 
   /// The person confirmed [host]'s fingerprint: pin it on the next connect,
   /// but only if the Host still presents exactly that key.
@@ -178,7 +169,6 @@ abstract class RelayBackend {
 
 /// Optional real network observations, without expanding the account/backend contract.
 abstract interface class RelayNetworkBackend {
-  bool retryTransport(DshClient client, {bool duringBackoff = false});
   RemoteNetworkStatus? networkOf(DshClient client);
   Future<RemoteNetworkStatus?> inspectNetwork(DshClient client);
 }
@@ -195,7 +185,7 @@ abstract interface class RelayHostRemovalBackend {
 }
 
 /// The relay turned off: nothing to sign in to or connect to.
-class UnavailableRelayBackend extends RelayBackend {
+class UnavailableRelayBackend implements RelayBackend {
   const UnavailableRelayBackend();
 
   static HostLinkError get _error => HostLinkError(HostLinkErrorKind.unavailable, appL10n.remoteUnavailable);
@@ -258,10 +248,8 @@ class RelayHostLink implements HostLink, NetworkInspectableHostLink {
   final RelayBackend backend;
   final String hostId;
 
-  /// Looks the host up in the account's authorized directory.
+  /// Looks the host up in the account's (refreshed) list.
   final Future<RelayHost?> Function() resolveHost;
-  String? _resolvedName;
-  String? get resolvedName => _resolvedName;
   final Backoff _backoff;
 
   final _statuses = StreamController<HostLinkStatus>.broadcast(sync: true);
@@ -301,20 +289,9 @@ class RelayHostLink implements HostLink, NetworkInspectableHostLink {
   @override
   Future<DshClient> open() {
     if (_closed) return Future.error(StateError('link closed'));
-    final pending = _opening;
-    if (pending != null) return pending;
-    final client = _client;
-    if (client != null) {
-      if (_status.isConnected) return Future.value(client);
-      // A host can be reselected before the carrier's ready event reaches
-      // this link. Keep its subscriptions and the in-flight handshake.
-      if (_status.phase == HostLinkPhase.reconnecting && backend.reconnect(client)) return Future.value(client);
-    }
-    // The first status notification is synchronous and can itself call open.
-    final result = Completer<DshClient>();
-    _opening = result.future;
-    result.complete(_run().whenComplete(() => _opening = null));
-    return result.future;
+    final client = currentClient;
+    if (client != null) return Future.value(client);
+    return _opening ??= _run().whenComplete(() => _opening = null);
   }
 
   Future<DshClient> _run() async {
@@ -355,7 +332,6 @@ class RelayHostLink implements HostLink, NetworkInspectableHostLink {
     if (host == null) {
       throw HostLinkError(HostLinkErrorKind.notLoggedIn, appL10n.remoteErrHostNotFound);
     }
-    _resolvedName = host.name;
     if (!host.online) {
       throw HostLinkError(HostLinkErrorKind.hostOffline, appL10n.remoteErrHostOffline, retryable: true);
     }
@@ -389,9 +365,11 @@ class RelayHostLink implements HostLink, NetworkInspectableHostLink {
     _client = client;
     // Ready may have been followed by a loss before this continuation ran.
     if (latestState case (final state, final error)
-        when state == RelayConnectionState.failed || state == RelayConnectionState.disconnected) {
+        when state == RelayConnectionState.reconnecting ||
+            state == RelayConnectionState.failed ||
+            state == RelayConnectionState.disconnected) {
       _onRelayState(state, error);
-    } else if (latestState?.$1 != RelayConnectionState.reconnecting) {
+    } else {
       _emit(_connected(client));
     }
     if (_published) _clients.add(client);
@@ -399,12 +377,10 @@ class RelayHostLink implements HostLink, NetworkInspectableHostLink {
     return client;
   }
 
-  /// The carrier can already be retrying before its first ready event.
-  /// Expose that state while [open] still owns the pending client.
+  /// States from the relay client. Before [open] resolves they only move the
+  /// progress steps; afterwards the client's own reconnects drive the status.
   void _onRelayState(RelayConnectionState state, HostLinkError? error) {
     _networkEpoch++;
-    // A reconnected client can keep the same identity but use a new ICE pair.
-    _networkInspection = null;
     final opened = _client != null;
     switch (state) {
       case RelayConnectionState.connecting:
@@ -414,7 +390,7 @@ class RelayHostLink implements HostLink, NetworkInspectableHostLink {
       case RelayConnectionState.connected:
         if (opened) _emit(_connected(_client!));
       case RelayConnectionState.reconnecting:
-        if (opened || _connecting) {
+        if (opened) {
           _reconnects++;
           _emit(HostLinkStatus(HostLinkPhase.reconnecting, attempt: _reconnects, error: error));
         }
@@ -451,13 +427,14 @@ class RelayHostLink implements HostLink, NetworkInspectableHostLink {
     final client = currentClient;
     final inspector = backend;
     if (_closed || client == null || inspector is! RelayNetworkBackend) return Future.value(null);
-    final epoch = _networkEpoch;
-    return _networkInspection ??= _inspectNetwork(client, inspector as RelayNetworkBackend, epoch).whenComplete(() {
-      if (_networkEpoch == epoch) _networkInspection = null;
-    });
+    return _networkInspection ??= _inspectNetwork(
+      client,
+      inspector as RelayNetworkBackend,
+    ).whenComplete(() => _networkInspection = null);
   }
 
-  Future<RemoteNetworkStatus?> _inspectNetwork(DshClient client, RelayNetworkBackend inspector, int epoch) async {
+  Future<RemoteNetworkStatus?> _inspectNetwork(DshClient client, RelayNetworkBackend inspector) async {
+    final epoch = _networkEpoch;
     try {
       final value = await inspector.inspectNetwork(client).timeout(const Duration(seconds: 3), onTimeout: () => null);
       if (_closed || epoch != _networkEpoch || currentClient != client || value == null) return null;
@@ -483,6 +460,8 @@ class RelayHostLink implements HostLink, NetworkInspectableHostLink {
         _delay.skip();
         return;
       }
+      final client = _client;
+      if (client != null && backend.reconnect(client)) return;
       unawaited(open().then((_) {}, onError: (_) {}));
     } else if (_status.phase == HostLinkPhase.failed && (_status.error?.retryable ?? false)) {
       retry();
@@ -494,15 +473,7 @@ class RelayHostLink implements HostLink, NetworkInspectableHostLink {
   /// fresh connect publishes a new client through [clients].
   @override
   void retry() {
-    if (currentClient case final connected?) {
-      if (backend case final RelayNetworkBackend network) network.retryTransport(connected);
-      return;
-    }
     if (_status.phase == HostLinkPhase.reconnecting) {
-      final client = _client;
-      if (backend case final RelayNetworkBackend network when _opening == null && client != null) {
-        if (network.retryTransport(client, duringBackoff: true)) return;
-      }
       kick();
       return;
     }

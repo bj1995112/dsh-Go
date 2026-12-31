@@ -20,31 +20,7 @@ import io.github.ccch1mneyyy.dsh_app.MainActivity
 import io.github.ccch1mneyyy.dsh_app.nativemedia.MicArbiter
 import io.github.ccch1mneyyy.dsh_app.nativemedia.NativeTrial
 import io.github.ccch1mneyyy.dsh_app.nativemedia.SpeechGates
-import io.github.ccch1mneyyy.dsh_app.nativemedia.callGate
 import io.github.ccch1mneyyy.dsh_app.nativemedia.TurnPause
-
-// Android 8 otherwise adjusts the ringer while idle. Let the system choose during a call.
-internal fun volumeKeyStream(sdk: Int, inCall: Boolean): Int? = when {
-    sdk >= Build.VERSION_CODES.P -> null
-    inCall -> AudioManager.USE_DEFAULT_STREAM_TYPE
-    else -> AudioManager.STREAM_MUSIC
-}
-
-internal fun voiceUsage(forCall: Boolean, active: Boolean, speaker: Boolean): Int =
-    if (forCall && active && !speaker) AudioAttributes.USAGE_VOICE_COMMUNICATION else AudioAttributes.USAGE_MEDIA
-
-// A saved loudspeaker preference must not override a connected headset on
-// entry. An explicit tap during the call lets the user switch away from it.
-internal fun callOutputType(loud: Boolean, manual: Boolean, headset: Int?): Int =
-    if (loud && (manual || headset == null)) AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
-    else headset ?: AudioDeviceInfo.TYPE_BUILTIN_EARPIECE
-
-// Android may still report the old device while a successful request takes
-// effect. Only consult it when the target was absent or the request failed.
-internal fun speakerAfterRoute(previous: Boolean, acceptedType: Int?, currentType: () -> Int?): Boolean {
-    val device = acceptedType ?: currentType() ?: return previous
-    return device == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
-}
 
 /**
  * Speech audio for 朗读 and 语音通话: MethodChannel `dsh/speech` (lib/speech/speech_audio.dart).
@@ -53,9 +29,9 @@ internal fun speakerAfterRoute(previous: Boolean, acceptedType: Int?, currentTyp
  * the bytes waiting to play, -1 when the stream is gone), `waiting` {id}, `end` {id}, `stop`. Opening a stream stops the one before. A `call` stream plays as voice
  * communication (so the echo canceller hears it); others as media, ducking other apps.
  *
- * Calls — `callStart` {bargeIn, pause, volumeGate?} answers "ok", "permission" or "microphone"; `callStop`; `callMute`
+ * Calls — `callStart` {bargeIn, pause} answers "ok", "permission" or "microphone"; `callStop`; `callMute`
  * {on}; `callBargeIn` {on}; `callPause` {pause: quick|normal|patient}; `callPlaying` {on} (another player of the app's voice, such as the phone's
- * own text-to-speech, started or stopped); `callSpeaker` {on, manual?}. A call holds the app's one microphone
+ * own text-to-speech, started or stopped); `callSpeaker` {on}. A call holds the app's one microphone
  * ([MicArbiter]) and puts audio in communication mode, on the loudspeaker unless a headset is there;
  * the screen stays on meanwhile (a backgrounded app gets no microphone).
  *
@@ -77,13 +53,10 @@ class SpeechPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandl
     private var capture: CallCapture? = null
     private var callTitle: String? = null
     private var mic = 0
+    private var previousMode: Int? = null
     private var speaker = true
     private var externalPlaying = false
     private var activity: ActivityPluginBinding? = null
-
-    // Only an utterance requested by our live earpiece call should use the call volume.
-    // The system's global audio mode may belong to another app.
-    internal fun readAloudUsage(forCall: Boolean) = voiceUsage(forCall, capture != null, speaker)
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         context = binding.applicationContext
@@ -99,12 +72,7 @@ class SpeechPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandl
 
     override fun onAttachedToActivity(binding: ActivityPluginBinding) {
         activity = binding
-        syncVolumeKeys()
         if (capture != null) keepScreenOn(true)
-    }
-
-    private fun syncVolumeKeys() {
-        volumeKeyStream(Build.VERSION.SDK_INT, capture != null)?.let { activity?.activity?.volumeControlStream = it }
     }
 
     override fun onDetachedFromActivityForConfigChanges() {
@@ -159,7 +127,6 @@ class SpeechPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandl
                     TurnPause.of(call.argument<String>("pause")),
                     call.argument<Boolean>("background") == true,
                     call.argument<String>("title"),
-                    call.argument<Boolean>("volumeGate") == true,
                 ),
             )
             "callBackground" -> result.success(
@@ -189,7 +156,8 @@ class SpeechPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandl
                 result.success(null)
             }
             "callSpeaker" -> {
-                if (capture != null) route(call.argument<Boolean>("on") != false, call.argument<Boolean>("manual") == true)
+                speaker = call.argument<Boolean>("on") != false
+                if (capture != null) route()
                 result.success(speaker)
             }
             else -> result.notImplemented()
@@ -265,27 +233,28 @@ class SpeechPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandl
 
     // ── Calls ─────────────────────────────────────────────────────────────
 
-    private fun startCall(bargeIn: Boolean, pause: TurnPause, background: Boolean, title: String?, volumeGate: Boolean): String {
+    private fun startCall(bargeIn: Boolean, pause: TurnPause, background: Boolean, title: String?): String {
         if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             return "permission"
         }
         endCall()
         mic = MicArbiter.beginDictation()
         val marks = NativeTrial.marks(context.getSharedPreferences("speech_native", Context.MODE_PRIVATE))
-        val c = CallCapture(main, captureListener) { echo ->
-            callGate(volumeGate, echo) { SpeechGates.create(context.assets, echo, marks) }
-        }
+        val c = CallCapture(main, captureListener) { SpeechGates.create(context.assets, it, marks) }
         c.bargeIn = bargeIn
         c.pause = pause
-        runCatching { audio?.mode = AudioManager.MODE_IN_COMMUNICATION }
-        requestCallFocus(c)
+        val am = audio
+        if (am != null) {
+            previousMode = am.mode
+            runCatching { am.mode = AudioManager.MODE_IN_COMMUNICATION }
+        }
+        requestCallFocus()
         route()
         if (!c.start()) {
             endCall()
             return "microphone"
         }
         capture = c
-        syncVolumeKeys()
         callTitle = title
         keepScreenOn(true)
         syncPlaying()
@@ -319,10 +288,10 @@ class SpeechPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandl
             send("callAction", "action" to "mute", "muted" to next)
         }
 
-        override fun onHangUp(taskRemoved: Boolean) {
+        override fun onHangUp() {
             if (capture == null) return
             endCall()
-            send("callAction", "action" to "hangUp", "taskRemoved" to taskRemoved)
+            send("callAction", "action" to "hangUp")
         }
 
         override fun onBackgroundChanged(active: Boolean) {
@@ -330,7 +299,7 @@ class SpeechPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandl
         }
     }
 
-    private fun requestCallFocus(owner: CallCapture) {
+    private fun requestCallFocus() {
         val am = audio ?: return
         abandonCallFocus()
         val request = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
@@ -340,15 +309,11 @@ class SpeechPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandl
                     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                     .build(),
             )
-            .setOnAudioFocusChangeListener { change ->
-                // Transient prompts need not end a call. Keep the numeric signal for diagnostics.
-                send("callAudioFocus", "code" to change, owner = owner)
-            }
+            .setOnAudioFocusChangeListener { /* Keep call alive across transient prompts; Capture reports real mic loss. */ }
             .build()
         if (runCatching { am.requestAudioFocus(request) }.getOrNull() == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
             callFocus = request
         } else {
-            send("callAudioFocus", "code" to AudioManager.AUDIOFOCUS_REQUEST_FAILED, owner = owner)
             runCatching { am.abandonAudioFocusRequest(request) }
         }
     }
@@ -371,8 +336,6 @@ class SpeechPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandl
 
         override fun onLevel(value: Double) = send("micLevel", "value" to value)
 
-        override fun onSilenced(silenced: Boolean) = send("callMicSilenced", "silenced" to silenced, owner = capture)
-
         override fun onError(reason: String) = send("callError", "reason" to reason)
     }
 
@@ -381,23 +344,24 @@ class SpeechPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandl
         capture?.setPlaying(playing)
     }
 
-    /** Report the selected output rather than echoing the toggle. */
+    /** Loudspeaker, or the headset when one is there and the person did not ask for the speaker. */
     @Suppress("DEPRECATION")
-    private fun route(loud: Boolean = speaker, manual: Boolean = false) {
+    private fun route() {
         val am = audio ?: return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val devices = runCatching { am.availableCommunicationDevices }.getOrDefault(emptyList())
             val headset = devices.firstOrNull { it.type in HEADSETS }
-            val type = callOutputType(loud, manual, headset?.type)
-            val target = devices.firstOrNull { it.type == type }
-            val accepted = target?.takeIf { runCatching { am.setCommunicationDevice(it) }.getOrDefault(false) }
-            speaker = speakerAfterRoute(speaker, accepted?.type) { runCatching { am.communicationDevice?.type }.getOrNull() }
+            val target = if (speaker && headset == null) {
+                devices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_SPEAKER }
+            } else {
+                headset ?: devices.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_EARPIECE }
+            }
+            if (target != null) runCatching { am.setCommunicationDevice(target) }
         } else {
             val wired = runCatching {
                 am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any { it.type in HEADSETS }
             }.getOrDefault(false)
-            val requested = loud && (manual || !wired)
-            if (runCatching { am.isSpeakerphoneOn = requested }.isSuccess) speaker = requested
+            runCatching { am.isSpeakerphoneOn = speaker && !wired }
         }
     }
 
@@ -409,33 +373,31 @@ class SpeechPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandl
         val c = capture
         capture = null
         c?.stop()
-        if (c != null) {
-            syncVolumeKeys()
-            keepScreenOn(false)
-        }
+        if (c != null) keepScreenOn(false)
         stream?.takeIf { it.call }?.stop()
-        externalPlaying = false
-        if (mic == 0) return
-        MicArbiter.endDictation(mic)
-        mic = 0
-        val am = audio ?: return
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            runCatching { am.clearCommunicationDevice() }
-        } else {
-            runCatching { am.isSpeakerphoneOn = false }
+        if (mic != 0) {
+            MicArbiter.endDictation(mic)
+            mic = 0
         }
-        // The old system mode may belong to a different process. MODE_NORMAL
-        // releases our own request, letting Android choose the next owner.
-        runCatching { am.mode = AudioManager.MODE_NORMAL }
+        val am = audio
+        val mode = previousMode
+        previousMode = null
+        externalPlaying = false
+        if (am != null && mode != null) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                runCatching { am.clearCommunicationDevice() }
+            } else {
+                runCatching { am.isSpeakerphoneOn = false }
+            }
+            runCatching { am.mode = mode }
+        }
     }
 
-    private fun send(type: String, vararg fields: Pair<String, Any?>, owner: CallCapture? = null) {
+    private fun send(type: String, vararg fields: Pair<String, Any?>) {
         val args = HashMap<String, Any?>()
         args["type"] = type
         for ((k, v) in fields) args[k] = v
-        main.post {
-            if (owner == null || capture === owner) runCatching { methods.invokeMethod("event", args) }
-        }
+        main.post { runCatching { methods.invokeMethod("event", args) } }
     }
 
     companion object {

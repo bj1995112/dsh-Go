@@ -16,12 +16,9 @@ String? commandResultCopy(CommandNotice notice) {
   if (text == null) return null;
   switch (notice.name) {
     case 'compact':
-      final match = RegExp(r'^Compacted (\d+) history items \(~(\d+) tokens\)\.(?=\r?\n|$)').firstMatch(text);
+      final match = RegExp(r'^Compacted (\d+) history items \(~(\d+) tokens\)\.$').firstMatch(text);
       if (match != null) {
-        final count = int.tryParse(match[1]!);
-        final tokens = int.tryParse(match[2]!);
-        if (count == null || tokens == null) return null;
-        return appL10n.chatCommandCompacted(count, formatTokens(tokens)) + text.substring(match.end);
+        return appL10n.chatCommandCompacted(int.parse(match[1]!), formatTokens(int.parse(match[2]!)));
       }
       return _compact[text];
     case 'plan':

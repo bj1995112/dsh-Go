@@ -152,12 +152,12 @@ class PhoneStaleRefreshTest {
         }
     }
 
-    @Test fun interruptedRefreshIsNotAUserStopAndDoesNotReplayTheTap() {
+    @Test fun interruptedReadUsesExistingStopPathWithoutReplay() {
         Fixture().use { f ->
             f.onObserve = { throw InterruptedException("cancel read") }
             val out = f.tap()
             assertTrue(out.isError)
-            assertEquals("本次手机调用被中断。请先核对回执和当前状态，不要自动重试。", out.text)
+            assertTrue(out.text.startsWith(PhoneTasks.STOPPED_MESSAGE))
             assertEquals(1, f.reads)
             assertEquals(1, f.writes)
         }

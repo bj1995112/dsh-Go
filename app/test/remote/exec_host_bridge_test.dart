@@ -154,10 +154,9 @@ class _Rig {
         sockets.add(socket);
         return socket;
       },
-      loadSecrets: (host) async {
+      loadSecrets: (id) async {
         secretReads++;
-        expect(host.id, _host.id);
-        expect(host.auth, _host.auth);
+        expect(id, _host.id);
         return _secrets;
       },
       transportFactory: (params, verify) async {

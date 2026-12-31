@@ -9,7 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';
 import '../../state/models_state.dart';
-import '../../state/providers_state.dart' show formatTokens, isSubscriptionRoute;
+import '../../state/providers_state.dart' show formatTokens;
 import '../../state/read_list_cache.dart' show ReadListStatus;
 import '../../state/subscriptions_state.dart';
 import '../common/app_dialog.dart';
@@ -24,7 +24,6 @@ import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'model_context_page.dart';
 import 'provider_widgets.dart';
-import 'subscription_quota.dart';
 import 'subscription_sheet.dart';
 
 class SubscriptionPage extends ConsumerStatefulWidget {
@@ -43,8 +42,6 @@ class _SubscriptionPageState extends ConsumerState<SubscriptionPage> {
   String get _label => _official ? 'OpenAI' : subscriptionLabel(widget.subscription);
 
   Future<void> _signOut() async {
-    final backend = ref.read(subscriptionBackendProvider);
-    if (backend == null) return;
     final ok = await showAppDialog<bool>(
       context: context,
       builder: (dialog) => AlertDialog(
@@ -68,16 +65,13 @@ class _SubscriptionPageState extends ConsumerState<SubscriptionPage> {
       final current = ref.read(officialChatGptStatusProvider);
       if (current == null || (!current.signedIn && !current.signOutPending)) return;
     }
-    if (!identical(backend, ref.read(subscriptionBackendProvider))) {
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(context.l10n.engineSettingsHostChanged)));
-      return;
-    }
-    final scope = ProviderScope.containerOf(context, listen: false);
+    final backend = ref.read(subscriptionBackendProvider);
+    if (backend == null) return;
     setState(() => _busy = true);
     try {
       await backend.signOut(widget.subscription);
-      refreshAfterSubscriptionChangeIn(scope);
-      if (mounted) closeProviderPage(context);
+      refreshAfterSubscriptionChange(ref);
+      if (mounted) Navigator.of(context).pop();
     } catch (error) {
       if (!mounted) return;
       if (_official && error is DshRemoteException && error.code == 'app-auth/revocation-unconfirmed') {
@@ -85,7 +79,7 @@ class _SubscriptionPageState extends ConsumerState<SubscriptionPage> {
         ScaffoldMessenger.maybeOf(context)?.showSnackBar(
           SnackBar(content: Text(context.l10n.engineSubscriptionRevocationUnconfirmed)),
         );
-        closeProviderPage(context);
+        Navigator.of(context).pop();
         return;
       }
       final cleanupFailed = _official && error is DshRemoteException && error.code == 'app-auth/sign-out-failed';
@@ -162,14 +156,6 @@ class _SubscriptionPageState extends ConsumerState<SubscriptionPage> {
 
     return AppPage(
       title: _label,
-      actions: [
-        if (signedIn && (!failed || models.isNotEmpty))
-          GlassIconButton(
-            icon: AppIcons.refresh,
-            tooltip: l10n.agentModelsRefresh,
-            onPressed: catalog.isLoading ? null : () => ref.invalidate(modelCatalogProvider),
-          ),
-      ],
       hero: PageHero(
         leading: Monogram(_label, size: 56, letter: subscriptionLetter(widget.subscription)),
         title: _label,
@@ -202,8 +188,6 @@ class _SubscriptionPageState extends ConsumerState<SubscriptionPage> {
               ],
             ),
             gap,
-            if (signedIn && profile != null && isSubscriptionRoute(profile))
-              SubscriptionQuota(subscription: widget.subscription),
             if (signOutPending)
               FeatureNote(l10n.engineSubscriptionSignOutFailed(l10n.commonRetry))
             else if (_official && signedIn && status?.planEnabled == false)

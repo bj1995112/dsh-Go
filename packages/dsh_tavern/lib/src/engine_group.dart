@@ -442,7 +442,7 @@ class _GroupCoordinator {
           final chat = engine._store.chat(chatId);
           final persona = engine._personas.resolve(personaId: chat.personaId);
           final preset = engine._resolvePreset(chat).selection;
-          if (engine._storePaused ||
+          if (engine._capturingBackup ||
               engine._mainBusy(chatId) ||
               engine._mutations.containsKey(chatId) ||
               engine._globalPresetUpdate ||
@@ -585,7 +585,7 @@ class _GroupCoordinator {
       final version = round.input.isNotEmpty && leaf != null && !writesSelection
           ? engine._store.readGameplayBindingStamp()
           : null;
-      final history = engine._store.inputHistoryTo(round.group.chatId, leaf, includeGroup: writesSelection);
+      final history = engine._historyTo(round.group.chatId, leaf);
       round.planned.addAll(_select(round, history));
       round.remaining.addAll(round.planned);
       if (writesSelection) {

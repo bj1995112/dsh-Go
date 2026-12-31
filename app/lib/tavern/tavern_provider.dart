@@ -75,7 +75,6 @@ TavernModelConfig tavernModelConfig(
     model: model,
     deepseek: channel?.deepseek ?? true,
     thinking: thinking,
-    reasoningEffort: channel?.reasoningEffort ?? TavernReasoningEffort.auto,
     headers: channel?.headers ?? const {},
     auxiliary: auxiliary,
   );
@@ -84,7 +83,7 @@ TavernModelConfig tavernModelConfig(
     settings.activeChannel,
     settings.activeModel,
     thinking: settings.thinking,
-    // Helpers keep the selected channel's effort. DeepSeek thinking stays off.
+    // 辅助模型: thinking off, as the engine's own choice has it.
     auxiliary: switch (settings.auxiliary) {
       tavernAuxiliaryDeepSeek => config(null, tavernModels.first),
       _ when helper != null => config(helper, helper.model),

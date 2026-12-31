@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../feel/feel.dart';
@@ -45,21 +44,11 @@ Future<void> confirmCredentialRecovery(BuildContext context, WidgetRef ref) asyn
   }
 }
 
-/// True when the platform gave us a specific recovery step. On Linux use
-/// libsecret's error code alone, without surfacing the native error details.
+/// At a save that failed: true when [error] means the saved credentials can't
+/// be read, after offering to clear them. False leaves the failure to the
+/// caller, always so off HarmonyOS.
 Future<bool> offerCredentialRecovery(BuildContext context, WidgetRef ref, Object error) async {
-  final os = ref.read(operatingSystemProvider);
-  if (os == 'linux' && error is PlatformException) {
-    final hint = switch (error.code) {
-      'Libsecret error' => context.l10n.shellLinuxKeyringUnavailable,
-      'KeyringLocked' => context.l10n.shellLinuxKeyringLocked,
-      _ => null,
-    };
-    if (hint == null) return false;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(hint)));
-    return true;
-  }
-  if (os != 'ohos' || !credentialsUnreadable(error)) return false;
+  if (ref.read(operatingSystemProvider) != 'ohos' || !credentialsUnreadable(error)) return false;
   await confirmCredentialRecovery(context, ref);
   return true;
 }

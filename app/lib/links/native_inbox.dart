@@ -15,7 +15,7 @@ import 'package:flutter/services.dart';
 class NativeInbox<T> {
   NativeInbox(this.channel, {required this.method, required this.parse}) {
     _controller = StreamController<T>.broadcast(onListen: _flush);
-    channel.setMethodCallHandler(handleCall);
+    channel.setMethodCallHandler(_onCall);
     unawaited(_ready());
   }
 
@@ -43,7 +43,7 @@ class NativeInbox<T> {
     }
   }
 
-  Future<Object?> handleCall(MethodCall call) async {
+  Future<Object?> _onCall(MethodCall call) async {
     if (call.method != method) throw MissingPluginException(call.method);
     final item = parse(call.arguments);
     if (item != null) add(item);

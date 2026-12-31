@@ -73,8 +73,8 @@ internal class ShellRootBackend(
                 return ShellConnection(errorCode = "rootStartFailed")
             }
             candidate = ShellLink.root(process, initialProbeTimeoutMs)
-            val probeError = try {
-                candidate.probeError()
+            val probed = try {
+                candidate.probe()
             } catch (e: IOException) {
                 return ShellConnection(
                     errorCode = when (e.message) {
@@ -84,8 +84,7 @@ internal class ShellRootBackend(
                     },
                 )
             }
-            if (probeError != null) return ShellConnection(errorCode = probeError)
-            if (candidate.uid != 0) {
+            if (!probed || candidate.uid != 0) {
                 return ShellConnection(errorCode = "identityChanged")
             }
             if (!runCatching { isUnlocked() }.getOrDefault(false)) {

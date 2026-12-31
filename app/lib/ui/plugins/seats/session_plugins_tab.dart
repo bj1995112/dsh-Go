@@ -13,7 +13,6 @@ import '../../../plugins/native/native_icons.dart';
 import '../../../plugins/native/native_model.dart';
 import '../../../plugins/native/native_state.dart';
 import '../../../plugins/seams/seams.dart';
-import '../../../plugins/seams/seat_preferences.dart';
 import '../../../state/plugins_state.dart';
 import '../../common/app_sheet.dart' show groupTitleStyle;
 import '../../common/list_page_row.dart';
@@ -72,9 +71,7 @@ final sessionPluginPlanProvider = Provider.autoDispose.family<SeatPlan, String>(
   if (sessionItems.any((i) => i.mode != SeatMode.hidden)) {
     return SeatPlan(tabs.seat, [...sessionItems, ...views.items]);
   }
-  final panels = ref
-      .watch(seatPlanProvider(const SeatRequest(slot: Slots.main, placement: SeatPlacement.page)))
-      .forChat(ref.watch(hiddenChatWebPluginsProvider));
+  final panels = ref.watch(seatPlanProvider(const SeatRequest(slot: Slots.main, placement: SeatPlacement.page)));
   return views.isEmpty ? panels : SeatPlan(views.seat, [...views.items, ...panels.items]);
 });
 
@@ -199,7 +196,11 @@ class _SingleTabState extends ConsumerState<_SingleTab> {
           Expanded(
             child: KeyedSubtree(
               key: ValueKey('session-canvas|${canvasAdapter.canvas.package}|${canvasAdapter.canvas.id}'),
-              child: NativeCanvasView(canvas: canvasAdapter.canvas, sessionId: widget.seat.sessionId, embedded: true),
+              child: NativeCanvasView(
+                canvas: canvasAdapter.canvas,
+                sessionId: widget.seat.sessionId,
+                embedded: true,
+              ),
             ),
           ),
         ],

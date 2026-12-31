@@ -212,7 +212,7 @@ class _Room {
   Directory? phoneDirectory;
   late final client = _Client(bridge);
   final commands = <(String, Map<String, Object?>)>[];
-  late CompanionStageEvents events;
+  CompanionStageEvents? events;
   late ProviderContainer container;
   late CompanionMemoryOwner memory;
 
@@ -316,7 +316,6 @@ class _Room {
       };
       await prefs.setString('companion_sessions', jsonEncode(saved));
     }
-    final stageBuilt = Completer<void>();
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -348,14 +347,17 @@ class _Room {
             stageController: CompanionStageController(sink: (type, args) => commands.add((type, args))),
             stageBuilder: (_, next) {
               events = next;
-              if (!stageBuilt.isCompleted) stageBuilt.complete();
               return const SizedBox.expand();
             },
           ),
         ),
       ),
     );
-    await settleMixed(tester, stageBuilt.future);
+    for (var i = 0; i < 100 && events == null; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 10)));
+      await tester.pump();
+    }
+    expect(events, isNotNull);
     container = ProviderScope.containerOf(tester.element(find.byType(CompanionPage)));
     container.read(companionSessionsProvider);
     memory = await settleMixed(tester, container.read(companionMemoryOwnerProvider(root.absolute.path).future));
@@ -364,7 +366,7 @@ class _Room {
     seed?.call(memory);
     await flush(tester);
     expect(container.read(companionSessionsProvider.notifier).of(HostRef.local)?.sessionId, _session);
-    events.onReady();
+    events!.onReady();
     await settleMixed(tester, phone.readStarted.future);
     await flush(tester);
     expect(phone.reads, 1);
@@ -537,7 +539,7 @@ void main() {
     final room = _Room(temporary);
     await room.open(tester);
     try {
-      room.events.onTouch('face', 'tap');
+      room.events!.onTouch('face', 'tap');
       await tester.pump();
       final line = room.speech(tester);
       expect(line, isNotNull);
@@ -556,7 +558,7 @@ void main() {
     await room.open(tester);
     try {
       final l10n = room.l10n(tester);
-      room.events.onObject('snack');
+      room.events!.onObject('snack');
       await tester.pump(const Duration(milliseconds: 100));
       expect(room.speech(tester), isNull);
       room.phone.release();

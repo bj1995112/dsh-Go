@@ -196,8 +196,7 @@ export function resolveAcpChannelEnv({ dataRoot, backendId, channel, key, gatewa
   const effectiveKey = isGateway ? gatewayEndpoint.token : key;
   if (!effectiveKey) return {};
   const primaryModel = primaryModelOf(channel);
-  const extra = { ...channel.extraEnv };
-  delete extra.DSH_GO_CODEX_MODEL_WINDOWS;
+  const extra = channel.extraEnv ?? {};
 
   if (backendId === 'acp:agy') {
     const baseUrl = isGateway ? gatewayEndpoint.rootUrl : (channel.endpoints?.gemini || undefined);

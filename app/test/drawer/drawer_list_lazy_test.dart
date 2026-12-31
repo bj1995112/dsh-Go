@@ -50,7 +50,6 @@ Future<ProviderContainer> _pump(
   DrawerView view = const DrawerView(loaded: true),
   _Workspaces? workspaces,
   Set<String> unread = const {},
-  Map<String, PendingKind> pending = const {},
   ValueChanged<String>? onOpen,
   ValueChanged<SessionSummary>? onLongPress,
   bool animations = false,
@@ -63,7 +62,7 @@ Future<ProviderContainer> _pump(
         drawerScopeProvider.overrideWithValue(DrawerScope(sessions: sessions, bots: const [], scoped: false)),
         workspacesProvider.overrideWith(() => workspaces ?? _Workspaces()),
         currentSessionProvider.overrideWith(() => FakeCurrentSession(null)),
-        pendingInteractionsProvider.overrideWith(() => FixedPending(pending)),
+        pendingInteractionsProvider.overrideWith(() => FixedPending(const {})),
         unreadSessionIdsProvider.overrideWithValue(unread),
       ],
       home: Scaffold(
@@ -214,30 +213,6 @@ void main() {
     await tester.pump();
     expect(tester.element(_tile('s2')), same(element));
     expect(tester.getTopLeft(_tile('s2')).dy, lessThan(tester.getTopLeft(_tile('s0')).dy));
-  });
-
-  testWidgets('collapsed folders summarize pending, running and unread only for their own rows', (tester) async {
-    final sessions = List.generate(5, _Session.new);
-    final container = await _pump(
-      tester,
-      [sessions.first.copyWith(running: true), ...sessions.skip(1)],
-      pending: const {'s1': PendingKind.approval},
-      unread: const {'s2', 's3', 's4'},
-      view: const DrawerView(
-        loaded: true,
-        folders: [
-          DrawerFolder(id: 'f', name: 'Tasks', collapsed: true, sessionIds: ['s0', 's1', 's2', 's3']),
-        ],
-      ),
-    );
-    final header = find.byType(DrawerFolderHeader);
-    expect(find.descendant(of: header, matching: find.text('2')), findsOneWidget);
-    expect(find.bySemanticsLabel(RegExp('Tasks.*待确认.*正在运行.*2 条未读')), findsOneWidget);
-    expect(sessions.take(4).every((s) => s.titleReads == 0), isTrue);
-    await container.read(drawerViewProvider.notifier).toggleCollapsed('f');
-    await tester.pumpAndSettle();
-    expect(find.descendant(of: header, matching: find.byType(Badge)), findsNothing);
-    expect(_tile('s0'), findsOneWidget);
   });
 
   testWidgets('a collapsed folder does not even prepare its 1347 member titles', (tester) async {

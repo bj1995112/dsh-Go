@@ -412,8 +412,7 @@ class SafetyGateTest {
                     if (mode == ConfirmMode.ASK) {
                         val question = verdict as SafetyGate.Verdict.Confirm
                         assertFalse(question.request.firstInApp)
-                        assertFalse(question.request.allowRound)
-                        assertTrue(question.onlyOnce)
+                        assertTrue(question.request.allowRound)
                     } else assertSame(SafetyGate.Verdict.Allow, verdict)
                 }
             }
@@ -438,8 +437,7 @@ class SafetyGateTest {
                         point = 10 to 20, coordinate = action, screen = PhoneScreen.BACKGROUND)
                     if (mode == ConfirmMode.ASK && gesture != PhoneAction.CoordinateGesture.TAP) {
                         val question = verdict as SafetyGate.Verdict.Confirm
-                        assertFalse(question.request.allowRound)
-                        assertTrue(question.onlyOnce)
+                        assertTrue(question.request.allowRound)
                         assertFalse(question.request.firstInApp)
                         assertTrue(question.request.sentence.contains("这是最近后台截图的位置"))
                     } else assertSame(SafetyGate.Verdict.Allow, verdict)

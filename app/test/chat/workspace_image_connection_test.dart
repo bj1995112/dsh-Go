@@ -31,24 +31,6 @@ class _Name extends Notifier<String> {
 
 final _name = NotifierProvider<_Name, String>(_Name.new);
 
-class _Account extends RelayAccountController {
-  @override
-  Future<RelayAccountState> build() async => RelayAccountState(
-    user: sampleRelayUser,
-    server: 'dsh.r2049.cn',
-    hosts: [RelayHost(id: _host.id, name: ref.watch(_name), online: true)],
-  );
-
-  void replaceAccount() {
-    state = AsyncData(
-      state.requireValue.copyWith(
-        user: () => const RelayUser(id: 'another', displayName: 'Another'),
-        hosts: [RelayHost(id: _host.id, name: 'Other account workstation', online: true)],
-      ),
-    );
-  }
-}
-
 class _Relay extends FakeRelayBackend {
   _Relay() : super(user: sampleRelayUser);
   late RelayStateCallback stateChanged;
@@ -113,7 +95,7 @@ class _Scene {
         overrides: [
           activeHostProvider.overrideWith(_SelectedHost.new),
           hostLinkProvider.overrideWith((ref, host) => link),
-          relayAccountProvider.overrideWith(_Account.new),
+          hostNameProvider.overrideWith((ref, host) => ref.watch(_name)),
           workspaceImageReaderProvider.overrideWith((ref) {
             final client = ref.watch(artifactFilesProvider).connection!.client;
             return CachedImageReader(readers.putIfAbsent(client, _Reader.new));
@@ -234,13 +216,7 @@ void main() {
 
   testWidgets('a renamed host with the same client keeps its decoded image', (tester) async {
     final scene = await _Scene.mount(tester);
-    // Opening the remote directory starts observation of account changes.
-    final directory = scene.container.listen(relayAccountProvider, (_, _) {});
-    addTearDown(directory.close);
-    await scene.container.read(relayAccountProvider.future);
-    await tester.pump();
     final connection = scene.container.read(activeConnectionProvider).requireValue!;
-    expect(connection.name, 'Workstation');
     final reader = scene.reader;
     final image = MemoryImage(tinyPng);
     reader.replies.single.complete(RasterImage(image));
@@ -251,11 +227,6 @@ void main() {
     expect(renamed, isNot(same(connection)));
     expect(renamed.client, same(connection.client));
     expect(renamed.name, 'Renamed workstation');
-
-    // Reusing a device ID on another account must not relabel this client.
-    (scene.container.read(relayAccountProvider.notifier) as _Account).replaceAccount();
-    await tester.pump();
-    expect(scene.container.read(activeConnectionProvider).requireValue, same(renamed));
     expect(reader.calls, hasLength(1));
     await _paint(tester, image);
   });

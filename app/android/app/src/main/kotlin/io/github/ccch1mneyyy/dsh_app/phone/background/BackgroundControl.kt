@@ -394,8 +394,12 @@ class BackgroundControl private constructor(context: Context) {
         rootLegacyClient = { AppStrings.get(app, R.string.background_root_legacy_client) },
     )
 
-    private fun connectionReason(): String? =
-        gate.failureResource(channel?.alive() == true, keep, R.string.background_not_ready)?.let { AppStrings.get(app, it) }
+    /** A kept channel that is down, or the last connection failure while no channel is live. */
+    private fun connectionReason(): String? {
+        if (channel?.alive() == true) return null
+        if (keep.connectionUnavailable(false)) return AppStrings.get(app, R.string.background_not_ready)
+        return gate.snapshot.connectionError?.let { AppStrings.get(app, it) }
+    }
 
     /** A failed connection attempt: the starter's own stage, never a capability verdict. */
     private fun setupFailureResource(code: String?): Int = when (code) {
@@ -1380,7 +1384,7 @@ internal fun buildBackgroundStatusSnapshot(
         "ready" to PrivilegedPathPolicy.legacyReady(mode, reason == null),
         "reason" to PrivilegedPathPolicy.legacyReason(mode, reason, rootLegacyClient()),
         "androidOk" to androidOk,
-        "viewport" to mapOf("v" to 1, "preset" to viewportPreset, "device" to true, "deviceLandscape" to true),
+        "viewport" to mapOf("v" to 1, "preset" to viewportPreset),
         "shizuku" to shizukuStatus.map(),
         "adb" to adbStatus.map(),
         "root" to rootStatus.map(),

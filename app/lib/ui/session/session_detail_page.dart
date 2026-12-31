@@ -17,7 +17,6 @@ import '../../state/app_notes.dart';
 import '../../state/chat_reveal.dart';
 import '../../state/chat_state.dart';
 import '../../state/features_state.dart';
-import '../../state/hosts_state.dart' show HostRef, activeHostProvider;
 import '../../state/session_detail_state.dart';
 import '../../state/usage_state.dart';
 import '../agents/agent_widgets.dart';
@@ -25,8 +24,7 @@ import '../chat/chat_header.dart';
 import '../chat/diff_page.dart';
 import '../chat/run_info.dart';
 import '../chat/step_detail_page.dart';
-import '../chat/token_price_editor.dart';
-import '../chat/tool_view.dart' show PhoneResultText, toolDenialLabel;
+import '../chat/tool_view.dart' show PhoneResultText;
 import '../chat/trajectory_sheet.dart';
 import '../chat/turn_summary.dart';
 import '../chat/usage_sheet.dart';
@@ -56,10 +54,8 @@ import '../shell/page_frame.dart';
 import '../terminal/terminal_page.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
-import '../workspace/text_prompt.dart';
 import 'conversation_panes.dart';
 import 'session_tab.dart';
-import 'trajectory_search.dart';
 
 export 'session_tab.dart';
 
@@ -150,10 +146,10 @@ class _SessionDetailPageState extends ConsumerState<SessionDetailPage> with Tick
   static const _pageBarHeight = 56.0;
   static const _tabsHeight = 52.0;
 
-  /// Child sessions and jobs can arrive after the page opens. Keep the tab
-  /// once discovered, but only for the conversation it belongs to.
-  late (HostRef, String) _scope;
-  bool _subagents = false;
+  /// The tabs but 后台 and 插件, decided when the page opens.
+  late final List<SessionTab> _baseTabs;
+
+  /// 后台 has shown: it stays for the page's life, even once the jobs are gone.
   bool _jobs = false;
   late List<SessionTab> _tabs;
   late TabController _controller;
@@ -171,11 +167,18 @@ class _SessionDetailPageState extends ConsumerState<SessionDetailPage> with Tick
   @override
   void initState() {
     super.initState();
-    _scope = (ref.read(activeHostProvider), widget.sessionId);
+    final items = ref.read(chatProvider(widget.sessionId)).items;
+    final delegated = dispatchedSubagents(items) || ref.read(subagentLineageProvider(widget.sessionId)).isNotEmpty;
     final SessionTab initial =
         widget.initialTab ??
         (_mode == SessionDetailMode.page ? SessionTab.trajectory : ref.read(sessionDetailTabProvider));
-    _subagents = initial == SessionTab.subagents;
+    _baseTabs = [
+      for (final tab in SessionTab.values)
+        if (tab != SessionTab.plugins &&
+            tab != SessionTab.jobs &&
+            (tab != SessionTab.subagents || delegated || initial == SessionTab.subagents))
+          tab,
+    ];
     // Asked for, or the chat has jobs; a tab remembered from another chat is neither.
     _jobs =
         widget.initialTab == SessionTab.jobs || (ref.read(jobsProvider(widget.sessionId)).value?.isNotEmpty ?? false);
@@ -202,13 +205,9 @@ class _SessionDetailPageState extends ConsumerState<SessionDetailPage> with Tick
   }
 
   List<SessionTab> _tabsWith({required bool plugins}) => [
-    for (final tab in SessionTab.values)
-      if (switch (tab) {
-        SessionTab.subagents => _subagents,
-        SessionTab.jobs => _jobs,
-        SessionTab.plugins => plugins,
-        _ => true,
-      }) tab,
+    ..._baseTabs,
+    if (_jobs) SessionTab.jobs,
+    if (plugins) SessionTab.plugins,
   ];
 
   /// 后台 comes with the conversation's first background job, 插件 comes and
@@ -311,16 +310,6 @@ class _SessionDetailPageState extends ConsumerState<SessionDetailPage> with Tick
         final i = _tabs.indexOf(tab);
         if (i >= 0 && i != _controller.index) _controller.animateTo(i);
       });
-    }
-    final scope = (ref.watch(activeHostProvider), widget.sessionId);
-    if (_scope != scope) {
-      _scope = scope;
-      _subagents = widget.initialTab == SessionTab.subagents;
-      _jobs = widget.initialTab == SessionTab.jobs;
-    }
-    if (!_subagents) {
-      _subagents = ref.watch(subagentLineageProvider(widget.sessionId).select((nodes) => nodes.isNotEmpty)) ||
-          ref.watch(chatProvider(widget.sessionId).select((s) => dispatchedSubagents(s.items)));
     }
     _syncTabs(
       jobs: ref.watch(jobsProvider(widget.sessionId).select((jobs) => jobs.value?.isNotEmpty ?? false)),
@@ -863,7 +852,7 @@ class TrajectoryTab extends ConsumerWidget {
         .items;
     final more = ref.watch(chatProvider(sessionId).select((s) => (s.hasMoreHistory, s.loadingOlder)));
     final skew = ref.watch(chatProvider(sessionId).select((s) => s.clockSkew));
-    if (turns.isEmpty && !more.$1 && !items.any((i) => i is UserChatItem)) {
+    if (turns.isEmpty && !more.$1) {
       return _Empty(l10n.hubSessionNoTurns, icon: AppIcons.trajectory, message: l10n.hubSessionTrajectoryHint);
     }
     final tools = toolsById(items);
@@ -882,102 +871,10 @@ class TrajectoryTab extends ConsumerWidget {
     void open(UserChatItem prompt) =>
         ref.read(chatRevealProvider.notifier).reveal(sessionId, promptSeq: prompt.seq, toTurn: true);
 
-    final firstByDay = <DateTime, UserChatItem>{};
-    for (final prompt in prompts) {
-      firstByDay[DateUtils.dateOnly(prompt.time.toLocal())] ??= prompt;
-    }
-
-    Future<void> jumpByDate() async {
-      final days = firstByDay.keys.toList()..sort();
-      final selected = await showDatePicker(
-        context: context,
-        initialDate: days.last,
-        firstDate: days.first,
-        lastDate: days.last,
-        selectableDayPredicate: firstByDay.containsKey,
-        helpText: l10n.hubSessionJumpByDate,
-      );
-      if (!context.mounted || selected == null) return;
-      final prompt = firstByDay[selected]!;
-      if (ref.read(chatProvider(sessionId)).items.contains(prompt)) open(prompt);
-    }
-
-    Future<void> searchLoaded({bool questionsOnly = false}) async {
-      final host = ref.read(activeHostProvider);
-      final hit = await Navigator.of(context).push<ChatItem>(
-        MaterialPageRoute(
-          builder: (_) => TrajectorySearch(sessionId: sessionId, host: host, questionsOnly: questionsOnly),
-        ),
-      );
-      if (!context.mounted || hit == null || ref.read(activeHostProvider) != host) return;
-      if (!ref.read(chatProvider(sessionId)).items.contains(hit)) return;
-      if (questionsOnly && hit is UserChatItem) return open(hit);
-      final id = hit is AssistantChatItem ? hit.id : hit.key;
-      ref.read(chatRevealProvider.notifier).reveal(sessionId, messageId: id, toTurn: true);
-    }
-
-    Future<void> jumpByTurn() async {
-      final host = ref.read(activeHostProvider);
-      final oldest = turns.first.turn;
-      final newest = turns.last.turn;
-      final number = await showTextPrompt(
-        context,
-        title: l10n.hubSessionJumpByTurn,
-        hint: '${more.$1 ? 1 : oldest} – $newest',
-        confirm: l10n.commonConfirm,
-        keyboardType: TextInputType.number,
-        validate: (value) {
-          final n = int.tryParse(value);
-          if (n == null || n < 1 || n > newest) return l10n.hubSessionTurnNotFound;
-          if (more.$1 && n < oldest) return null;
-          final trace = turns.where((t) => t.turn == n).firstOrNull;
-          return trace == null || promptOf(trace) == null ? l10n.hubSessionTurnNotFound : null;
-        },
-      );
-      if (!context.mounted || number == null || ref.read(activeHostProvider) != host) return;
-      final n = int.parse(number);
-      final trace = turns.where((t) => t.turn == n).firstOrNull;
-      final prompt = trace == null ? null : promptOf(trace);
-      if (prompt != null) {
-        open(prompt);
-      } else {
-        // The chat's existing landing request owns paging, cancellation and highlighting.
-        ref.read(chatRevealProvider.notifier).reveal(sessionId, turnNumber: n, toTurn: true);
-      }
-    }
-
     final ordered = turns.reversed.toList();
     return ListView(
       padding: _listPadding(context),
       children: [
-        if (turns.isNotEmpty || firstByDay.isNotEmpty)
-          Wrap(
-            alignment: WrapAlignment.center,
-            children: [
-              if (turns.length > 1 || (turns.isNotEmpty && more.$1))
-                TextButton.icon(
-                  onPressed: jumpByTurn,
-                  icon: const Icon(AppIcons.trajectory),
-                  label: Text(l10n.hubSessionJumpByTurn),
-                ),
-              if (firstByDay.length > 1)
-                TextButton.icon(
-                  onPressed: jumpByDate,
-                  icon: const Icon(AppIcons.calendar),
-                  label: Text(l10n.hubSessionJumpByDate),
-                ),
-              TextButton.icon(
-                onPressed: () => searchLoaded(questionsOnly: true),
-                icon: const Icon(AppIcons.question),
-                label: Text(l10n.hubSessionQuestionIndex),
-              ),
-              IconButton(
-                onPressed: searchLoaded,
-                icon: const Icon(AppIcons.search),
-                tooltip: l10n.hubSessionSearchLoaded,
-              ),
-            ],
-          ),
         for (final (i, trace) in ordered.indexed)
           FadeSlideIn(
             key: ValueKey(trace.startSeq),
@@ -1017,60 +914,10 @@ class TrajectoryTab extends ConsumerWidget {
   }
 }
 
-/// The loaded part of an Agent transcript. Reuses the turn timeline but
-/// never asks a DSH conversation for step details, clock skew or prices.
-class AgentTrajectoryTab extends StatelessWidget {
-  const AgentTrajectoryTab({
-    super.key,
-    required this.items,
-    required this.turns,
-    this.loadEarlier,
-    this.loadingEarlier = false,
-  });
-
-  final List<ChatItem> items;
-  final List<TurnTrace> turns;
-  final VoidCallback? loadEarlier;
-  final bool loadingEarlier;
-
-  @override
-  Widget build(BuildContext context) {
-    final tools = toolsById(items);
-    // AgentTranscript starts each turn immediately after its opening prompt.
-    final prompts = {for (final item in items.whereType<UserChatItem>()) item.seq + 1: withoutAppNotes(item.text)};
-    return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-      itemCount: turns.length + (loadEarlier != null || loadingEarlier ? 1 : 0),
-      itemBuilder: (context, index) {
-        if (index == turns.length) {
-          return Center(
-            child: loadingEarlier
-                ? const CircularProgressIndicator()
-                : TextButton(onPressed: loadEarlier, child: Text(context.l10n.hubSessionLoadEarlier)),
-          );
-        }
-        final trace = turns[turns.length - index - 1];
-        return Padding(
-          key: ValueKey(trace.startSeq),
-          padding: const EdgeInsets.only(bottom: 12),
-          child: _TurnCard(
-            sessionId: null,
-            trace: trace,
-            prompt: prompts[trace.startSeq],
-            tools: tools,
-            skew: Duration.zero,
-            initiallyExpanded: trace.running,
-          ),
-        );
-      },
-    );
-  }
-}
-
 /// One turn: its number and when it started, what was asked, what it took. A
 /// tap reads it in the chat ([onOpen]); the chevron's strip at the right opens
 /// its steps here. Without a prompt to land on, the whole card opens the steps.
-class _TurnCard extends ConsumerStatefulWidget {
+class _TurnCard extends StatefulWidget {
   const _TurnCard({
     required this.sessionId,
     required this.trace,
@@ -1081,7 +928,7 @@ class _TurnCard extends ConsumerStatefulWidget {
     this.initiallyExpanded = false,
   });
 
-  final String? sessionId;
+  final String sessionId;
   final TurnTrace trace;
   final String? prompt;
   final VoidCallback? onOpen;
@@ -1090,10 +937,10 @@ class _TurnCard extends ConsumerStatefulWidget {
   final bool initiallyExpanded;
 
   @override
-  ConsumerState<_TurnCard> createState() => _TurnCardState();
+  State<_TurnCard> createState() => _TurnCardState();
 }
 
-class _TurnCardState extends ConsumerState<_TurnCard> {
+class _TurnCardState extends State<_TurnCard> {
   late bool _expanded = widget.initiallyExpanded;
 
   @override
@@ -1109,7 +956,7 @@ class _TurnCardState extends ConsumerState<_TurnCard> {
       if (!trace.usage.isEmpty) '${formatTokens(trace.usage.total)} tokens',
       ?turnSpeedLabel(trace),
       if (trace.waitTime > Duration.zero) l10n.hubSessionWaitTime(formatSpan(trace.waitTime)),
-      if (widget.sessionId != null) ?turnCostLabel(trace, price: watchTokenPrice(ref, trace)),
+      ?turnCostLabel(trace),
     ];
     final (String? state, StatusTone? tone) = trace.running
         ? (l10n.commonInProgress, StatusTone.busy)
@@ -1130,11 +977,8 @@ class _TurnCardState extends ConsumerState<_TurnCard> {
       trace: trace,
       total: trace.duration ?? elapsed ?? Duration.zero,
       tools: widget.tools,
-      onOpen: widget.sessionId == null
-          ? null
-          : (span) =>
-                Navigator.of(context)
-                    .push(StepDetailPage.route(sessionId: widget.sessionId!, turn: trace.turn, span: span)),
+      onOpen: (span) =>
+          Navigator.of(context).push(StepDetailPage.route(sessionId: widget.sessionId, turn: trace.turn, span: span)),
     );
 
     Widget live(Widget Function(Duration?) child) => trace.running
@@ -1646,7 +1490,7 @@ class ContextTab extends ConsumerWidget {
     final usage = ref.watch(sessionUsageProvider(sessionId));
     final model = ref.watch(chatProvider(sessionId).select((s) => s.model));
     final turns = ref.watch(chatProvider(sessionId).select((s) => s.turns));
-    final (:pricing, :editable) = watchSessionPrice(ref, turns, usage, model);
+    final pricing = model == null ? null : knownPricing['${model.provider}/${model.model}'];
     final recent = [
       for (final trace in turns.reversed)
         if (!trace.usage.isEmpty) trace,
@@ -1663,8 +1507,6 @@ class ContextTab extends ConsumerWidget {
       padding: _listPadding(context),
       children: [
         SessionUsageSections(usage: usage, pricing: pricing, speed: speed),
-        if (editable != null) TokenPriceButton(model: editable),
-        SubagentUsageSection(sessionId: sessionId),
         if (recent.isNotEmpty)
           ListPageCard(
             title: l10n.hubSessionTurnUsage,
@@ -1853,7 +1695,7 @@ class SubagentsTab extends ConsumerWidget {
                         ToolStatus.succeeded => l10n.commonCompleted,
                         ToolStatus.failed => l10n.commonFailed,
                         ToolStatus.cancelled => l10n.commonCancelled,
-                        ToolStatus.denied => toolDenialLabel(l10n, call.approvalOutcome),
+                        ToolStatus.denied => l10n.commonDeclined,
                         _ => l10n.commonInProgress,
                       };
                       return ListPageRow(

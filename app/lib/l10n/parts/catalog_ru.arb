@@ -106,9 +106,5 @@
   "diagnosticsForAi": "Показать диагностику ИИ",
   "diagnosticsForAiHint": "Запишет снимок среды туда, где его сможет прочитать движок",
   "diagnosticsForAiDone": "Диагностика записана — попросите ИИ «проверить диагностику»",
-  "diagnosticsForAiFailed": "Не удалось записать: локальная среда не установлена",
-  "catalogSearchFeatures": "Поиск функций",
-  "catalogNoFeaturesFound": "Подходящих функций нет",
-  "catalogArtifactsAlias": "Артефакты",
-  "catalogDshChatOnly": "Чтобы воспользоваться функцией, откройте чат DSH"
+  "diagnosticsForAiFailed": "Не удалось записать: локальная среда не установлена"
 }

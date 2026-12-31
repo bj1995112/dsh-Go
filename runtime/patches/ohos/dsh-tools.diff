@@ -30,7 +30,7 @@
 +			let result = await (lifecycle ? lifecycle.withinCall(metaFor(committed), finish) : finish());
 +			if (lifecycle) result = settlement.companionResults?.beforeCommit(agent, session, call.block, result) ?? result;
 +			const durableSessionData = lifecycle ? await lifecycle.outcome(metaFor(committed), result) : void 0;
-+			settlement.commit(call.block, result, callSeqs[committed], durableSessionData, session);
++			settlement.commit(call.block, result, callSeqs[committed], durableSessionData);
  			concluded ||= result.concludesTurn === true;
 +			if (lifecycle) await lifecycle.committed(metaFor(committed));
  			committed++;
@@ -68,14 +68,12 @@
  		}).seq;
  	}
 -	commit(block, result, callSeq) {
-+	commit(block, result, callSeq, durableSessionData, ownerSession) {
++	commit(block, result, callSeq, durableSessionData) {
  		if (this.input.log !== void 0) {
  			const { agent, log: { turn, step } } = this.input;
--			const session = agent.session;
--			result = this.companionResults?.beforeCommit(agent, session, block, result) ?? result;
+ 			const session = agent.session;
+ 			result = this.companionResults?.beforeCommit(agent, session, block, result) ?? result;
 -			const event = session.append("tool/result", {
-+			const session = ownerSession ?? agent.session;
-+			if (durableSessionData === void 0) result = this.companionResults?.beforeCommit(agent, session, block, result) ?? result;
 +			const event = session.append("tool/result", durableSessionData !== void 0 ? durableSessionData : {
  				turn,
  				step,

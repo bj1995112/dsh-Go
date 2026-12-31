@@ -81,9 +81,7 @@ function lookupError(hostname, causes) {
  * default is ipv4first.
  * The returned refresh/close seams are also used by the local UDP tests.
  */
-export function createLookup({
-  resolvConf, hostsFile, Resolver = dns.Resolver, watch = true, cache = false, checkResolvConf = false,
-} = {}) {
+export function createLookup({ resolvConf, hostsFile, Resolver = dns.Resolver, watch = true, cache = false } = {}) {
   let current;
   let configurationError;
   // Elapsed time bounds clock rollback; wall time expires entries across suspend.
@@ -97,13 +95,9 @@ export function createLookup({
     }
     answerCache.set(key, value);
   };
-  let lastCheck;
-  const refresh = (checkOnly = false) => {
+  const refresh = () => {
     try {
-      const resolvText = fs.readFileSync(resolvConf, 'utf8');
-      lastCheck = Date.now();
-      if (checkOnly && resolvText === current.resolvText) return;
-      const config = readDnsConfig(resolvText, fs.readFileSync(hostsFile, 'utf8'));
+      const config = readDnsConfig(fs.readFileSync(resolvConf, 'utf8'), fs.readFileSync(hostsFile, 'utf8'));
       const resolver = () => {
         const instance = new Resolver({ timeout: 2000, tries: 2 });
         instance.setServers(config.servers);
@@ -112,7 +106,7 @@ export function createLookup({
       // One c-ares channel per family: a network that rejects every AAAA send
       // must not fail the A query sharing its channel (#55, #152).
       // In-flight requests retain their old resolvers. Never cancel another lookup.
-      current = { ...config, resolvText, resolvers: { 4: resolver(), 6: resolver() } };
+      current = { ...config, resolvers: { 4: resolver(), 6: resolver() } };
       configurationError = undefined;
       answerCache?.clear();
       ifaceCache = null;
@@ -156,9 +150,6 @@ export function createLookup({
   async function resolve(hostname, options) {
     // A failed config read can recover without another event; a dead watcher cannot.
     if (configurationError && configurationError.syscall !== 'watch') refresh();
-    // PRoot may miss a directory event when Android replaces resolv.conf.
-    // Only check on demand, before consulting the old network's answer cache.
-    if (!configurationError && checkResolvConf && Math.abs(Date.now() - lastCheck) >= IFACE_CACHE_TTL_MS) refresh(true);
     if (configurationError) throw lookupError(hostname, [{ code: 'ESERVFAIL' }]);
     const snapshot = current;
     const family = options.family === 'IPv4' ? 4 : options.family === 'IPv6' ? 6 : (options.family ?? 0);

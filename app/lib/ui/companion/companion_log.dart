@@ -18,8 +18,6 @@ import 'package:flutter/scheduler.dart' show SchedulerPhase;
 
 import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
-import '../../state/draft_store.dart' show ChatDraftOwner;
-import '../chat/widgets/attachments.dart' show SentAttachments;
 import '../chat/widgets/tool_images.dart' show ToolImages;
 import '../common/edge_fade.dart';
 import '../common/expand_reveal.dart';
@@ -84,7 +82,6 @@ class CompanionLog extends StatefulWidget {
     this.activity,
     this.richScope,
     this.sessionId,
-    this.sessionOwner,
     this.bottomInset = 0,
     this.halfTop = companionLogHalfTop,
     this.onPortrait,
@@ -145,7 +142,6 @@ class CompanionLog extends StatefulWidget {
 
   /// The host conversation (full mode): the files her turns left open from it.
   final String? sessionId;
-  final ChatDraftOwner? sessionOwner;
 
   /// Kept clear at the bottom for the room's input over the drawer.
   final double bottomInset;
@@ -351,9 +347,7 @@ class _CompanionLogState extends State<CompanionLog> with TickerProviderStateMix
     }
     // Her ball is the full log's alone: a finger still on it moves her no more.
     if (!_full || widget.onOrbFrame == null) _framing = _frameMoving = false;
-    if (widget.name != old.name || widget.sessionId != old.sessionId || widget.sessionOwner != old.sessionOwner) {
-      _drawn.clear();
-    }
+    if (widget.name != old.name) _drawn.clear();
     if (widget.bubbles != _bubbles) unawaited(_reset());
     _settle();
   }
@@ -651,12 +645,6 @@ class _CompanionLogState extends State<CompanionLog> with TickerProviderStateMix
 
   static bool _matchesQuery(CompanionLogEntry entry, String query) {
     if (entry.text.toLowerCase().contains(query)) return true;
-    if (entry.sent case final sent?) {
-      if (sent.images.any((i) => i.name?.toLowerCase().contains(query) == true) ||
-          sent.files.any((f) => f.name?.toLowerCase().contains(query) == true)) {
-        return true;
-      }
-    }
     final tool = entry.toolEntry;
     if (tool == null) return false;
     if (tool.verb.toLowerCase().contains(query)) return true;
@@ -851,7 +839,7 @@ class _CompanionLogState extends State<CompanionLog> with TickerProviderStateMix
         mainAxisSize: MainAxisSize.min,
         children: [
           if (row.stamp case final at?)
-            CompanionLogTime(at: at, newDay: row.newDay, newChat: row.newChat, first: row.key == _rows.first.key)
+            CompanionLogTime(at: at, newDay: row.newDay, first: row.key == _rows.first.key)
           else
             SizedBox(height: row.gap),
           _body(row),
@@ -879,24 +867,10 @@ class _CompanionLogState extends State<CompanionLog> with TickerProviderStateMix
     final entry = row.entry;
     switch (entry?.speaker) {
       case CompanionLogSpeaker.you:
-        final words = Semantics(
+        return Semantics(
           label: '${context.l10n.companionLogYou}：${entry!.text}',
           excludeSemantics: true,
           child: CompanionYourWords(text: entry.text, follows: row.follows, followed: row.followed),
-        );
-        final sent = entry.sent;
-        final id = widget.sessionId;
-        if (sent == null || id == null) return words;
-        final media = SentAttachments.echoed(
-          sessionId: id,
-          owner: widget.sessionOwner,
-          images: sent.images,
-          files: sent.files,
-        );
-        if (entry.text.isEmpty) return media;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [media, const SizedBox(height: 4), words],
         );
       case null || CompanionLogSpeaker.her:
         final words = _bubbles

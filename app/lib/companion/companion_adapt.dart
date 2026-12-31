@@ -9,7 +9,6 @@
 // `character/adapter.json`, which the stage wears at once (stage.js
 // `adapter`). Nothing of the model itself is sent: names and numbers only.
 
-import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -18,10 +17,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'companion_adapt_contract.dart';
-import 'companion_host_memory_transport.dart';
 import 'companion_light.dart';
-import 'companion_memory_id.dart';
-import 'companion_memory_worker.dart';
 
 export 'companion_adapt_contract.dart';
 
@@ -35,14 +31,13 @@ class CompanionAdaptError implements Exception {
   String toString() => 'CompanionAdaptError($reason)';
 }
 
-/// Ask the bound model without adding a turn to her conversation.
+/// Asks the person's model (the light route) and checks its answer.
 /// Throws [CompanionLightError] for the request, [CompanionAdaptError] for
 /// an answer that can't be used.
 Future<Map<String, Object?>> companionAdaptAsk({
   required http.Client client,
   required CompanionMind mind,
   required CompanionProbe probe,
-  CompanionHostMemoryTransport? host,
   String? note,
   Map<String, Object?>? current,
   CompanionAdaptEvidence evidence = const CompanionAdaptEvidence(),
@@ -50,50 +45,20 @@ Future<Map<String, Object?>> companionAdaptAsk({
   void Function(CompanionUsage usage)? onUsage,
   void Function(Map<String, Object?> usage, {required bool partial})? onUsageSettled,
 }) async {
-  final input = companionAdaptRequest(probe, note: note, current: current, evidence: evidence);
-  String? response;
-  if (host != null) {
-    Map<String, Object?>? receipt;
-    try {
-      final reply = await host.call(
-        requestId: 'adapt-${companionMemoryId()}',
-        category: 'followup',
-        system: companionAdaptSystem,
-        input: input,
-        maxTokens: 3000,
-        cancelled: Completer<void>().future,
-        onDispatchUncertain: () {},
-        onSent: onSent ?? () {},
-        onUsage: (raw) => receipt = raw,
-      );
-      response = reply.text;
-    } on CompanionAuxiliaryError catch (error) {
-      final failure = companionHostFailure(error.code, httpStatus: error.httpStatus);
-      if (error.notSent) receipt = null;
-      // A lost response may already have been billed. Never issue another
-      // request in that case, or after the user changed the selected model.
-      if (!error.notSent || !mind.configured || !host.current || failure == CompanionHostFailure.selectionChanged) {
-        throw CompanionHostError(failure, error.code);
-      }
-    } finally {
-      if (receipt case final raw?) {
-        final usage = CompanionUsage.fromReceipt(raw);
-        onUsage?.call(usage);
-        onUsageSettled?.call(CompanionUsage.normalizedTelemetry(raw) ?? usage.telemetry, partial: !usage.complete);
-      }
-    }
-  }
-  response ??= await streamCompanionReply(
+  final text = StringBuffer();
+  await for (final delta in streamCompanionReply(
     client: client,
     mind: mind,
     system: companionAdaptSystem,
-    lines: [CompanionLine.user(input)],
+    lines: [CompanionLine.user(companionAdaptRequest(probe, note: note, current: current, evidence: evidence))],
     maxTokens: 3000,
     onSent: onSent,
     onUsage: onUsage,
     onUsageSettled: onUsageSettled,
-  ).join();
-  final answer = companionAdaptJson(response);
+  )) {
+    text.write(delta);
+  }
+  final answer = companionAdaptJson(text.toString());
   if (answer == null) throw const CompanionAdaptError('unreadable');
   final (:adapter, dropped: _) = companionAdapterCheck(answer, probe, evidence: evidence);
   if (companionAdapterEmpty(adapter)) throw const CompanionAdaptError('empty');

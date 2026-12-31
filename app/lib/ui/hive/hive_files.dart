@@ -11,7 +11,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
 import '../../state/attachments.dart';
-import '../chat/widgets/plus_panel.dart' show AttachSource, pickChatAttachments;
 import '../common/app_sheet.dart';
 import '../common/expand_reveal.dart';
 import '../common/pressable.dart';
@@ -90,23 +89,19 @@ class HiveAttachKey extends ConsumerWidget {
       ),
     );
     if (!context.mounted || images == null) return;
-    final PickedAttachments picked;
+    final picker = ref.read(attachmentPickerProvider);
+    final List<DraftAttachment> picked;
     try {
-      picked = await pickChatAttachments(
-        context,
-        ref.read(attachmentPickerProvider),
-        images ? AttachSource.gallery : AttachSource.files,
-        limit: room,
-        heldBytes: totalAttachmentBytes(held),
-        current: () => context.mounted,
-      );
+      picked = images
+          ? await picker.pickImages(limit: room)
+          : (await picker.pickFiles(limit: room, heldBytes: totalAttachmentBytes(held))).attachments;
     } catch (_) {
       if (!context.mounted) return;
       messenger?.showSnackBar(SnackBar(content: Text(l10n.hiveFilesFailed)));
       return;
     }
     if (!context.mounted) return;
-    final (:ok, :problem) = admitHiveDrafts(limits, held, picked.attachments, problem: picked.problem);
+    final (:ok, :problem) = admitHiveDrafts(limits, held, picked);
     if (problem != null) {
       messenger?.showSnackBar(SnackBar(content: Text(problem)));
     }

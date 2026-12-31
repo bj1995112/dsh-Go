@@ -75,16 +75,13 @@ void main() {
     expect(diagnosticFailureWatermarks(facts), {'processExits': 2});
   });
 
-  test('Android exit codes keep their fields, derived labels and legacy failure decisions', () {
+  test('Android exit metadata and legacy failure decisions remain byte-for-byte equivalent', () {
     final rows = [
       {'at': 1, 'reason': 4, 'status': 0, 'importance': 100, 'pssKb': 20, 'rssKb': 30},
       {'at': 2, 'reason': 10, 'status': 0},
     ];
     final facts = diagnosticEvidenceFacts({'processExits': rows});
-    expect(facts['processExits'], [
-      {...rows[0], 'reasonName': 'CRASH'},
-      {...rows[1], 'reasonName': 'USER_REQUESTED'},
-    ]);
+    expect(jsonEncode(facts['processExits']), jsonEncode(rows));
     expect(diagnosticFailureWatermarks(facts), {'processExits': 1});
     expect(
       diagnosticFailureWatermarks({

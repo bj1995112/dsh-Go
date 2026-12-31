@@ -1,6 +1,6 @@
-// DS Bot's own characters, user photos and stacked group faces.
-
-import 'dart:typed_data';
+// A Bot's face in the app: its photo, else its initial on a tint of its DS
+// Bot color (the web client draws characters this app does not have), and a
+// group's members stacked.
 
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
@@ -9,9 +9,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../state/bots_state.dart';
 import '../common/display_image.dart';
 import '../common/status_dot.dart';
+import '../fx/bot_avatar/bot_avatar.dart' as fx;
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
-import 'bot_character.dart';
 import 'bot_format.dart';
 
 /// The Bot's color for the current theme.
@@ -21,26 +21,38 @@ Color botInk(BuildContext context, String color) =>
 /// Name text in the Bot's color: black reads as a heading, so it goes gray.
 Color botNameInk(BuildContext context, String color) => botInk(context, color == 'black' ? 'gray' : color);
 
-// Decode only visible inline photos, once per team snapshot. A replacement
-// with the same Bot id gets its own bytes, including after a host switch.
-final _inlinePhoto = Provider.autoDispose.family<Uint8List?, DsBot>((ref, bot) => decodeDataUrl(bot.inlineImage));
-
-/// Use the host's photo when available and its DS Bot character otherwise.
-/// A separate status dot keeps the character recognizable while it works.
+/// Round avatar: the Bot's photo, else a little bot of its own (see [mascot]).
+/// [working] adds a breathing dot at the lower right of a photo or letter; the
+/// little bot hops instead.
 class BotAvatar extends ConsumerWidget {
-  const BotAvatar({super.key, required this.bot, this.size = 40, this.working = false});
+  const BotAvatar({super.key, required this.bot, this.size = 40, this.working = false, this.mascot = true});
 
   final DsBot bot;
   final double size;
   final bool working;
 
+  /// Without a photo, a Libraries.dev bot rather than the initial. Stacked
+  /// group faces keep the initial: two bots overlapping hide each other.
+  final bool mascot;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ref0 = bot.imageRef;
-    final inline = bot.inlineImage == null ? null : ref.watch(_inlinePhoto(bot));
-    final photo =
-        inline ?? (ref0 == null ? null : ref.watch(dsBotPhotoProvider((botId: bot.id, ref: ref0))).asData?.value);
-    final fallback = CustomPaint(size: Size.square(size), painter: BotCharacter(bot, botInk(context, bot.ink)));
+    final photo = ref0 == null ? null : ref.watch(dsBotPhotoProvider((botId: bot.id, ref: ref0))).value;
+    // No photo: a Libraries.dev bot in the Bot's own colour, the same one for
+    // this Bot every time; it hops while the Bot works, so no dot is needed.
+    final Widget fallback = mascot
+        ? fx.BotAvatar(
+            id: bot.id,
+            size: size,
+            color: botInk(context, bot.ink),
+            state: working ? fx.BotAvatarState.working : fx.BotAvatarState.idle,
+            // Glossy plastic: drawn on the first frame; plush fur bakes in the background.
+            shading: fx.BotAvatarShading.plastic,
+            excludeFromSemantics: true,
+          )
+        : BotMonogram(name: bot.name, color: bot.ink, size: size);
+    if (photo == null && mascot) return ExcludeSemantics(child: fallback);
     final face = photo == null
         ? fallback
         : ClipOval(
@@ -54,6 +66,7 @@ class BotAvatar extends ConsumerWidget {
               width: size,
               height: size,
               fit: BoxFit.cover,
+              gaplessPlayback: true,
               errorBuilder: (context, _, _) => fallback,
             ),
           );
@@ -165,13 +178,13 @@ class RoomAvatar extends StatelessWidget {
               top: 0,
               child: ClipPath(
                 clipper: _RearClipper(offset: size - small, gap: gap),
-                child: BotAvatar(bot: members[0], size: small),
+                child: BotAvatar(bot: members[0], size: small, mascot: false),
               ),
             ),
             Positioned(
               right: 0,
               bottom: 0,
-              child: BotAvatar(bot: members[1], size: small),
+              child: BotAvatar(bot: members[1], size: small, mascot: false),
             ),
           ],
         ),
@@ -181,7 +194,7 @@ class RoomAvatar extends StatelessWidget {
 }
 
 /// The rear face minus the front one grown by [gap]: a clear seam between the
-/// two, with no backdrop-coloured ring painted over the rear face.
+/// two, with no backdrop-coloured ring painted over the rear initial.
 class _RearClipper extends CustomClipper<Path> {
   const _RearClipper({required this.offset, required this.gap});
 

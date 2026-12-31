@@ -9,15 +9,9 @@ import 'package:dsh_app/l10n/l10n.dart';
 import 'package:dsh_app/runtime/runtime_bridge.dart';
 import 'package:dsh_app/runtime/runtime_state.dart';
 import 'package:dsh_app/state/account_state.dart';
-import 'package:dsh_app/state/android_features.dart';
-import 'package:dsh_app/state/recents_preview.dart';
 import 'package:dsh_app/state/balance_state.dart';
 import 'package:dsh_app/state/connection_state.dart';
-import 'package:dsh_app/state/live_activity_state.dart';
-import 'package:dsh_app/state/notify_state.dart';
 import 'package:dsh_app/state/settings_state.dart';
-import 'package:dsh_app/state/terminal_state.dart';
-import 'package:dsh_app/state/update_state.dart';
 import 'package:dsh_app/ui/engine/engine_screen.dart';
 import 'package:dsh_app/ui/engine_settings/engine_settings_hub.dart';
 import 'package:dsh_app/ui/engine_settings/runtime_settings_pages.dart';
@@ -42,11 +36,8 @@ import 'package:dsh_app/ui/settings/settings_screen.dart';
 import 'package:dsh_app/state/app_info.dart';
 import 'package:dsh_app/ui/settings/index/spots.dart';
 import 'package:dsh_app/ui/settings/settings_widgets.dart';
-import 'package:dsh_app/update/release.dart';
-import 'package:dsh_app/update/version.dart';
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -109,7 +100,7 @@ const _sections = {
 /// than one way in; the name is the same).
 const _aliases = {
   SettingsPageId.phone: {'page:background'},
-  SettingsPageId.engine: {'page:background', 'page:diagnostics', 'update-check'},
+  SettingsPageId.engine: {'page:background', 'page:diagnostics'},
 };
 
 /// Pumps the page in Chinese, checks it, then again in English.
@@ -217,11 +208,6 @@ List<Override> _running() => [
   settingsProvider.overrideWith(() => FakeSettings(const AppSettings(loaded: true))),
 ];
 
-class _AndroidUpdate extends AppUpdateController {
-  @override
-  AppUpdateState build() => const AppUpdateState(loaded: true, current: AppVersion(1, 0, 0), flavor: ApkFlavor.arm64);
-}
-
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
@@ -243,8 +229,8 @@ void main() {
           ),
         ],
       ),
-      // A phone has neither desktop reading width nor HarmonyOS's own pages.
-      absent: {'chat-follow-window', 'page:systemActions', 'page:linuxEnvironment'},
+      // HarmonyOS's own pages: 系统操作 stands in for 手机操控, Linux 环境 is extra.
+      absent: {'page:systemActions', 'page:linuxEnvironment'},
     );
   });
 
@@ -259,11 +245,7 @@ void main() {
   });
 
   testWidgets('关于 DSH Go', (tester) async {
-    await _check(
-      tester,
-      SettingsPageId.about,
-      () => _app(tester, const AboutPage(), [..._running(), appUpdateProvider.overrideWith(_AndroidUpdate.new)]),
-    );
+    await _check(tester, SettingsPageId.about, () => _app(tester, const AboutPage(), _running()));
   });
 
   testWidgets('主题', (tester) async {
@@ -276,16 +258,7 @@ void main() {
       SettingsPageId.pets,
       () => _app(tester, const PetSettingsPage(), _running()),
       // Once 「App 外显示」 is on.
-      absent: {
-        'pet-display-when',
-        'pet-overlay-fade',
-        'pet-screenshot-here',
-        'pet-tap-ask',
-        'pet-app-shortcuts',
-        'pet-auto-tuck',
-        'pet-overlay-shows',
-        'pet-overlay-framing',
-      },
+      absent: {'pet-display-when', 'pet-overlay-fade', 'pet-overlay-shows', 'pet-overlay-framing'},
     );
   });
 
@@ -293,8 +266,7 @@ void main() {
     await _check(
       tester,
       SettingsPageId.performance,
-      () =>
-          _app(tester, const PerformancePage(), [..._running(), operatingSystemProvider.overrideWithValue('android')]),
+      () => _app(tester, const PerformancePage(), _running()),
       // Only with animations on, which tests run without.
       absent: {'fluid-motion', 'progressive-blur', 'text-shimmer', 'text-scramble', 'dynamic-toolbar'},
     );
@@ -304,25 +276,12 @@ void main() {
     await _check(
       tester,
       SettingsPageId.notifications,
-      () => _app(tester, const NotificationSettingsPage(), [
-        ..._running(),
-        operatingSystemProvider.overrideWithValue('android'),
-        liveSystemStatusProvider.overrideWith(
-          (ref) async => const LiveSystemStatus(supported: true, allowed: true, canPromote: true),
-        ),
-      ]),
+      () => _app(tester, const NotificationSettingsPage(), _running()),
     );
   });
 
   testWidgets('后台运行', (tester) async {
-    await _check(
-      tester,
-      SettingsPageId.background,
-      () => _app(tester, const BackgroundGuidePage(), [
-        ..._running(),
-        recentsTaskHiddenProvider.overrideWithBuild((ref, notifier) => false),
-      ]),
-    );
+    await _check(tester, SettingsPageId.background, () => _app(tester, const BackgroundGuidePage(), _running()));
   });
 
   testWidgets('本机引擎', (tester) async {
@@ -341,8 +300,6 @@ void main() {
       tester,
       SettingsPageId.engine,
       () => _app(tester, const EngineScreen(), [
-        operatingSystemProvider.overrideWithValue('android'),
-        hostTerminalsProvider.overrideWith((_) async => true),
         localRuntimeProvider.overrideWith(() => FakeRuntime(LocalRuntimeState(loaded: true, status: androidRunning))),
         settingsProvider.overrideWith(() => FakeSettings(const AppSettings(loaded: true))),
       ]),
@@ -418,16 +375,7 @@ void main() {
   group('引擎参数', () {
     Future<void> pumpEngine(WidgetTester tester, Widget page) async {
       final host = engine.FakeSettingsHost();
-      await engine.pumpPage(
-        tester,
-        page,
-        overrides: [
-          ...engine.engineOverrides(DshClient.withCarrier(host)),
-          if (page is PrivacyPage || page is InterfacePage) operatingSystemProvider.overrideWithValue('android'),
-        ],
-        // Keep the host's final rows in view even with longer English labels.
-        height: page is InterfacePage ? 5200 : 3200,
-      );
+      await engine.pumpPage(tester, page, overrides: engine.engineOverrides(DshClient.withCarrier(host)), height: 3200);
     }
 
     testWidgets('引擎参数', (tester) async {
@@ -449,10 +397,6 @@ void main() {
       await _check(tester, SettingsPageId.interface, () => pumpEngine(tester, const InterfacePage()));
     });
     testWidgets('隐私与分享', (tester) async {
-      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        const MethodChannel('dsh/app'),
-        (call) async => call.method == 'recentsPreviewHidden' ? false : null,
-      );
       await _check(tester, SettingsPageId.privacy, () => pumpEngine(tester, const PrivacyPage()));
     });
   });

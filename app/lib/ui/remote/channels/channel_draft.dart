@@ -9,7 +9,7 @@ import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/widgets.dart';
 
 import '../../../state/model_channels_state.dart';
-import '../../../state/providers_state.dart' show normalizeProviderKey, serviceAccountKeyError;
+import '../../../state/providers_state.dart' show normalizeProviderKey;
 import '../../common/masked_text_controller.dart';
 
 /// One address of the channel: a protocol and its base URL.
@@ -49,8 +49,7 @@ class ChannelDraft extends ChangeNotifier {
       name.text = channel.name;
       note.text = channel.note;
       endpoints.addAll([for (final entry in channel.endpoints.entries) _endpoint(entry.key, entry.value)]);
-      models = channel.models.toSet().toList();
-      modelDetails = channel.modelDetails;
+      models = [...channel.models];
       for (final slot in channelModelSlots) {
         slots[slot]!.text = channel.modelSlots[slot] ?? '';
       }
@@ -84,17 +83,6 @@ class ChannelDraft extends ChangeNotifier {
   final key = MaskedTextController();
   final endpoints = <EndpointDraft>[];
   var models = <String>[];
-  Map<String, String>? _detailsSource;
-  Map<String, DiscoveredModel> _details = const {};
-
-  // A declaration applies to the service that returned it. Typing an address
-  // and changing it back should restore the original details.
-  Map<String, DiscoveredModel> get modelDetails => mapEquals(endpointMap, _detailsSource) ? _details : const {};
-  set modelDetails(Map<String, DiscoveredModel> value) {
-    _detailsSource = endpointMap;
-    _details = value;
-  }
-
   final slots = {for (final slot in channelModelSlots) slot: TextEditingController()};
   var authHeader = 'auto';
   var transport = 'gateway';
@@ -119,7 +107,6 @@ class ChannelDraft extends ChangeNotifier {
         for (final entry in preset.endpoints.entries) _endpoint(entry.key, entry.value),
     ]);
     models = [...?preset?.models];
-    modelDetails = const {};
     notifyListeners();
   }
 
@@ -161,42 +148,6 @@ class ChannelDraft extends ChangeNotifier {
     notifyListeners();
   }
 
-  // Both editors share the same value, including entries for models that
-  // aren't currently selected. Never overwrite a malformed manual setting.
-  static const _windowsName = 'DSH_GO_CODEX_MODEL_WINDOWS';
-
-  PairDraft? get _windowsPair => extraEnv.where((row) => row.name.text.trim() == _windowsName).lastOrNull;
-
-  Map<String, Object?>? get codexWindows {
-    final raw = _windowsPair?.value.text.trim();
-    if (raw == null || raw.isEmpty) return {};
-    try {
-      final values = jsonDecode(raw);
-      return values is Map<String, Object?> ? values : null;
-    } on FormatException {
-      return null;
-    }
-  }
-
-  void setCodexWindow(String model, int? tokens) {
-    final limits = codexWindows;
-    if (limits == null) return;
-    if (tokens == null) {
-      limits.remove(model);
-    } else {
-      limits[model] = tokens;
-    }
-    final pair = _windowsPair;
-    if (limits.isEmpty) {
-      if (pair != null) removePair(extraEnv, pair);
-    } else if (pair != null) {
-      pair.value.text = jsonEncode(limits);
-    } else {
-      extraEnv.add(_pair(_windowsName, jsonEncode(limits)));
-      notifyListeners();
-    }
-  }
-
   void addPair(List<PairDraft> pairs) {
     pairs.add(_pair());
     notifyListeners();
@@ -223,7 +174,6 @@ class ChannelDraft extends ChangeNotifier {
   Map<String, String> get endpointMap => {for (final e in endpoints) e.protocol: e.url.text.trim()};
 
   String get typedKey => normalizeProviderKey(key.text);
-  String? get keyError => serviceAccountKeyError(typedKey);
 
   Map<String, String> get slotMap => {
     ..._otherSlots,
@@ -257,7 +207,6 @@ class ChannelDraft extends ChangeNotifier {
     key.text,
     [for (final e in endpoints) '${e.protocol}=${e.url.text}'],
     models,
-    modelDetails.map((id, model) => MapEntry(id, model.channelDetails)),
     slotMap,
     authHeader,
     transport,

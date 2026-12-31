@@ -7,7 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'support/harness.dart';
 
 void main() {
-  testWidgets('activity can recur while its previous fade is still leaving', (tester) async {
+  testWidgets('iOS activity can recur while its previous fade is still leaving', (tester) async {
     final clock = runClock;
     final now = DateTime(2026, 11, 5, 12);
     runClock = () => now;
@@ -48,5 +48,5 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
     await tester.pump();
-  }, variant: TargetPlatformVariant.all());
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 }

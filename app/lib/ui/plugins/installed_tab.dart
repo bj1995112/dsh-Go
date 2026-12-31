@@ -8,7 +8,6 @@ import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
 import '../../plugins/native/native_state.dart';
 import '../../state/plugins_state.dart';
-import '../common/capsule_chip.dart';
 import '../common/feature_tile.dart';
 import '../common/list_page_row.dart';
 import '../common/read_list_status.dart';
@@ -38,7 +37,6 @@ class InstalledPluginsSliver extends ConsumerStatefulWidget {
 
 class _InstalledPluginsSliverState extends ConsumerState<InstalledPluginsSliver> {
   final _search = TextEditingController();
-  bool _updatesOnly = false;
 
   @override
   void dispose() {
@@ -90,27 +88,16 @@ class _InstalledPluginsSliverState extends ConsumerState<InstalledPluginsSliver>
           if (cached == null) ref.watch(nativePluginTitleProvider(bundle.name)),
         ]);
 
-    // Use the same pinned catalog as the detail sheet. Filtering never
-    // contacts npm or starts an uninstall, and a withdrawn build still
-    // shows its warning before any update action.
-    final market = bundles.isEmpty || view.readOnly ? null : ref.watch(officialMarketProvider).value;
-    final updates = {
-      for (final b in bundles)
-        if (group(b) == BundleGroup.installed && _hasUpdate(b, market?.byName[b.name])) b.name,
-    };
-    final filtering = _updatesOnly && updates.isNotEmpty;
     final installed = [
       for (final b in bundles)
-        if (group(b) == BundleGroup.installed && (!filtering || updates.contains(b.name)) && matchesBundle(b)) b,
+        if (group(b) == BundleGroup.installed && matchesBundle(b)) b,
     ];
-    final official = filtering
-        ? const <PluginBundle>[]
-        : [
-            for (final b in bundles)
-              if (group(b) == BundleGroup.official && matchesBundle(b)) b,
-            for (final b in bundles)
-              if (group(b) == BundleGroup.onDemand && matchesBundle(b)) b,
-          ];
+    final official = [
+      for (final b in bundles)
+        if (group(b) == BundleGroup.official && matchesBundle(b)) b,
+      for (final b in bundles)
+        if (group(b) == BundleGroup.onDemand && matchesBundle(b)) b,
+    ];
     final listed = {
       for (final b in bundles)
         if (group(b) == BundleGroup.installed) b.name,
@@ -140,19 +127,7 @@ class _InstalledPluginsSliverState extends ConsumerState<InstalledPluginsSliver>
             onClear: () => setState(_search.clear),
           ),
         ),
-        if (updates.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: CapsuleChoiceChip(
-                label: '${l10n.marketUpdateAvailable} · ${updates.length}',
-                selected: filtering,
-                onSelected: () => setState(() => _updatesOnly = !filtering),
-              ),
-            ),
-          ),
-        if (!filtering && terms.isEmpty && !view.readOnly) const ConnectorsEntry(),
+        if (terms.isEmpty && !view.readOnly) const ConnectorsEntry(),
         if (terms.isNotEmpty && installed.isEmpty && official.isEmpty && pending.isEmpty)
           FeatureMessage(icon: AppIcons.noResults, title: readListHeading(l10n.pluginsNoMatchingPlugins, view.status)),
         if (terms.isEmpty && installed.isEmpty && pending.isEmpty)
@@ -172,7 +147,6 @@ class _InstalledPluginsSliverState extends ConsumerState<InstalledPluginsSliver>
                   bundle.name,
                   BundleTile(
                     bundle: bundle,
-                    updateTarget: filtering ? market?.byName[bundle.name]?.plugin.latest.version : null,
                     readOnly: view.readOnly,
                     displaySnapshot: cached != null,
                     job: view.readOnly ? null : jobs[bundle.name],
@@ -204,22 +178,11 @@ class _InstalledPluginsSliverState extends ConsumerState<InstalledPluginsSliver>
   }
 }
 
-bool _hasUpdate(PluginBundle bundle, MarketEntry? listed) =>
-    listed != null && marketInstallStatus(listed.plugin, [bundle]) == MarketInstallStatus.updateAvailable;
-
 /// One bundle: icon · title (+ 官方) · version / summary / problem · switch.
 class BundleTile extends ConsumerWidget {
-  const BundleTile({
-    super.key,
-    required this.bundle,
-    this.job,
-    this.readOnly = false,
-    this.displaySnapshot = false,
-    this.updateTarget,
-  });
+  const BundleTile({super.key, required this.bundle, this.job, this.readOnly = false, this.displaySnapshot = false});
 
   final PluginBundle bundle;
-  final String? updateTarget;
   final PluginInstallJob? job;
   final bool readOnly;
   final bool displaySnapshot;
@@ -237,19 +200,15 @@ class BundleTile extends ConsumerWidget {
     final running = job?.isActive ?? false;
     // The official market's entry: a newer pinned version, or this one withdrawn.
     final listed = ref.watch(officialMarketProvider.select((c) => c.value?.byName[bundle.name]));
-    final update = _hasUpdate(bundle, listed);
+    final update =
+        listed != null && marketInstallStatus(listed.plugin, [bundle]) == MarketInstallStatus.updateAvailable;
     final blocked = listed != null && marketBlockedInstall(listed, bundle);
     final error = blocked ? l10n.marketBlockedRow : bundleErrorText(bundle);
-    final updateVersion = updateTarget == null ? bundle.version : '${bundle.version} → $updateTarget';
     final subtitle = running
         ? job!.phaseLabel
         : error.isNotEmpty
         ? error
-        : [
-            if (job?.phase == PluginInstallPhase.succeeded && job!.needsRestart) l10n.pluginsRestartPending,
-            ?updateVersion,
-            ?summary,
-          ].join(' · ');
+        : [?bundle.version, ?summary].join(' · ');
     final badges = [
       if (bundle.official) PluginBadge(l10n.pluginsOfficial, tone: PluginBadgeTone.official),
       if (blocked)
@@ -291,9 +250,7 @@ class BundleTile extends ConsumerWidget {
     return Semantics(
       button: !readOnly,
       child: ListPageRow(
-        leading: ExcludeSemantics(
-          child: PluginAvatar(name: bundle.name, title: title, icon: bundle.meta?.icon),
-        ),
+        leading: ExcludeSemantics(child: PluginAvatar(name: bundle.name, title: title, icon: bundle.meta?.icon)),
         leadingWidth: 40,
         title: title,
         titleStyle: pluginRowTitle(context),

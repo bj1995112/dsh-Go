@@ -24,6 +24,7 @@ Future<void> _pump(WidgetTester tester) => engine.pumpPage(
   tester,
   const InterfacePage(),
   overrides: engine.engineOverrides(DshClient.withCarrier(engine.FakeSettingsHost())),
+  // Tall enough for the rows under 精简模式 to be built.
   height: 2200,
 );
 
@@ -36,14 +37,12 @@ Future<void> _settle(WidgetTester tester) async {
   }
 }
 
-Future<void> _reveal(WidgetTester tester, Key key) async {
-  final page = find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down);
-  await tester.scrollUntilVisible(find.byKey(key), 200, scrollable: page.first);
-  await tester.pump();
-}
-
 Future<void> _openSheet(WidgetTester tester) async {
-  await _reveal(tester, _itemsRow);
+  // At 320 dp and 1.3× text the row is below what the list has built yet.
+  final page = find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down);
+  await tester.scrollUntilVisible(find.byKey(_itemsRow), 200, scrollable: page.first);
+  await tester.ensureVisible(find.byKey(_itemsRow));
+  await tester.pump();
   await tester.tap(find.byKey(_itemsRow));
   await _settle(tester);
   expect(find.byType(QuickPanelItemsSheet), findsOneWidget);
@@ -84,7 +83,6 @@ void main() {
 
   testWidgets('an install that never chose anything: on, 插件、本机引擎、设置, nothing stored', (tester) async {
     await _pump(tester);
-    await _reveal(tester, _swipeRow);
     expect(
       tester.widget<Switch>(find.descendant(of: find.byKey(_swipeRow), matching: find.byType(Switch))).value,
       isTrue,
@@ -96,7 +94,6 @@ void main() {
 
   testWidgets('the switch turns the swipe off and on, and is remembered', (tester) async {
     await _pump(tester);
-    await _reveal(tester, _swipeRow);
     await tester.tap(find.byKey(_swipeRow));
     await _settle(tester);
     expect(_container(tester).read(quickPanelProvider).swipe, isFalse);
@@ -120,12 +117,6 @@ void main() {
       DrawerDestination.remote,
       DrawerDestination.settingsSearch,
       DrawerDestination.features,
-      DrawerDestination.files,
-      DrawerDestination.skills,
-      DrawerDestination.connectors,
-      DrawerDestination.schedules,
-      DrawerDestination.workspaces,
-      DrawerDestination.pluginSettings,
     ]);
   });
 
@@ -266,12 +257,6 @@ void main() {
       'settings',
       'settingsSearch',
       'features',
-      'files',
-      'skills',
-      'connectors',
-      'schedules',
-      'workspaces',
-      'pluginSettings',
     ]);
   });
 }

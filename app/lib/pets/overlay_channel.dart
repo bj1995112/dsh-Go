@@ -10,7 +10,6 @@
 
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -43,8 +42,6 @@ class PetOverlayStatus {
     this.native = true,
     this.enabled = false,
     this.alwaysShow = false,
-    this.tapAsk = false,
-    this.appShortcuts = const [],
     this.permission = PetOverlayPermission.denied,
     this.snoozed = false,
     this.showing = false,
@@ -71,8 +68,6 @@ class PetOverlayStatus {
   factory PetOverlayStatus.fromMap(Map<Object?, Object?> m) => PetOverlayStatus(
     enabled: m['enabled'] == true,
     alwaysShow: m['alwaysShow'] == true,
-    tapAsk: m['tapAsk'] == true,
-    appShortcuts: (m['appShortcuts'] as List?)?.cast<String>() ?? const [],
     permission: PetOverlayPermission.fromName(m['permission']),
     snoozed: m['snoozed'] == true,
     showing: m['showing'] == true,
@@ -99,8 +94,6 @@ class PetOverlayStatus {
 
   /// 「一直显示」 instead of 「有事时显示」.
   final bool alwaysShow;
-  final bool tapAsk;
-  final List<String> appShortcuts;
   final PetOverlayPermission permission;
 
   /// 「今天不再显示」 until midnight.
@@ -122,7 +115,7 @@ class PetOverlayStatus {
   /// settings came back without the permission (the row says 「未授权」).
   final bool refused;
 
-  /// The native companion bubble or an overlay input window is still present.
+  /// The native companion bubble is still attached to its current line.
   final bool companionLineVisible;
   final bool companionRendering;
   final bool companionFallback;
@@ -152,8 +145,6 @@ class PetOverlayStatus {
     native: native,
     enabled: enabled,
     alwaysShow: alwaysShow,
-    tapAsk: tapAsk,
-    appShortcuts: appShortcuts,
     permission: permission,
     snoozed: snoozed,
     showing: showing,
@@ -183,8 +174,6 @@ class PetOverlayStatus {
       other.native == native &&
       other.enabled == enabled &&
       other.alwaysShow == alwaysShow &&
-      other.tapAsk == tapAsk &&
-      listEquals(other.appShortcuts, appShortcuts) &&
       other.permission == permission &&
       other.snoozed == snoozed &&
       other.showing == showing &&
@@ -209,8 +198,6 @@ class PetOverlayStatus {
     native,
     enabled,
     alwaysShow,
-    tapAsk,
-    Object.hashAll(appShortcuts),
     permission,
     snoozed,
     showing,
@@ -313,9 +300,9 @@ class PetOverlayChannel {
   }
 
   /// Sends [state] to the overlay; nothing happens without the native side.
-  Future<void> push(PetState state, {bool hideDetails = false}) async {
+  Future<void> push(PetState state) async {
     try {
-      await channel.invokeMethod<void>('push', state.toMap(hideDetails: hideDetails));
+      await channel.invokeMethod<void>('push', state.toMap());
     } on MissingPluginException {
       // Tests, desktop: no overlay.
     } on PlatformException {
@@ -354,10 +341,6 @@ class PetOverlayChannel {
   Future<PetOverlayStatus> setEnabled(bool enabled) => _call('setEnabled', {'enabled': enabled});
 
   Future<PetOverlayStatus> setAlwaysShow(bool on) => _call('setAlwaysShow', {'on': on});
-
-  Future<PetOverlayStatus> setTapAsk(bool on) => _call('setTapAsk', {'on': on});
-
-  Future<PetOverlayStatus> setAppShortcuts(List<String> packages) => _call('setAppShortcuts', {'packages': packages});
 
   /// Ends 「今天不再显示」.
   Future<PetOverlayStatus> unsnooze() => _call('unsnooze');
@@ -518,10 +501,6 @@ class PetOverlayController extends Notifier<PetOverlayStatus> {
   }
 
   Future<void> setAlwaysShow(bool on) async => _set(await _channel.setAlwaysShow(on));
-
-  Future<void> setTapAsk(bool on) async => _set(await _channel.setTapAsk(on));
-
-  Future<void> setAppShortcuts(List<String> packages) async => _set(await _channel.setAppShortcuts(packages));
 
   Future<void> unsnooze() async => _set(await _channel.unsnooze());
 

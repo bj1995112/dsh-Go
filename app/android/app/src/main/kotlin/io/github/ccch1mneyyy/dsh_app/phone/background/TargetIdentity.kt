@@ -21,8 +21,7 @@ internal object TargetIdentity {
     /** [tasks] are (displayId, packages of that task) rows. */
     fun placement(pkg: String, ownedDisplay: Int, tasks: List<Pair<Int, Set<String>>>): Placement = when {
         tasks.any { it.first == ownedDisplay && pkg in it.second } -> Placement.OWNED_DISPLAY
-        // A task row can carry -1 when Android did not expose its display.
-        tasks.any { it.first >= 0 && pkg in it.second } -> Placement.OTHER_DISPLAY
+        tasks.any { pkg in it.second } -> Placement.OTHER_DISPLAY
         else -> Placement.NONE
     }
 

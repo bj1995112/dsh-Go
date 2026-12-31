@@ -1,4 +1,3 @@
-import 'package:dsh_client/dsh_client.dart' show RoomSeat;
 import 'package:flutter/material.dart';
 
 import '../../l10n/l10n.dart';
@@ -8,7 +7,6 @@ import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'hive_bits.dart';
 import 'hive_comb.dart';
-import 'hive_member_config_sheet.dart' show hiveModelAndEffortLabel;
 import 'hive_recipient.dart';
 
 /// The top of a room: back, what it is about and how far it is, and everybody in it. A tap on
@@ -18,7 +16,6 @@ class RoomHeader extends StatelessWidget {
   const RoomHeader({
     super.key,
     required this.room,
-    required this.model,
     required this.dial,
     required this.to,
     required this.onTo,
@@ -28,7 +25,6 @@ class RoomHeader extends StatelessWidget {
   });
 
   final HiveRoom room;
-  final HiveModel model;
 
   /// The dial's own: nothing else may take its slide to the left.
   final GlobalKey dial;
@@ -42,19 +38,10 @@ class RoomHeader extends StatelessWidget {
   final VoidCallback? onSide;
   final VoidCallback? onManage;
 
-  String _recipientName(RoomSeat seat) {
-    final cell = model.who(room.cells[seat.id]);
-    final config = hiveModelAndEffortLabel(
-      hiveSeatEffectiveModel(room, seat, cell),
-      hiveSeatEffectiveEffort(room, seat, cell),
-    );
-    return [hiveSeatName(seat), if (config.isNotEmpty) config].join(' · ');
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n, theme = Theme.of(context), scheme = theme.colorScheme, view = room.view;
-    final seat = view.seats[to] ?? view.formerSeats[to], tasks = view.tasks.length;
+    final seat = view.seats[to], tasks = view.tasks.length;
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
       child: Row(
@@ -99,9 +86,7 @@ class RoomHeader extends StatelessWidget {
                             ),
                             Text(
                               // Where they are is worth a word once that is more than one place.
-                              room.source.watch?.connectionLost == true
-                                  ? l10n.chatDisconnected
-                                  : room.spread
+                              room.spread
                                   ? l10n.hiveCountsQuiet(
                                       {for (final seat in view.seats.values) seat.node}.length,
                                       view.seats.length,
@@ -122,12 +107,12 @@ class RoomHeader extends StatelessWidget {
           ),
           HiveDial(
             key: dial,
-            semanticLabel: l10n.hiveRecipientKey(seat == null ? to ?? l10n.hiveEverybody : hiveSeatName(seat)),
+            semanticLabel: l10n.hiveRecipientKey(seat == null ? l10n.hiveEverybody : hiveSeatName(seat)),
             options: [
               (id: null, agent: '', name: l10n.hiveEverybody),
-              for (final seat in view.seats.values) (id: seat.id, agent: seat.agent, name: _recipientName(seat)),
+              for (final seat in view.seats.values) (id: seat.id, agent: seat.agent, name: hiveSeatName(seat)),
             ],
-            selected: to,
+            selected: seat?.id,
             onChanged: onTo,
             onTap: onMembers,
             // More members than the dial has places for: the rest are in the same sheet.

@@ -5,7 +5,6 @@
 
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/foundation.dart';
@@ -15,7 +14,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:gpt_markdown/custom_widgets/svg_image.dart' show NetworkSvg, isSvgUrl, memorySvg;
 
 import '../../../l10n/l10n.dart';
-import '../../../state/agent_workspace.dart';
 import '../../../state/artifact_files.dart';
 import '../../../state/artifacts.dart';
 import '../../../state/chat_state.dart';
@@ -41,39 +39,12 @@ const maxMarkdownImageHeight = 480.0;
 /// [source] decoded no larger than it is drawn inline (the reading width and
 /// [maxMarkdownImageHeight], or a smaller size hint), in physical pixels; small images are not scaled up.
 /// The full-screen viewer gets the original.
-ImageProvider inlineImageProvider(ImageProvider source, double dpr, Size? hint) => _InlinePreview(
+ImageProvider inlineImageProvider(ImageProvider source, double dpr, Size? hint) => ResizeImage(
   source,
   width: (math.min(hint?.width ?? AppSpace.readingWidth, AppSpace.readingWidth) * dpr).round(),
   height: (math.min(hint?.height ?? maxMarkdownImageHeight, maxMarkdownImageHeight) * dpr).round(),
   policy: ResizeImagePolicy.fit,
 );
-
-/// Markdown previews may remain mounted in the scroll cache. End an infinite
-/// animation after one cycle so Flutter releases its decoder. Opening the
-/// original in the viewer uses a separate cache key and the original loop count.
-class _InlinePreview extends ResizeImage {
-  const _InlinePreview(super.imageProvider, {required super.width, required super.height, required super.policy});
-
-  @override
-  ImageStreamCompleter loadImage(ResizeImageKey key, ImageDecoderCallback decode) =>
-      super.loadImage(key, (buffer, {getTargetSize}) async {
-        final codec = await decode(buffer, getTargetSize: getTargetSize);
-        return codec.repetitionCount == -1 ? _SingleCycle(codec) : codec;
-      });
-}
-
-class _SingleCycle implements ui.Codec {
-  _SingleCycle(this.codec);
-  final ui.Codec codec;
-  @override
-  int get frameCount => codec.frameCount;
-  @override
-  int get repetitionCount => 0;
-  @override
-  Future<ui.FrameInfo> getNextFrame() => codec.getNextFrame();
-  @override
-  void dispose() => codec.dispose();
-}
 
 // -----------------------------------------------------------------------------
 // Where an image comes from
@@ -120,8 +91,6 @@ ImageSource imageSourceOf(String url) {
     return WebImageSource(target);
   }
   if (lower.startsWith('data:')) return DataImageSource(target);
-  // A sandbox link opens on tap, never as a background read on render.
-  if (lower.startsWith('sandbox:')) return const UnsupportedImageSource();
   // Windows drive paths included: the same rules as links and artifact cards.
   final path = resolveWorkspaceLink(url);
   return path == null ? const UnsupportedImageSource() : WorkspaceImageSource(path);
@@ -136,7 +105,7 @@ ImageSource imageSourceOf(String url) {
 /// resolves it against the session's own.
 String workspaceImagePath(String path, {String? baseDir, String? cwd, bool local = false}) {
   final base = baseDir ?? cwd ?? (local ? localWorkspaceDir : null);
-  return resolveWorkspacePath(path, baseDir: base);
+  return resolveSessionPath(path, cwd: base);
 }
 
 /// The file name to show for [url] (`test-image.jpg`), never a whole
@@ -162,8 +131,7 @@ String imageDisplayName(String url) {
 class MarkdownImageScope extends InheritedWidget {
   const MarkdownImageScope({super.key, required this.sessionId, this.baseDir, this.turn, required super.child});
 
-  /// An explicit null keeps a detached reply from borrowing the active chat.
-  final String? sessionId;
+  final String sessionId;
 
   /// Where relative paths start; null: the session's working directory.
   final String? baseDir;
@@ -365,10 +333,6 @@ final engineImageReaderProvider = Provider<CachedImageReader>(
 );
 
 /// The reader reply images use; one cache per connection.
-final _agentImageReader = Provider.autoDispose.family<CachedImageReader, String>(
-  (ref, id) => CachedImageReader(ArtifactImageReader(ref.watch(artifactFilesFor(id)))),
-);
-
 final workspaceImageReaderProvider = Provider<CachedImageReader>(
   (ref) => CachedImageReader(ArtifactImageReader(ref.watch(artifactFilesProvider))),
 );
@@ -380,11 +344,9 @@ final turnWorkspaceImageReaderProvider = Provider.autoDispose.family<CachedImage
 
 /// A short sentence for a failed image (shown under its file name).
 String imageErrorText(Object error) {
-  if (fileAuthenticationFailed(error)) return appL10n.stateEngineAuthFailed;
-  if (workspaceFileDenial(error) case final message?) return message;
   final code = switch (error) {
     ImageTooLarge() || ImageSnapshotTooLarge() => 'too-large',
-    ImageSnapshotMissing() || DshHttpException(statusCode: 404) => 'missing',
+    ImageSnapshotMissing() => 'missing',
     ArtifactError(:final code) => code,
     PlatformException(:final code) => code,
     DshRemoteException(:final code) => code,
@@ -492,10 +454,8 @@ class _MarkdownImageState extends ConsumerState<MarkdownImage> {
   String? _path;
   int? _turn;
 
-  CachedImageReader get _workspaceReader {
-    if (_sessionId case final id? when isAgentWorkspace(id)) return ref.read(_agentImageReader(id));
-    return ref.read(_turn == null ? workspaceImageReaderProvider : turnWorkspaceImageReaderProvider(_turn!));
-  }
+  CachedImageReader get _workspaceReader =>
+      ref.read(_turn == null ? workspaceImageReaderProvider : turnWorkspaceImageReaderProvider(_turn!));
 
   /// An image the connected engine serves itself: read with its cookie.
   String? _engineUrl;
@@ -527,9 +487,7 @@ class _MarkdownImageState extends ConsumerState<MarkdownImage> {
   void _resolve() {
     final source = _source;
     final url = source is WebImageSource ? source.url : widget.url.trim();
-    final scope = MarkdownImageScope.maybeOf(context);
     final engine =
-        (scope == null || (scope.sessionId != null && !isAgentWorkspace(scope.sessionId!))) &&
         (source is WebImageSource || source is WorkspaceImageSource) &&
         (ref.read(artifactFilesProvider).connection?.client.isEngineUrl(url) ?? false);
     if (source is WebImageSource || engine) {
@@ -546,7 +504,8 @@ class _MarkdownImageState extends ConsumerState<MarkdownImage> {
     }
     _engineUrl = null;
     if (source is! WorkspaceImageSource) return;
-    final sessionId = scope == null ? ref.read(currentSessionProvider) : scope.sessionId;
+    final scope = MarkdownImageScope.maybeOf(context);
+    final sessionId = scope?.sessionId ?? ref.read(currentSessionProvider);
     if (sessionId == null) {
       _sessionId = null;
       _path = null;
@@ -555,7 +514,7 @@ class _MarkdownImageState extends ConsumerState<MarkdownImage> {
       _error = const ArtifactError('offline');
       return;
     }
-    final local = ref.read(artifactFilesFor(sessionId)).isLocal;
+    final local = ref.read(artifactFilesProvider).isLocal;
     final baseDir = scope?.baseDir;
     final path = workspaceImagePath(
       source.path,
@@ -698,7 +657,6 @@ class _MarkdownImageState extends ConsumerState<MarkdownImage> {
 
   @override
   Widget build(BuildContext context) {
-    if (_sessionId case final id? when isAgentWorkspace(id)) ref.watch(_agentImageReader(id));
     if (_turn case final turn?) ref.watch(turnWorkspaceImageReaderProvider(turn));
     // A replaced connection has its own cookie and cache: read through it again.
     ref.listen(artifactFilesProvider.select((files) => files.connection?.client), (_, _) {
@@ -742,7 +700,6 @@ class _MarkdownImageState extends ConsumerState<MarkdownImage> {
             child: _ImagePlaceholder(hint: _hint),
           );
     Widget failed(Object? error) {
-      if (workspaceFileDenial(error) case final message?) return _ImageError(name: name, message: message);
       final message = error == null ? l10n.chatImageDisplayFailed : imageErrorText(error);
       // Too big to draw inline, but the full-screen preview can still show it.
       if (error is ImageTooLarge) {
@@ -920,9 +877,7 @@ class _SizeProbeState extends State<_SizeProbe> {
     super.didChangeDependencies();
     if (_knownSizes.containsKey(widget.sizeKey)) return;
     _stop();
-    // A cache hit can call _stop synchronously inside addListener.
-    _stream = widget.provider.resolve(createLocalImageConfiguration(context));
-    _stream!.addListener(_listener);
+    _stream = widget.provider.resolve(createLocalImageConfiguration(context))..addListener(_listener);
   }
 
   void _stop() {

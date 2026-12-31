@@ -5,18 +5,14 @@
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
-import '../../state/agent_avatar_state.dart';
 import '../../state/agent_backend_state.dart';
-import '../../state/agent_host_state.dart';
 import '../../state/connection_state.dart';
-import '../../state/hosts_state.dart';
 import '../bots/bot_sheets.dart' show confirmDelete;
 import '../chat/agent/agent_mark.dart';
 import '../common/app_sheet.dart';
@@ -25,28 +21,20 @@ import '../common/list_page_row.dart';
 import '../common/sheet_title_bar.dart';
 import '../features/feature_widgets.dart';
 import '../providers/provider_widgets.dart' show FormFieldBlock, FormFieldLabel;
-import '../settings/settings_widgets.dart' show SettingsSwitchTile;
 import '../shell/page_frame.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 
 /// Name and command line the add sheet fills in.
-// Hosts predating the MiniMax preset still need its editable command.
-const _presets = [
-  ('Goose', 'goose acp'),
-  ('Kimi Code', 'kimi acp'),
-  ('MiniMax Code', 'mcode acp'),
-  ('GitHub Copilot CLI', 'copilot --acp --stdio'),
-  ('Hermes', 'hermes acp'),
-];
+// Agents the Host does not already list (Gemini CLI, OpenCode, Qwen Code, Pi
+// and Antigravity are built in; Claude Code and Codex are native).
+const _presets = [('Goose', 'goose acp')];
 
 /// The active Host's custom agents; null without a connection.
-final _customAgentsProvider = FutureProvider.autoDispose<({List<AgentCustomAgent> agents, bool canDisableHostMcp})?>((
-  ref,
-) async {
+final _customAgentsProvider = FutureProvider.autoDispose<List<AgentCustomAgent>?>((ref) async {
   final connection = ref.watch(agentBackendsConnectionProvider);
   if (connection == null) return null;
-  return _withChannel(connection, (channel) => channel.customAgentSettings());
+  return _withChannel(connection, (channel) => channel.customAgents());
 }, retry: (_, _) => null);
 
 Future<T> _withChannel<T>(HostConnection connection, Future<T> Function(AgentChannel channel) run) async {
@@ -105,18 +93,9 @@ class AgentCustomAgentsPage extends ConsumerStatefulWidget {
 }
 
 class _AgentCustomAgentsPageState extends ConsumerState<AgentCustomAgentsPage> {
-  /// Rows being updated. A removed id stays: its row keeps the spinner until
+  /// Rows being removed. A removed id stays: its row keeps the spinner until
   /// the list reloads without it.
-  final _busy = <String>{};
-
-  bool _current(HostConnection connection) =>
-      mounted && identical(ref.read(agentBackendsConnectionProvider)?.client, connection.client);
-
-  void _retry() {
-    final host = ref.read(activeHostProvider);
-    if (host.kind == HostKind.ssh) ref.read(agentHostProvider(host).notifier).retryDiscovery();
-    ref.invalidate(_customAgentsProvider);
-  }
+  final _removing = <String>{};
 
   void _changed() {
     ref.invalidate(_customAgentsProvider);
@@ -125,15 +104,14 @@ class _AgentCustomAgentsPageState extends ConsumerState<AgentCustomAgentsPage> {
 
   Future<void> _add() async {
     final connection = ref.read(agentBackendsConnectionProvider);
-    final settings = ref.read(_customAgentsProvider).asData?.value;
-    if (connection == null || settings == null) return;
+    if (connection == null) return;
     final added = await showAppSheet<AgentCustomAgent>(
       context,
       dismissal: SheetDismissal.button,
       isScrollControlled: true,
-      builder: (_) => _AddAgentSheet(connection: connection, canDisableHostMcp: settings.canDisableHostMcp),
+      builder: (_) => _AddAgentSheet(connection: connection),
     );
-    if (added != null && _current(connection)) {
+    if (added != null && mounted) {
       ref.read(agentBackendsScanProvider.notifier).recordCustomAgent(added);
       _changed();
     }
@@ -145,57 +123,28 @@ class _AgentCustomAgentsPageState extends ConsumerState<AgentCustomAgentsPage> {
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(context.l10n.commonCopied)));
   }
 
-  Future<void> _avatar(String id, {bool reset = false}) async {
-    final avatar = ref.read(agentAvatarProvider(id).notifier);
-    setState(() => _busy.add(id));
-    try {
-      if (reset) {
-        await avatar.replace(null);
-      } else {
-        final file = await FilePicker.pickFile(type: FileType.image);
-        if (file == null || !mounted) return;
-        await avatar.replace(await file.readAsBytes());
-      }
-    } catch (_) {
-      if (mounted) _avatarError();
-    } finally {
-      if (mounted) setState(() => _busy.remove(id));
-    }
-  }
-
-  void _avatarError() {
-    ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(context.l10n.agentCustomAvatarFailed)));
-  }
-
   Future<void> _remove(AgentCustomAgent agent) async {
     final l10n = context.l10n;
-    final messenger = ScaffoldMessenger.maybeOf(context);
     final connection = ref.read(agentBackendsConnectionProvider);
-    if (connection == null || ref.read(_customAgentsProvider).asData?.value?.agents.contains(agent) != true) return;
+    if (connection == null) return;
     final sure = await confirmDelete(
       context,
       title: l10n.agentCustomRemoveTitle(agent.label),
       body: l10n.agentCustomRemoveBody,
     );
-    if (!sure || !_current(connection)) return;
-    setState(() => _busy.add(agent.id));
-    final avatar = ref.read(agentAvatarProvider(agent.id).notifier);
+    if (!sure || !mounted) return;
+    setState(() => _removing.add(agent.id));
     try {
       await _withChannel(connection, (channel) => channel.removeCustomAgent(agent.id));
     } catch (error) {
-      if (!_current(connection)) return;
-      setState(() => _busy.remove(agent.id));
-      messenger?.showSnackBar(SnackBar(content: Text(l10n.agentCustomRemoveFailed(_reason(error)))));
+      if (!mounted) return;
+      setState(() => _removing.remove(agent.id));
+      ScaffoldMessenger.maybeOf(context)
+          ?.showSnackBar(SnackBar(content: Text(l10n.agentCustomRemoveFailed(_reason(error)))));
       return;
     }
-    if (!_current(connection)) return;
     Feel.thud();
-    try {
-      await avatar.replace(null);
-    } catch (_) {
-      if (mounted) _avatarError();
-    }
-    if (!_current(connection)) return;
+    if (!mounted) return;
     // The chat should not stay on an agent that is gone.
     if (ref.read(agentBackendChoiceProvider) == agent.id) {
       unawaited(ref.read(agentBackendChoiceProvider.notifier).select(null));
@@ -205,7 +154,6 @@ class _AgentCustomAgentsPageState extends ConsumerState<AgentCustomAgentsPage> {
 
   @override
   Widget build(BuildContext context) {
-    ref.listen(agentBackendsConnectionProvider.select((c) => c?.client), (_, _) => _busy.clear());
     final l10n = context.l10n;
     final theme = Theme.of(context);
     return AppPage.list(
@@ -213,7 +161,7 @@ class _AgentCustomAgentsPageState extends ConsumerState<AgentCustomAgentsPage> {
       subtitle: Text(l10n.agentCustomIntro),
       children: [
         switch (ref.watch(_customAgentsProvider)) {
-          AsyncData(value: final settings?) when settings.agents.isEmpty => Padding(
+          AsyncValue(value: final agents?) when agents.isEmpty => Padding(
             padding: const EdgeInsets.fromLTRB(32, 40, 32, 24),
             child: Column(
               children: [
@@ -234,16 +182,12 @@ class _AgentCustomAgentsPageState extends ConsumerState<AgentCustomAgentsPage> {
               ],
             ),
           ),
-          AsyncData(value: final settings?) => ListPageCard(
+          AsyncValue(value: final agents?) => ListPageCard(
             children: [
-              for (final agent in settings.agents)
+              for (final agent in agents)
                 _AgentRow(
                   agent: agent,
-                  busy: _busy.contains(agent.id),
-                  onPick: () => unawaited(_avatar(agent.id)),
-                  onReset: ref.watch(agentAvatarProvider(agent.id)).value == null
-                      ? null
-                      : () => unawaited(_avatar(agent.id, reset: true)),
+                  busy: _removing.contains(agent.id),
                   onCopy: () => _copy(agent),
                   onRemove: () => unawaited(_remove(agent)),
                 ),
@@ -254,7 +198,7 @@ class _AgentCustomAgentsPageState extends ConsumerState<AgentCustomAgentsPage> {
             icon: AppIcons.error,
             title: l10n.agentCustomLoadFailed,
             body: agentDetectErrorReason(l10n, error),
-            action: (l10n.commonRetry, _retry),
+            action: (l10n.commonRetry, () => ref.invalidate(_customAgentsProvider)),
           ),
           AsyncData() => const FeatureOffline(),
           _ => const FeatureLoading(),
@@ -264,21 +208,12 @@ class _AgentCustomAgentsPageState extends ConsumerState<AgentCustomAgentsPage> {
   }
 }
 
-/// Name, the command line in mono, and local avatar / copy / delete behind a menu.
+/// Name, the command line in mono, and copy / delete behind a menu.
 class _AgentRow extends StatelessWidget {
-  const _AgentRow({
-    required this.agent,
-    required this.busy,
-    required this.onPick,
-    required this.onReset,
-    required this.onCopy,
-    required this.onRemove,
-  });
+  const _AgentRow({required this.agent, required this.busy, required this.onCopy, required this.onRemove});
 
   final AgentCustomAgent agent;
   final bool busy;
-  final VoidCallback onPick;
-  final VoidCallback? onReset;
   final VoidCallback onCopy;
   final VoidCallback onRemove;
 
@@ -313,11 +248,6 @@ class _AgentRow extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: AppType.monoSmall(color: scheme.onSurfaceVariant),
                   ),
-                  if (!agent.hostMcp)
-                    Text(
-                      l10n.agentCustomHostMcpOff,
-                      style: theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-                    ),
                 ],
               ),
             ),
@@ -333,8 +263,6 @@ class _AgentRow extends StatelessWidget {
                       tooltip: l10n.commonMore,
                       onSelected: (run) => run(),
                       itemBuilder: (_) => [
-                        PopupMenuItem(value: onPick, child: Text(l10n.agentCustomAvatarPick)),
-                        if (onReset != null) PopupMenuItem(value: onReset, child: Text(l10n.agentCustomAvatarReset)),
                         PopupMenuItem(value: onCopy, child: Text(l10n.agentCustomCopyCommand)),
                         PopupMenuItem(value: onRemove, child: Text(l10n.commonDelete)),
                       ],
@@ -348,21 +276,19 @@ class _AgentRow extends StatelessWidget {
 }
 
 /// 「添加 Agent」: presets, a name, one command line and what it will run.
-class _AddAgentSheet extends ConsumerStatefulWidget {
-  const _AddAgentSheet({required this.connection, required this.canDisableHostMcp});
+class _AddAgentSheet extends StatefulWidget {
+  const _AddAgentSheet({required this.connection});
 
   final HostConnection connection;
-  final bool canDisableHostMcp;
 
   @override
-  ConsumerState<_AddAgentSheet> createState() => _AddAgentSheetState();
+  State<_AddAgentSheet> createState() => _AddAgentSheetState();
 }
 
-class _AddAgentSheetState extends ConsumerState<_AddAgentSheet> {
+class _AddAgentSheetState extends State<_AddAgentSheet> {
   final _name = TextEditingController();
   final _command = TextEditingController();
   bool _saving = false;
-  bool _hostMcp = true;
   String? _error;
 
   @override
@@ -388,12 +314,7 @@ class _AddAgentSheetState extends ConsumerState<_AddAgentSheet> {
     try {
       final created = await _withChannel(
         widget.connection,
-        (channel) => channel.addCustomAgent(
-          label: _name.text.trim(),
-          command: words.first,
-          args: words.sublist(1),
-          hostMcp: _hostMcp,
-        ),
+        (channel) => channel.addCustomAgent(label: _name.text.trim(), command: words.first, args: words.sublist(1)),
       );
       Feel.finished();
       if (mounted) Navigator.of(context).pop(created);
@@ -412,13 +333,8 @@ class _AddAgentSheetState extends ConsumerState<_AddAgentSheet> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final colors = DshColors.of(context);
-    final hasMiniMax = ref.watch(
-      agentBackendsScanProvider.select((s) => s.snapshot?.backends.any((b) => b.id == 'acp:minimax') ?? false),
-    );
     final words = splitCommandLine(_command.text);
-    final client = ref.watch(agentBackendsConnectionProvider.select((connection) => connection?.client));
-    final ready =
-        identical(client, widget.connection.client) && !_saving && _name.text.trim().isNotEmpty && words.isNotEmpty;
+    final ready = !_saving && _name.text.trim().isNotEmpty && words.isNotEmpty;
     return Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SafeArea(
@@ -441,14 +357,13 @@ class _AddAgentSheetState extends ConsumerState<_AddAgentSheet> {
                         runSpacing: 8,
                         children: [
                           for (final preset in _presets)
-                            if (!hasMiniMax || preset.$2 != 'mcode acp')
-                              CapsuleChoiceChip(
-                                label: preset.$1,
-                                selected: _name.text == preset.$1 && _command.text == preset.$2,
-                                onSelected: () {
-                                  if (!_saving) _fill(preset);
-                                },
-                              ),
+                            CapsuleChoiceChip(
+                              label: preset.$1,
+                              selected: _name.text == preset.$1 && _command.text == preset.$2,
+                              onSelected: () {
+                                if (!_saving) _fill(preset);
+                              },
+                            ),
                         ],
                       ),
                     ),
@@ -477,13 +392,6 @@ class _AddAgentSheetState extends ConsumerState<_AddAgentSheet> {
                         onChanged: (_) => _edited(),
                       ),
                     ),
-                    if (widget.canDisableHostMcp)
-                      SettingsSwitchTile(
-                        title: l10n.agentCustomHostMcp,
-                        subtitle: l10n.agentCustomHostMcpHint,
-                        value: _hostMcp,
-                        onChanged: _saving ? null : (value) => setState(() => _hostMcp = value),
-                      ),
                     if (_error case final error?)
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: FormFieldLabel.indent),

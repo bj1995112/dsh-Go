@@ -263,10 +263,7 @@ class SharePageLayout extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final header = SheetHeader(title);
-    // A split window can be short and narrow. The fixed controls must leave
-    // at least as much room for the preview, or the QR code can collapse to zero.
-    final size = MediaQuery.sizeOf(context);
-    if (preview != null && size.height < WindowClass.compactHeight && size.width >= 2 * ShareImagePage.sideColumn) {
+    if (MediaQuery.sizeOf(context).height < WindowClass.compactHeight && preview != null) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

@@ -109,14 +109,7 @@ String diagnosticsSavedText(String where) => savedInChosenPlace(where)
 
 final diagnosticsExporterProvider = Provider<DiagnosticsExporter>(
   (ref) => DiagnosticsExporter(
-    collect: (at) => collectDiagnostics(
-      ref,
-      at,
-      includeSystemIme: true,
-      includeAndroidDetails: true,
-      includeLatestTurn: true,
-      includeWorkshop: true,
-    ),
+    collect: (at) => collectDiagnostics(ref, at, includeSystemIme: true),
     files: ref.watch(filesChannelProvider),
   ),
 );

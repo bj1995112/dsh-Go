@@ -510,7 +510,6 @@ class PhonePlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
                 result.success(if (removed) mapOf("kind" to "discarded") else replayRejected("stale"))
             }
             "setBackgroundPreview" -> result.success(control.preview.setEnabled(call.argument<Boolean>("enabled") == true))
-            "setBackgroundPreviewHd" -> result.success(control.preview.setHd(call.argument<Boolean>("hd") == true))
             "setBackgroundKeep" -> {
                 val selected = call.argument<String>("mode").orEmpty()
                 val enabled = call.argument<Boolean>("enabled") == true
@@ -546,10 +545,6 @@ class PhonePlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
                         control.background.setBackgroundMode("off")["ok"] == true
                     }) { complete(result, it) }
                 }
-            }
-            "setAccessibilityPaused" -> {
-                val paused = call.argument<Boolean>("paused")
-                async(result, shortControl = true) { paused != null && control.setAccessibilityPaused(paused) }
             }
             "openAccessibilitySettings" -> result.success(startActivity(control.accessibilitySettingsIntent()))
             "openAppDetails" -> result.success(startActivity(control.appDetailsIntent()))
@@ -666,7 +661,7 @@ class PhonePlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
             "startPhoneSelfCheck" -> {
                 val host = activity?.activity
                 if (host == null || !AppVisibility.isResumed(host))
-                    control.selfCheck.refused(PhoneSelfCheckReport.Reason.FOREGROUND_REQUIRED)
+                    control.selfCheck.refused(PhoneSelfCheckReport.Reason.UNAVAILABLE)
                 else control.selfCheck.start(owner, live,
                     PhoneSelfCheckReport.Profile.parse(args?.get("profile")) ?: PhoneSelfCheckReport.Profile.PROBE_B,
                     { activity?.activity?.takeIf { live() && AppVisibility.isResumed(it) } })
@@ -838,7 +833,7 @@ class PhonePlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodCallHandle
                 PhoneTaskReturn(
                     current = { attached && promptOwner === pluginOwner && waitingOwner != null && taskId != null && control.taskOwnerCurrent(taskId, waitingOwner) },
                     visible = control.prompts::appResumed,
-                    launch = { control.reopen(returnSession, host, phoneReturn = true) },
+                    launch = { control.reopen(returnSession, host) },
                     notify = { taskId != null && control.notificationGate.notifyFinished(taskId, returnSession, host) },
                     schedule = { delay, block -> main.postDelayed(block, delay) },
                     clock = SystemClock::elapsedRealtime,

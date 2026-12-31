@@ -162,9 +162,11 @@ object XiaomiFocus {
                 put("textInfo", mapOf("title" to "+${c.badgeCount}"))
             }
         }
-        // Some HyperOS builds use the ticker for the collapsed island.
-        // Leave conversation titles on the expanded card.
-        val ticker = if (locked) text.ifEmpty { word } else word
+        val ticker = if (locked) {
+            text.ifEmpty { word }
+        } else {
+            "$word · $title"
+        }
         val v2 = LinkedHashMap<String, Any?>().apply {
             put("protocol", protocolVersion)
             put("business", BUSINESS_ID)

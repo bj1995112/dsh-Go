@@ -6,7 +6,6 @@ import 'dart:convert';
 
 import 'package:dsh_app/desktop/this_computer.dart';
 import 'package:dsh_app/desktop/ui/devices_page.dart';
-import 'package:dsh_app/desktop/ui/ssh_hosts_card.dart';
 import 'package:dsh_app/remote/secret_store.dart';
 import 'package:dsh_app/state/connection_state.dart';
 import 'package:dsh_app/state/hosts_state.dart';
@@ -28,17 +27,6 @@ Future<void> _settle(WidgetTester tester, [int frames = 30]) async {
   for (var i = 0; i < frames; i++) {
     await tester.pump(const Duration(milliseconds: 16));
   }
-}
-
-class _Retry extends RemoteConnectionController {
-  _Retry(super.host, this.retries);
-  final List<HostRef> retries;
-
-  @override
-  Future<HostConnection?> build() async => null;
-
-  @override
-  void retry() => retries.add(host);
 }
 
 void main() {
@@ -116,58 +104,6 @@ void main() {
     expect(joinSwitch.value, isTrue);
     expect(find.text('启动命令'), findsNothing);
     expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('a narrow SSH card offers reconnect only on a retryable active host', (tester) async {
-    useDesktop(tester, const Size(340, 540));
-    const active = HostRef.ssh('gpu');
-    SshHostConfig saved(String id) => SshHostConfig(
-      id: id,
-      name: 'A very long computer name - $id',
-      host: '$id.invalid',
-      user: 'dev',
-      joinHive: true,
-      hostKeyType: 'ssh-ed25519',
-      hostKeyFingerprint: 'SHA256:pinned-$id',
-    );
-    SharedPreferences.setMockInitialValues({
-      HostsController.prefsKey: jsonEncode([saved('gpu').toJson(), saved('lab').toJson()]),
-      ActiveHostController.prefsKey: active.encode(),
-    });
-    var status = const HostLinkStatus(HostLinkPhase.reconnecting);
-    final retries = <HostRef>[];
-    final server = FakeSshServer();
-    await tester.pumpWidget(testApp(
-      const Scaffold(body: SshHostsCard()),
-      overrides: [
-        sshTransportFactoryProvider.overrideWithValue(server.connect),
-        hostLinkStatusProvider.overrideWith((ref, host) => Stream.value(status)),
-        remoteConnectionProvider.overrideWith2((host) => _Retry(host, retries)),
-      ],
-    ));
-    await _settle(tester);
-    final container = ProviderScope.containerOf(tester.element(find.byType(SshHostsCard)));
-    expect(container.read(activeHostProvider), active);
-    expect(tester.takeException(), isNull);
-    final button = find.byTooltip('重新连接');
-    expect(button, findsOneWidget);
-    expect(retries, isEmpty);
-    await tester.tap(button);
-    await _settle(tester);
-    expect(retries, [active]);
-
-    for (final (next, available) in const [
-      (HostLinkStatus(HostLinkPhase.failed, error: HostLinkError(HostLinkErrorKind.other, 'down', retryable: true)), true),
-      (HostLinkStatus(HostLinkPhase.failed, error: HostLinkError(HostLinkErrorKind.hostKeyMismatch, 'changed')), false),
-      (HostLinkStatus(HostLinkPhase.connected), false),
-    ]) {
-      status = next;
-      container.invalidate(hostLinkStatusProvider(active));
-      await _settle(tester);
-      expect(button, available ? findsOneWidget : findsNothing);
-    }
-    expect(retries, [active]);
-    expect(server.transports, isEmpty);
   });
 
   testWidgets('populated SshHostsCard guards unjoined auto-dial, gates joinHive with TOFU, and supports edit/leave', (
@@ -338,15 +274,7 @@ void main() {
             return Stream.value(HostLinkStatus.idle);
           }),
         ],
-        // DesktopFrame gives every section its own Navigator. The progress
-        // and trust dialogs are on the root, not this navigator.
-        child: testApp(
-          HeroControllerScope.none(
-            child: Navigator(
-              onGenerateRoute: (_) => MaterialPageRoute<void>(builder: (_) => const DevicesPage()),
-            ),
-          ),
-        ),
+        child: testApp(const DevicesPage()),
       ),
     );
     await _settle(tester);
@@ -370,7 +298,6 @@ void main() {
 
     expect(container.read(hostsProvider).sshById('ssh-unverified')!.hostKeyFingerprint, server.hostKey.fingerprint);
     expect(container.read(hostsProvider).sshById('ssh-unverified')!.joinHive, isTrue);
-    expect(find.text('正在读取主机指纹…'), findsNothing);
     expect(watchedHosts, contains(const HostRef.ssh('ssh-unverified')));
     expect(find.text('ops@new.internal · 仅 Agent · 已启用蜂巢'), findsOneWidget);
     expect(find.widgetWithText(TextButton, '移出蜂巢'), findsOneWidget);

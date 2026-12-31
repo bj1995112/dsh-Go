@@ -178,7 +178,6 @@ class PhoneStepRow extends StatelessWidget {
     required this.done,
     required this.title,
     this.subtitle,
-    this.subtitleMaxLines = 2,
     this.trailing,
     this.onTap,
   });
@@ -188,7 +187,6 @@ class PhoneStepRow extends StatelessWidget {
   final bool done;
   final String title;
   final String? subtitle;
-  final int subtitleMaxLines;
   final Widget? trailing;
   final VoidCallback? onTap;
 
@@ -208,7 +206,7 @@ class PhoneStepRow extends StatelessWidget {
         ),
         title: title,
         subtitle: subtitle,
-        subtitleMaxLines: subtitleMaxLines,
+        subtitleMaxLines: 2,
         trailing: trailing,
         chevron: onTap != null && trailing == null,
         onTap: onTap,

@@ -14,7 +14,6 @@ import '../../common/app_sheet.dart';
 import '../../common/empty_view.dart';
 import '../../common/sheet_title_bar.dart';
 import '../../common/status_dot.dart';
-import '../../session/agent_session_rename.dart' show agentSessionAliasesProvider;
 import '../../settings/settings_widgets.dart' show SettingsTile;
 import '../../shell/drawer/agent_session_list.dart';
 import '../../theme/app_icons.dart';
@@ -66,7 +65,6 @@ class _AgentHistorySheetState extends ConsumerState<AgentHistorySheet> {
     final colors = DshColors.of(context);
     final list = ref.watch(agentSessionsProvider(null));
     final rows = ref.watch(agentSessionRowsProvider(null));
-    final aliases = ref.watch(agentSessionAliasesProvider);
     final Widget body;
     if (rows.isNotEmpty) {
       body = SingleChildScrollView(
@@ -76,7 +74,7 @@ class _AgentHistorySheetState extends ConsumerState<AgentHistorySheet> {
             for (final row in rows)
               SettingsTile(
                 key: ValueKey(row.session.id),
-                title: aliases[row.session.id] ?? (row.session.title.isEmpty ? l10n.commonNewChat : row.session.title),
+                title: row.session.title.isEmpty ? l10n.commonNewChat : row.session.title,
                 titleMaxLines: 2,
                 subtitle: switch (agentSessionDetail(row.session, path: true)) {
                   '' => null,

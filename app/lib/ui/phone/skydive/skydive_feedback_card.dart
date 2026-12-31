@@ -24,11 +24,11 @@ class _FeedbackCard extends ConsumerWidget {
     final ctrl = ref.read(skydiveStateProvider.notifier);
     final l10n = context.l10n;
     final onScreen = s.mode != SkydiveCaptureMode.backgroundVirtual;
-    final missing = ref.watch(phoneProvider.select((s) => s.status.ready && !s.status.a11y.ok));
+    final a11y = ref.watch(phoneProvider.select((s) => s.status.a11y.serviceConnected));
     final needsAccess =
         (s.marks || s.capsule || (onScreen && (s.pointer || glow))) &&
         s.native.ready &&
-        missing &&
+        !a11y &&
         !s.native.overlayAvailable;
 
     final tiles = [

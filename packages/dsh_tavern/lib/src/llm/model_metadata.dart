@@ -202,8 +202,7 @@ class ModelAssistantToolCall {
   Map<String, Object?> toJson() => _metadataObject(_data);
 }
 
-/// Response-only assistant data. The legacy v1 profile tag identifies the
-/// stored format, which also preserves reasoning fields for tool replay. The
+/// Response-only assistant data for the supported non-thinking profile. The
 /// factory derives call fields from the same message and refuses inconsistent
 /// serialized claims; it never fills missing role, identity or arguments.
 class ModelAssistantSnapshot {

@@ -70,17 +70,6 @@ enum RestrictedTarget {
 /// Where the option sits on the App info page, for the drawn diagram.
 enum GuideSpot { overflowMenu, advancedSection }
 
-// The manufacturer identifies the family, not the menu layout. Let the person
-// choose the version shown on their device without querying system properties.
-enum XiaomiGuide {
-  hyperOS4('HyperOS 4'),
-  hyperOS3('HyperOS 3'),
-  miui('MIUI');
-
-  const XiaomiGuide(this.label);
-  final String label;
-}
-
 class RomGuide {
   const RomGuide({required this.steps, this.spot, this.note, this.noteTone = NoteTone.info});
 
@@ -90,7 +79,7 @@ class RomGuide {
   final NoteTone noteTone;
 
   /// [of] with the steps pointing at [target]'s switch.
-  static RomGuide forTarget(RomFamily rom, RestrictedTarget target, {XiaomiGuide xiaomi = XiaomiGuide.hyperOS4}) {
+  static RomGuide forTarget(RomFamily rom, RestrictedTarget target) {
     final overlay = target == RestrictedTarget.overlay;
     final tryOnce = overlay ? appL10n.phoneRestrictedTryOverlay : appL10n.phoneRestrictedTryAccessibility;
     final back = overlay ? appL10n.phoneRestrictedBackOverlay : appL10n.phoneRestrictedBackAccessibility;
@@ -98,24 +87,10 @@ class RomGuide {
     return switch (rom) {
       RomFamily.stock || RomFamily.honor => RomGuide(steps: menuSteps, spot: GuideSpot.overflowMenu),
       RomFamily.vivo => RomGuide(steps: menuSteps, spot: GuideSpot.overflowMenu, note: appL10n.phoneRestrictedVivoNote),
-      RomFamily.xiaomi => switch (xiaomi) {
-        XiaomiGuide.hyperOS4 => RomGuide(
-          steps: [
-            overlay ? tryOnce : appL10n.phoneRestrictedXiaomiTry,
-            appL10n.phoneRestrictedOpenInfoStep,
-            appL10n.phoneRestrictedMenuStep,
-            back,
-          ],
-          spot: GuideSpot.overflowMenu,
-        ),
-        XiaomiGuide.hyperOS3 => RomGuide(
-          steps: [tryOnce, appL10n.phoneRestrictedOpenInfoStep, appL10n.phoneRestrictedXiaomiPermissions, back],
-        ),
-        XiaomiGuide.miui => RomGuide(
-          steps: [tryOnce, appL10n.phoneRestrictedOpenInfoStep, appL10n.phoneRestrictedAdvancedStep, back],
-          spot: GuideSpot.advancedSection,
-        ),
-      },
+      RomFamily.xiaomi => RomGuide(
+        steps: [tryOnce, appL10n.phoneRestrictedOpenInfoStep, appL10n.phoneRestrictedAdvancedStep, back],
+        spot: GuideSpot.advancedSection,
+      ),
       RomFamily.oppo => RomGuide(
         steps: menuSteps,
         spot: GuideSpot.overflowMenu,
@@ -154,7 +129,6 @@ class RestrictedSettingsGuidePage extends ConsumerStatefulWidget {
 class _RestrictedSettingsGuidePageState extends ConsumerState<RestrictedSettingsGuidePage> {
   /// Picked by the person; until then, from the device.
   RomFamily? _picked;
-  XiaomiGuide _xiaomi = XiaomiGuide.hyperOS4;
   late final AppLifecycleListener _lifecycle;
 
   @override
@@ -191,7 +165,7 @@ class _RestrictedSettingsGuidePageState extends ConsumerState<RestrictedSettings
         : ref.watch(phoneProvider.select((s) => s.status.a11y.enabled));
     final rom =
         _picked ?? widget.rom ?? RomFamily.of(ref.watch(phoneProvider.select((s) => s.status.device.manufacturer)));
-    final guide = RomGuide.forTarget(rom, widget.target, xiaomi: _xiaomi);
+    final guide = RomGuide.forTarget(rom, widget.target);
     final phone = ref.read(phoneProvider.notifier);
     return AppPage.list(
       title: l10n.phoneRestrictedTitle,
@@ -213,22 +187,6 @@ class _RestrictedSettingsGuidePageState extends ConsumerState<RestrictedSettings
             ],
           ),
         ),
-        if (rom == RomFamily.xiaomi)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final version in XiaomiGuide.values)
-                  CapsuleChoiceChip(
-                    label: version.label,
-                    selected: version == _xiaomi,
-                    onSelected: () => setState(() => _xiaomi = version),
-                  ),
-              ],
-            ),
-          ),
         ListPageCard(
           margin: const EdgeInsets.fromLTRB(16, 12, 16, 12),
           title: l10n.phoneRestrictedSteps,
@@ -279,7 +237,7 @@ class _RestrictedSettingsGuidePageState extends ConsumerState<RestrictedSettings
 class GuideDiagram extends StatelessWidget {
   const GuideDiagram({super.key, this.advanced = false});
 
-  /// Older MIUI: the option sits under 「高级设置」 instead of the ⋮ menu.
+  /// Xiaomi-style: the option sits under 「高级设置」 instead of the ⋮ menu.
   final bool advanced;
 
   @override

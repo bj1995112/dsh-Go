@@ -28,8 +28,7 @@ class SpeechGate(
 
     /** The app is playing a clip (or stopped playing one) at [nowMs]. */
     override fun setPlaying(on: Boolean, nowMs: Long) {
-        if (on == (playingSince >= 0)) return
-        playingSince = if (on) nowMs else -1L
+        playingSince = if (on) (if (playingSince >= 0) playingSince else nowMs) else -1L
         if (!on) loud = 0
     }
 

@@ -38,11 +38,9 @@ Future<TavernCharacter?> importTavernFiles(BuildContext context, WidgetRef ref) 
   for (final file in picked) {
     String notice;
     try {
-      final prepared = await prepareTavernImport(file.fileName, file.bytes);
-      if (!context.mounted) break;
-      switch (prepared.kind) {
+      switch (tavernFileKindOf(file.fileName, file.bytes)) {
         case TavernFileKind.card:
-          final character = await tavern.importCard(prepared.bytes, fileName: file.fileName);
+          final character = await tavern.importCard(file.bytes, fileName: file.fileName);
           card ??= character;
           notice = l10n.tavernImported(character.name);
         case TavernFileKind.preset:
@@ -70,7 +68,7 @@ Future<TavernCharacter?> importTavernFiles(BuildContext context, WidgetRef ref) 
               ? l10n.tavernQuickRepliesAdded(added)
               : l10n.tavernQuickRepliesAddedSkipped(added, skipped);
         case TavernFileKind.chat:
-          notice = await _importChat(tavern, file, l10n);
+          notice = await _importChat(ref, tavern, file, l10n);
         case TavernFileKind.stTheme:
           // Its quote and italics colours become the story's (配色 › ST).
           final map = jsonDecode(tavernTextOf(file.bytes).replaceFirst('﻿', '')) as Map<String, Object?>;
@@ -78,9 +76,8 @@ Future<TavernCharacter?> importTavernFiles(BuildContext context, WidgetRef ref) 
           if (theme == null) {
             notice = l10n.tavernStThemeNoColors(file.fileName);
           } else {
-            final settings = ref.read(tavernSettingsProvider.notifier);
             await ref.read(tavernStThemeProvider.notifier).set(theme);
-            await settings.setPalette(TavernPalette.st);
+            await ref.read(tavernSettingsProvider.notifier).setPalette(TavernPalette.st);
             notice = l10n.tavernStThemeImported(theme.name);
           }
         case TavernFileKind.helperScripts:
@@ -93,9 +90,8 @@ Future<TavernCharacter?> importTavernFiles(BuildContext context, WidgetRef ref) 
       final reason = e is TavernImportError ? l10n.tavernImportFailed : e.toString().split('\n').first;
       notice = l10n.tavernImportFileFailed(file.fileName, reason);
     }
-    if (messenger?.mounted == true) messenger!.showBriefNotice(notice);
+    messenger?.showBriefNotice(notice);
   }
-  if (!context.mounted) return card;
   ref
     ..invalidate(tavernPresetSelectionProvider)
     ..invalidate(tavernLorebooksProvider);
@@ -108,7 +104,7 @@ Future<TavernCharacter?> importTavernFiles(BuildContext context, WidgetRef ref) 
 
 /// An ST chat goes to the character its first line names, when exactly one
 /// on the shelf has that name; otherwise its own page is the place.
-Future<String> _importChat(Tavern tavern, TavernChatFile file, L10n l10n) async {
+Future<String> _importChat(WidgetRef ref, Tavern tavern, TavernChatFile file, L10n l10n) async {
   final name = tavernChatCharacterName(file.bytes);
   if (name == null) return l10n.tavernImportChatNoName;
   final matches = (await tavern.watchCharacters().first).where((c) => c.name.trim() == name).toList();

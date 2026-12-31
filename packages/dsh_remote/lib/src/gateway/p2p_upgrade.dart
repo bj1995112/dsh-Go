@@ -11,7 +11,6 @@ import 'package:dsh_client/dsh_client.dart' show GatewayPath;
 
 import '../transport/peer_connection.dart';
 import '../transport/rtc_chunking.dart';
-import '../transport/transport.dart' show RemoteTransportMode;
 import '../util/bytes.dart';
 import 'channel.dart';
 import 'session.dart';
@@ -168,16 +167,6 @@ List<RemoteIceServer> _mergeIceServers(List<RemoteIceServer> primary, List<Remot
   addAll(primary);
   addAll(secondary);
   return merged.isEmpty ? defaultGatewayStunServers : List<RemoteIceServer>.unmodifiable(merged);
-}
-
-// WebRTC can be using TURN. Read the selected pair once without delaying
-// the handover or retaining native addresses on the gateway session.
-Future<RemoteTransportMode?> _icePath(RemotePeerConnection peer) async {
-  try {
-    return selectedPeerPath(await peer.stats().timeout(const Duration(milliseconds: 250)));
-  } on Object {
-    return null;
-  }
 }
 
 /// Attempts an encrypted in-band WebRTC P2P upgrade over an active [relaySession].
@@ -455,7 +444,7 @@ Future<GatewaySession?> upgradeGatewayToP2p({
       timings: p2pTimings,
     ).timeout(remHandshake);
 
-    attachGatewaySessionMetadata(p2pSession, initialPath: GatewayPath.p2p, icePath: _icePath(peer));
+    attachGatewaySessionMetadata(p2pSession, initialPath: GatewayPath.p2p);
     settled = true;
     // End the signaling stream synchronously without awaiting so GatewayRoad can swap
     // sessions before any host-side relay replacement close arrives.

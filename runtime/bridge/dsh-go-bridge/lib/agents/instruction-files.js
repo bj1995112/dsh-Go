@@ -7,7 +7,7 @@ import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
 export const readInstructionFile = path => readFileSync(path, 'utf8');
 
-export function inside(root, target) {
+function inside(root, target) {
   const local = relative(root, target);
   return !isAbsolute(local) && local !== '..' && !local.startsWith(`..${sep}`);
 }

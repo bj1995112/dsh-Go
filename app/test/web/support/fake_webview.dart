@@ -12,11 +12,8 @@ import 'package:dsh_app/ui/plugins/islands/island_platform.dart';
 import 'package:flutter/widgets.dart';
 import 'package:webview_flutter_platform_interface/webview_flutter_platform_interface.dart';
 
-import '../../support/web_permission.dart';
-
 class FakeWebViewPlatform extends WebViewPlatform {
   final controllers = <FakeWebViewController>[];
-  void Function(FakeWebViewController)? onCreate;
 
   FakeWebViewController get controller => controllers.single;
 
@@ -24,7 +21,6 @@ class FakeWebViewPlatform extends WebViewPlatform {
   PlatformWebViewController createPlatformWebViewController(PlatformWebViewControllerCreationParams params) {
     final controller = FakeWebViewController(params);
     controllers.add(controller);
-    onCreate?.call(controller);
     return controller;
   }
 
@@ -37,7 +33,7 @@ class FakeWebViewPlatform extends WebViewPlatform {
       _FakeWebViewWidget(params);
 }
 
-class FakeWebViewController extends PlatformWebViewController with WebPermissionFake {
+class FakeWebViewController extends PlatformWebViewController {
   FakeWebViewController(super.params) : webViewIdentifier = _nextId++, super.implementation();
 
   static int _nextId = 1;
@@ -52,8 +48,6 @@ class FakeWebViewController extends PlatformWebViewController with WebPermission
   final channels = <String, JavaScriptChannelParams>{};
   final scripts = <String>[];
   int reloads = 0;
-  Object? loadError;
-  Object? delegateError;
   FakeNavigationDelegate? delegate;
 
   /// The last insets script the page got (it styles `#dsh-app-insets`).
@@ -63,7 +57,6 @@ class FakeWebViewController extends PlatformWebViewController with WebPermission
   Future<void> loadRequest(LoadRequestParams params) async {
     calls.add('loadRequest');
     loads.add(params.uri);
-    if (loadError case final error?) throw error;
   }
 
   @override
@@ -78,7 +71,6 @@ class FakeWebViewController extends PlatformWebViewController with WebPermission
   @override
   Future<void> setPlatformNavigationDelegate(PlatformNavigationDelegate handler) async {
     calls.add('setNavigationDelegate');
-    if (delegateError case final error?) throw error;
     delegate = handler as FakeNavigationDelegate;
   }
 
@@ -113,10 +105,7 @@ class FakeWebViewController extends PlatformWebViewController with WebPermission
   }
 
   @override
-  Future<void> reload() async {
-    reloads++;
-    if (loadError case final error?) throw error;
-  }
+  Future<void> reload() async => reloads++;
 
   @override
   Future<String?> currentUrl() async => loads.isEmpty ? null : loads.last.toString();
@@ -140,11 +129,9 @@ class FakeNavigationDelegate extends PlatformNavigationDelegate {
   PageEventCallback? onPageFinished;
   ProgressCallback? onProgress;
   WebResourceErrorCallback? onWebResourceError;
-  HttpResponseErrorCallback? onHttpError;
-  NavigationRequestCallback? navigate;
 
   @override
-  Future<void> setOnNavigationRequest(NavigationRequestCallback callback) async => navigate = callback;
+  Future<void> setOnNavigationRequest(NavigationRequestCallback onNavigationRequest) async {}
 
   @override
   Future<void> setOnPageStarted(PageEventCallback onPageStarted) async => this.onPageStarted = onPageStarted;
@@ -166,7 +153,7 @@ class FakeNavigationDelegate extends PlatformNavigationDelegate {
   Future<void> setOnHttpAuthRequest(HttpAuthRequestCallback onHttpAuthRequest) async {}
 
   @override
-  Future<void> setOnHttpError(HttpResponseErrorCallback onHttpError) async => this.onHttpError = onHttpError;
+  Future<void> setOnHttpError(HttpResponseErrorCallback onHttpError) async {}
 
   @override
   Future<void> setOnSSlAuthError(SslAuthErrorCallback onSslAuthError) async {}

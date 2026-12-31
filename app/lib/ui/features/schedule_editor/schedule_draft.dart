@@ -193,8 +193,7 @@ class ScheduleDraft {
     kind: kind ?? this.kind,
     hour: hour ?? this.hour,
     minute: minute ?? this.minute,
-    // Monthly rules are saved as five-field cron, which has no seconds.
-    second: (kind ?? this.kind) == RepeatKind.monthly ? 0 : second ?? (hour != null || minute != null ? 0 : this.second),
+    second: second ?? (hour != null || minute != null ? 0 : this.second),
     weekdays: weekdays ?? this.weekdays,
     monthDays: monthDays ?? this.monthDays,
     interval: interval ?? this.interval,

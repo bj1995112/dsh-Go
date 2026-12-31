@@ -8,8 +8,6 @@ import 'package:http/http.dart' as http;
 import 'phone_operator_loop.dart';
 import 'phone_operator_receipts.dart';
 
-export 'phone_operator_loop.dart' show PhoneOperatorModelError;
-
 /// A request-local view of a model already configured by the person. Never
 /// persist this object or include its headers in an error or task transcript.
 final class PhoneOperatorModel {
@@ -59,7 +57,6 @@ final class PhoneOperatorModel {
           'type': 'image_url',
           'image_url': {'url': 'data:image/jpeg;base64,$data'},
         },
-        ProviderApi.googleVertex => throw const PhoneOperatorModelError('unsupported_protocol'),
         ProviderApi.openaiResponses => {
           'type': 'input_image',
           'detail': 'auto',
@@ -94,7 +91,6 @@ final class PhoneOperatorModel {
       ...thinkingOptions,
       'stream': true,
     },
-    ProviderApi.googleVertex => throw const PhoneOperatorModelError('unsupported_protocol'),
     ProviderApi.openaiResponses => {
       'model': model,
       'instructions': rules,
@@ -107,6 +103,15 @@ final class PhoneOperatorModel {
       'stream': true,
     },
   };
+}
+
+final class PhoneOperatorModelError implements Exception {
+  const PhoneOperatorModelError(this.code, [this.status]);
+  final String code;
+  final int? status;
+
+  @override
+  String toString() => 'PhoneOperatorModelError($code${status == null ? '' : ', $status'})';
 }
 
 /// One operator invocation runs requests in sequence against one configured model.
@@ -357,7 +362,6 @@ final class _PhoneOperatorWire {
     return switch (protocol) {
       ProviderApi.anthropicMessages => _messages(raw),
       ProviderApi.openaiCompletions => _completions(raw),
-      ProviderApi.googleVertex => throw const PhoneOperatorModelError('unsupported_protocol'),
       ProviderApi.openaiResponses => _responses(raw),
     };
   }

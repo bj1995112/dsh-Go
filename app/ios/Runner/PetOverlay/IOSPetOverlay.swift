@@ -179,7 +179,6 @@ final class IOSPetOverlay: NSObject {
     observe(UIApplication.didReceiveMemoryWarningNotification) { [weak self] in
       guard let self, !self.policy.hasDemand else { return }
       self.renderer?.clear()
-      self.picture.releaseBuffers()
       self.emit()
     }
   }
@@ -401,7 +400,6 @@ final class IOSPetOverlay: NSObject {
 
   private func stopDrawing() {
     timer?.invalidate(); timer = nil
-    picture.releaseBuffers()
     clock.setPaused(true, now: monotonicMilliseconds)
   }
 
@@ -428,11 +426,9 @@ final class IOSPetOverlay: NSObject {
     }
     if force || key != lastRender {
       do {
-        let accepted = try picture.enqueue(size: outputSize) { context in
-          try renderer.render(state: viewState, frame: frame, phoneTask: policy.task,
-            paused: policy.paused, nowMilliseconds: wallClock, into: context, dark: dark)
-        }
-        if accepted {
+        let image = try renderer.render(state: viewState, frame: frame, phoneTask: policy.task,
+          paused: policy.paused, nowMilliseconds: wallClock, size: outputSize, dark: dark)
+        if try picture.enqueue(image) {
           lastRender = key
           backpressure = 0
         } else {

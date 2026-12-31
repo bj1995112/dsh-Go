@@ -25,7 +25,7 @@ abstract class ProviderBackend {
   /// Configuration diagnostics by route (`llm/listConfigurableProviders`).
   Future<Map<String, String>> diagnostics();
 
-  Future<ProviderSettings> create(ProviderProfile profile, {required int expectedRevision});
+  Future<ProviderSettings> create(ProviderProfile profile);
 
   Future<ProviderSettings> update(
     String id, {
@@ -33,10 +33,6 @@ abstract class ProviderBackend {
     ProviderApi? api,
     String? baseUrl,
     String? apiKeyEnv,
-    bool? useSystemRole,
-    ProviderLimitEdit? defaultContextWindow,
-    ProviderLimitEdit? defaultMaxTokens,
-    ProviderLimitEdit? maxRetries,
     List<ProviderModelSpec>? models,
     Map<String, String>? headers,
     int? expectedRevision,
@@ -115,8 +111,7 @@ class ClientProviderBackend implements ProviderBackend {
   };
 
   @override
-  Future<ProviderSettings> create(ProviderProfile profile, {required int expectedRevision}) =>
-      client.saveProvider(profile, expectedRevision: expectedRevision);
+  Future<ProviderSettings> create(ProviderProfile profile) => client.saveProvider(profile);
 
   @override
   Future<ProviderSettings> update(
@@ -125,10 +120,6 @@ class ClientProviderBackend implements ProviderBackend {
     ProviderApi? api,
     String? baseUrl,
     String? apiKeyEnv,
-    bool? useSystemRole,
-    ProviderLimitEdit? defaultContextWindow,
-    ProviderLimitEdit? defaultMaxTokens,
-    ProviderLimitEdit? maxRetries,
     List<ProviderModelSpec>? models,
     Map<String, String>? headers,
     int? expectedRevision,
@@ -138,10 +129,6 @@ class ClientProviderBackend implements ProviderBackend {
     api: api,
     baseUrl: baseUrl,
     apiKeyEnv: apiKeyEnv,
-    useSystemRole: useSystemRole,
-    defaultContextWindow: defaultContextWindow,
-    defaultMaxTokens: defaultMaxTokens,
-    maxRetries: maxRetries,
     models: models,
     headers: headers,
     expectedRevision: expectedRevision,

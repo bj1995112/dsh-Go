@@ -27,12 +27,6 @@ final class InsertEffect extends NativeEffect {
   final String text;
 }
 
-/// Rewrite the draft a plugin received, without sending or inserting a token.
-final class ReplaceEffect extends NativeEffect {
-  const ReplaceEffect(this.text);
-  final String text;
-}
-
 /// `/name args` in the current conversation.
 final class CommandEffect extends NativeEffect {
   const CommandEffect(this.name, {this.args});
@@ -151,7 +145,6 @@ final class PatchEffect extends NativeEffect {
 /// The effect names advertised by this app.
 const nativeEffectNames = [
   'insert',
-  'replace',
   'command',
   'open',
   'link',
@@ -182,7 +175,7 @@ List<NativeEffect> parseNativeEffects(List<Map<String, Object?>> effects, List<N
       type = raw.keys.single;
       final value = raw.values.single;
       body = switch (type) {
-        'insert' || 'replace' || 'toast' || 'copy' => {'text': value},
+        'insert' || 'toast' || 'copy' => {'text': value},
         'link' => {'url': value},
         'open' => value is String ? {'page': value} : _map(value),
         'command' => value is String ? {'name': value} : _map(value),
@@ -231,14 +224,6 @@ List<NativeEffect> parseNativeEffects(List<Map<String, Object?>> effects, List<N
               maxTotalBytes: total,
             ),
           );
-        }
-      case 'replace':
-        final t = text('text');
-        // Unlike insertion, truncating a replacement would lose existing text.
-        if (t == null || t.runes.length > UiSchema.sendTextMax) {
-          issues.add(NativeIssue('$pointer/text', nativeIssueText('bad-effect'), code: 'bad-effect'));
-        } else {
-          out.add(ReplaceEffect(t));
         }
       case 'insert':
         final t = text('text');
@@ -383,7 +368,6 @@ bool _validRelativePath(Object? v) {
   if (v is! String || v.isEmpty || v.length > 512 || v.startsWith('/') || v.contains('\\') || _ctrlChars.hasMatch(v)) {
     return false;
   }
-  if (RegExp(r'^[A-Za-z]:/').hasMatch(v)) return false;
   return !v.split('/').any((seg) => seg.isEmpty || seg == '.' || seg == '..');
 }
 
@@ -415,7 +399,6 @@ Map<String, Object?>? _validateOpenParams(String page, Object? raw) {
       for (final MapEntry(:key, :value) in map.entries) {
         if (key == 'sessionId') continue;
         if (key == 'messageId' && _validScopeText(value)) continue;
-        if (key == 'turn' && value is int && value > 0 && !map.containsKey('messageId')) continue;
         return null;
       }
       return Map.unmodifiable(map);

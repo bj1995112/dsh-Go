@@ -1471,8 +1471,6 @@ const _bareViewScanLimit = 64 * 1024;
 
 final _cache = _ParseCache(48);
 
-void clearDshUiParseCache() => _cache._entries.clear();
-
 class _ParseCache {
   _ParseCache(this.capacity);
 

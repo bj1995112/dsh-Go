@@ -357,10 +357,11 @@ class _RestrictedSteps extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final colors = DshColors.of(context);
-    final xiaomi = RomFamily.of(manufacturer) == RomFamily.xiaomi;
+    // Xiaomi keeps the option under 「高级设置」, not behind ⋮.
+    final advanced = RomFamily.of(manufacturer) == RomFamily.xiaomi;
     final steps = [
-      xiaomi ? l10n.phoneRestrictedXiaomiTry : l10n.accessRestrictedTap,
-      xiaomi ? l10n.accessRestrictedXiaomi : l10n.accessRestrictedMenu,
+      l10n.accessRestrictedTap,
+      advanced ? l10n.accessRestrictedAdvanced : l10n.accessRestrictedMenu,
       l10n.accessRestrictedBack,
     ];
     return GlassSurface(

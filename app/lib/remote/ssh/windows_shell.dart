@@ -13,11 +13,8 @@ bool isWindowsSshServer(String? banner) =>
 /// Starts Git Bash with the script read from stdin. Every token is a plain word
 /// to cmd, PowerShell and bash alike, so whichever DefaultShell parses it
 /// passes it on unchanged.
-final String windowsGitBashCommand = _powershellCommand(_gitBashLauncher);
-
-// Win32-OpenSSH can use WSL bash, which doesn't infer .exe from PATHEXT.
-String _powershellCommand(String script) =>
-    'powershell.exe -NoProfile -NonInteractive -EncodedCommand ${base64.encode(_utf16le(script))}';
+final String windowsGitBashCommand =
+    'powershell -NoProfile -NonInteractive -EncodedCommand ${base64.encode(_utf16le(_gitBashLauncher))}';
 
 /// [script] as the stdin of [windowsGitBashCommand]. Base64 is plain ASCII in
 /// every console code page PowerShell may read it with, and bash decodes it
@@ -29,15 +26,14 @@ Uint8List windowsGitBashInput(String script) =>
 /// Writes the bytes of [windowsReceiveInput] to [folder]/[name] in the user's profile: a script
 /// argument or an environment variable would be too short for a file.
 String windowsReceiveCommand(String folder, String name) {
-  final script =
-      '''
+  final script = '''
 \$ProgressPreference = 'SilentlyContinue'
 try {
   \$dir = [IO.Directory]::CreateDirectory([IO.Path]::Combine(\$env:USERPROFILE, '$folder')).FullName
   [IO.File]::WriteAllBytes([IO.Path]::Combine(\$dir, '$name'), [Convert]::FromBase64String((@(\$input) -join '')))
 } catch { [Console]::Error.WriteLine(\$_); exit 1 }
 ''';
-  return _powershellCommand(script);
+  return 'powershell -NoProfile -NonInteractive -EncodedCommand ${base64.encode(_utf16le(script))}';
 }
 
 Uint8List windowsReceiveInput(Uint8List bytes) => ascii.encode('${base64.encode(bytes)}\n');

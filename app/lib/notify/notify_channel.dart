@@ -10,7 +10,6 @@ import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-import '../app_platform.dart';
 import '../state/hosts_state.dart';
 import 'live_activity.dart';
 
@@ -258,7 +257,6 @@ class NotifyAction {
 class LivePush {
   const LivePush({
     required this.enabled,
-    this.hideDetails,
     this.packId,
     this.activity,
     this.focusChip,
@@ -274,7 +272,6 @@ class LivePush {
   });
 
   final bool enabled;
-  final bool? hideDetails;
   final String? packId;
   final LiveActivity? activity;
   final String? focusChip;
@@ -290,7 +287,6 @@ class LivePush {
 
   Map<String, Object?> toMap() => {
     'enabled': enabled,
-    'hideDetails': ?hideDetails,
     'packId': ?packId,
     'activity': ?activity?.toMap(),
     'focusChip': ?focusChip,
@@ -309,7 +305,6 @@ class LivePush {
   bool operator ==(Object other) =>
       other is LivePush &&
       other.enabled == enabled &&
-      other.hideDetails == hideDetails &&
       other.packId == packId &&
       other.activity == activity &&
       other.focusChip == focusChip &&
@@ -326,7 +321,6 @@ class LivePush {
   @override
   int get hashCode => Object.hash(
     enabled,
-    hideDetails,
     packId,
     activity,
     focusChip,
@@ -500,13 +494,13 @@ class NotifyChannel {
     } on PlatformException {
       // Android's answer is only ever a stale one; a failure on HarmonyOS or iOS
       // means it doesn't know, which mustn't read as every switch on.
-      return appOperatingSystem == 'ohos' || Platform.isIOS
+      return Platform.operatingSystem == 'ohos' || Platform.isIOS
           ? const NotifySystemStatus.unavailable()
           : const NotifySystemStatus();
     }
   }
 
-  Future<void> show(NotifyPost post) => _call('show', post.toMap(ohos: appOperatingSystem == 'ohos'));
+  Future<void> show(NotifyPost post) => _call('show', post.toMap(ohos: Platform.operatingSystem == 'ohos'));
 
   /// An operational return path: report whether the native post was accepted.
   /// This cannot prove that an OEM actually displayed the notification.
@@ -520,7 +514,7 @@ class NotifyChannel {
           : (post.kind == 'failed' ? system.failed : system.done);
       if (!system.native || !system.enabled || !channelOpen) return false;
       await _methods
-          .invokeMethod<void>('show', post.toMap(ohos: appOperatingSystem == 'ohos'))
+          .invokeMethod<void>('show', post.toMap(ohos: Platform.operatingSystem == 'ohos'))
           .timeout(const Duration(seconds: 3));
       return true;
     } on MissingPluginException {
@@ -551,7 +545,7 @@ class NotifyChannel {
     }
   }
 
-  /// Opens the system notification settings; [channel] (`done`, `failed`, `attention`, `phoneConfirmation`)
+  /// Opens the system notification settings; [channel] (`done` / `attention`)
   /// goes straight to that channel when the app-level switch is on.
   Future<bool> openSettings({String? channel}) async {
     try {

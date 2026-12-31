@@ -45,9 +45,6 @@ final class DshRemoteException extends DshException {
   String toString() => 'DshRemoteException($code): $message';
 }
 
-/// The stage of an HTTP refusal while establishing a DSH connection.
-enum DshHttpStage { tokenExchange, webSocketUpgrade }
-
 /// The HTTP carrier rejected the request before RPC dispatch.
 ///
 /// 401 means the cookie is missing, expired, or bound to another
@@ -55,14 +52,10 @@ enum DshHttpStage { tokenExchange, webSocketUpgrade }
 /// Host/Origin trust fence refused the request; 404 an unclaimed endpoint;
 /// 415 a non-JSON body.
 final class DshHttpException extends DshException {
-  const DshHttpException(this.statusCode, String message, {this.body = '', this.stage, this.code}) : super(message);
+  const DshHttpException(this.statusCode, String message, {this.body = ''}) : super(message);
 
   final int statusCode;
   final String body;
-
-  /// Optional machine-readable reason from the agent host, kept out of [toString].
-  final String? code;
-  final DshHttpStage? stage;
 
   bool get isUnauthorized => statusCode == 401;
   bool get isForbidden => statusCode == 403;
@@ -71,15 +64,10 @@ final class DshHttpException extends DshException {
   String toString() => 'DshHttpException($statusCode): $message';
 }
 
-/// Last completed step of a timed-out HTTP exchange is inferred from the
-/// request and response stream. Only [opening] precedes request dispatch.
-enum DshHttpTimeoutStage { opening, headers, body }
-
 /// Socket, DNS, TLS or timeout failure: the Host may simply be down.
 final class DshTransportException extends DshException {
-  const DshTransportException(super.message, [this.cause, this.timeoutStage]);
+  const DshTransportException(super.message, [this.cause]);
   final Object? cause;
-  final DshHttpTimeoutStage? timeoutStage;
 }
 
 /// The Host sent something this client cannot interpret (bad envelope,

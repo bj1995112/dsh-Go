@@ -90,13 +90,9 @@ class PhoneSkillScriptTest {
     @Test fun boundTextIsCheckedByTheCoreParserAfterPlaceholderValidation() {
         val script = PhoneSkillScript.parse(document())
         val failure = assertThrows(PlanParseException::class.java) {
-            script.bind(mapOf("搜索" to "x".repeat(PhonePlanParser.MAX_MAIN_TEXT_CHARS + 1)))
-        }
-        assertEquals("plan.steps[0].text", failure.path)
-        val comparison = assertThrows(PlanParseException::class.java) {
             script.bind(mapOf("搜索" to "x".repeat(PhonePlanParser.MAX_TEXT_CHARS + 1)))
         }
-        assertEquals("plan.steps[0].expect.text_equals.text", comparison.path)
+        assertEquals("plan.steps[0].text", failure.path)
         assertEquals("", (script.bind(mapOf("搜索" to "")).steps.single().action as PlanAction.Type).text)
     }
 

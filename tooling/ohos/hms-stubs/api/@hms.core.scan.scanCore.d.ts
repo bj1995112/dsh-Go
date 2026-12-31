@@ -2,7 +2,6 @@
 // NONOFFICIAL stub: only the member the caller reads. Value from the public ScanType table.
 declare namespace scanCore {
   enum ScanType { QR_CODE = 11 }
-  function isDefaultScanSupported(): boolean; // API 26
 }
 
 export default scanCore;

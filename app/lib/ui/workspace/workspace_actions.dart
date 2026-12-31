@@ -5,15 +5,12 @@
 import 'dart:async';
 
 import 'package:dsh_client/dsh_client.dart';
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';
 import '../../state/connection_state.dart';
 import '../../state/deepseek_import_state.dart';
-import '../../state/drawer_view_state.dart';
-import '../../state/hosts_state.dart';
 import '../../state/sessions_state.dart';
 import '../../state/workspaces_state.dart';
 import '../common/app_dialog.dart';
@@ -29,58 +26,32 @@ import 'text_prompt.dart';
 import 'workspace_format.dart';
 import '../common/brief_notice.dart';
 
-enum WorkspaceEntry { browser, sidebar, typePath }
-
 /// Picks a folder and registers it as a workspace, then shows that
 /// workspace in the drawer. Returns it, or null when dismissed or failed.
-Future<Workspace?> addWorkspace(BuildContext context, {WorkspaceEntry entry = WorkspaceEntry.browser}) async {
+Future<Workspace?> addWorkspace(BuildContext context) async {
   final l10n = context.l10n;
   final container = ProviderScope.containerOf(context, listen: false);
   final messenger = ScaffoldMessenger.maybeOf(context);
-  final connection = container.read(activeConnectionProvider).value;
-  bool stillHere() =>
-      context.mounted && identical(container.read(activeConnectionProvider).value?.client, connection?.client);
+  final path = await showDirectoryPicker(context, title: l10n.remoteWorkspaceAdd, confirmLabel: l10n.commonAdd);
+  if (path == null) return null;
   try {
-    final path = await switch (entry) {
-      WorkspaceEntry.typePath => askFolderPath(context, confirm: l10n.commonAdd),
-      WorkspaceEntry.sidebar when connection?.isThisComputer == true => FilePicker.getDirectoryPath(
-        dialogTitle: l10n.remoteWorkspaceAdd,
-      ),
-      _ => showDirectoryPicker(context, title: l10n.remoteWorkspaceAdd, confirmLabel: l10n.commonAdd),
-    };
-    if (path == null || !stillHere()) return null;
     final workspace = await container.read(workspacesProvider.notifier).add(path);
-    if (!stillHere()) return null;
     final prefs = container.read(workspacePrefsProvider.notifier);
     if (parentFolder(path) case final parent?) await prefs.remember(parent);
-    if (!stillHere()) return null;
-    if (entry == WorkspaceEntry.browser) {
-      await prefs.select(workspace.workspaceId);
-    } else {
-      await prefs.showProjects(startIn: workspace.workspaceId);
-    }
+    await prefs.select(workspace.workspaceId);
     messenger?.showBriefNotice(l10n.remoteWorkspaceAdded(workspaceTitle(workspace)));
     return workspace;
   } catch (e) {
-    if (stillHere()) {
-      messenger?.showSnackBar(SnackBar(content: Text(workspaceErrorText(e, fallback: l10n.remoteWorkspaceErrAdd))));
-    }
+    messenger?.showSnackBar(SnackBar(content: Text(workspaceErrorText(e, fallback: l10n.remoteWorkspaceErrAdd))));
     return null;
   }
 }
 
-/// Null is "all chats", as for the workspace selection. Resolve membership
-/// before folding: two versions may belong to different workspaces.
-final workspaceCountsProvider = Provider<Map<String?, int>>((ref) {
-  final versions = ref.watch(drawerReplyVersionsProvider);
-  final visible = {
-    for (final s in ref.watch(sessionsProvider).value ?? const <SessionSummary>[])
-      s.sessionId: versions?.drawerGroupId(s.sessionId) ?? s.sessionId,
-  };
+/// Conversation counts per workspace among the drawer's conversations.
+final workspaceCountsProvider = Provider<Map<String, int>>((ref) {
+  final visible = [for (final s in ref.watch(sessionsProvider).value ?? const <SessionSummary>[]) s.sessionId];
   return {
-    null: visible.values.toSet().length,
-    for (final w in ref.watch(workspacesProvider).workspaces)
-      w.workspaceId: w.sessionIds.map((id) => visible[id]).nonNulls.toSet().length,
+    for (final w in ref.watch(workspacesProvider).workspaces) w.workspaceId: workspaceConversationCount(w, visible),
   };
 });
 
@@ -92,13 +63,11 @@ String conversationCountLabel(int n) => n == 0 ? appL10n.remoteWorkspaceNoChats 
 Future<void> showWorkspaceActions(BuildContext context, Workspace workspace, {VoidCallback? onNewConversation}) {
   final container = ProviderScope.containerOf(context, listen: false);
   final messenger = ScaffoldMessenger.maybeOf(context);
-  final owner = container.read(activeHostProvider);
   return showAppSheet<void>(
     context,
     isScrollControlled: true,
     builder: (sheet) => SheetNavigator(
       root: (_) => _WorkspaceActions(
-        owner: owner,
         workspaceId: workspace.workspaceId,
         onRename: () async {
           Navigator.of(sheet).pop();
@@ -193,14 +162,12 @@ Future<bool> confirmRemoveWorkspace(BuildContext context, String name) async {
 
 class _WorkspaceActions extends ConsumerWidget {
   const _WorkspaceActions({
-    required this.owner,
     required this.workspaceId,
     required this.onRename,
     required this.onRemove,
     this.onNewConversation,
   });
 
-  final HostRef owner;
   final String workspaceId;
   final VoidCallback onRename;
   final VoidCallback onRemove;
@@ -215,12 +182,12 @@ class _WorkspaceActions extends ConsumerWidget {
     final local = ref.watch(activeConnectionProvider.select((c) => c.value?.isLocal ?? true));
     final theme = Theme.of(context);
     final colors = DshColors.of(context);
-    if (workspace == null || ref.watch(activeHostProvider) != owner) {
-      // Removed or switched hosts while the sheet was open.
+    if (workspace == null) {
+      // Removed elsewhere while the sheet was open.
       return SafeArea(top: false, child: SheetTitleBar(l10n.remoteWorkspace));
     }
     final pinned = prefs.pinned.contains(workspaceId);
-    final group = prefs.groupFor(workspaceId)?.label;
+    final group = prefs.groups[workspaceId];
     const margin = EdgeInsets.fromLTRB(SheetTitleBar.inset, 0, SheetTitleBar.inset, 12);
     return SafeArea(
       top: false,
@@ -260,7 +227,7 @@ class _WorkspaceActions extends ConsumerWidget {
                     chevron: false,
                     onTap: onNewConversation,
                   ),
-                if (ref.watch(deepSeekImportLimitsProvider).asData?.value != null)
+                if (ref.watch(deepSeekImportLimitsProvider).value != null)
                   ListPageRow(
                     icon: AppIcons.download,
                     title: l10n.dsImportTitle,
@@ -279,8 +246,7 @@ class _WorkspaceActions extends ConsumerWidget {
                   icon: AppIcons.workspaceGroup,
                   title: l10n.remoteWorkspaceGroup,
                   value: group ?? l10n.remoteWorkspaceUngrouped,
-                  onTap: () =>
-                      SheetNavigator.of(context).push((_) => _GroupPicker(owner: owner, workspaceId: workspaceId)),
+                  onTap: () => SheetNavigator.of(context).push((_) => _GroupPicker(workspaceId: workspaceId)),
                 ),
               ],
             ),
@@ -306,9 +272,7 @@ class _WorkspaceActions extends ConsumerWidget {
 
 /// 「分组」: no group, the groups in use, or a new one.
 class _GroupPicker extends ConsumerWidget {
-  const _GroupPicker({required this.owner, required this.workspaceId});
-
-  final HostRef owner;
+  const _GroupPicker({required this.workspaceId});
 
   final String workspaceId;
 
@@ -316,23 +280,22 @@ class _GroupPicker extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final groups = ref.watch(workspaceGroupsProvider);
-    final current = ref.watch(workspacePrefsProvider).groupFor(workspaceId)?.key;
+    final current = ref.watch(workspacePrefsProvider.select((p) => p.groups[workspaceId]));
     final scheme = Theme.of(context).colorScheme;
     final prefs = ref.read(workspacePrefsProvider.notifier);
     final sheet = SheetNavigator.of(context);
 
     Widget check(bool on) => on ? Icon(AppIcons.selected, size: 20, color: scheme.primary) : const SizedBox(width: 20);
 
-    Future<void> pick(WorkspaceGroup? group) async {
-      if (!context.mounted || ref.read(activeHostProvider) != owner) return;
-      await prefs.setGroup(workspaceId, group?.name, parents: group?.parents ?? const []);
-      if (context.mounted) sheet.pop();
+    Future<void> pick(String? group) async {
+      await prefs.setGroup(workspaceId, group);
+      sheet.pop();
     }
 
-    Future<void> create([WorkspaceGroup? parent]) async {
-      final name = await askGroupName(context, parent: parent);
+    Future<void> create() async {
+      final name = await askGroupName(context);
       if (name == null || name.isEmpty) return;
-      await pick(WorkspaceGroup(name, parents: parent?.path ?? const []));
+      await pick(name);
     }
 
     const margin = EdgeInsets.fromLTRB(SheetTitleBar.inset, 0, SheetTitleBar.inset, 12);
@@ -360,25 +323,13 @@ class _GroupPicker extends ConsumerWidget {
                 ),
                 for (final g in groups)
                   Semantics(
-                    key: ValueKey('workspace-group-${g.key}'),
-                    selected: current == g.key,
+                    key: ValueKey('workspace-group-$g'),
+                    selected: current == g,
                     inMutuallyExclusiveGroup: true,
                     child: ListPageRow(
                       icon: AppIcons.workspaceGroup,
-                      title: g.label,
-                      titleMaxLines: 2,
-                      chevron: false,
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          if (current == g.key) check(true),
-                          IconButton(
-                            icon: const Icon(AppIcons.add, size: 20),
-                            tooltip: l10n.remoteWorkspaceNewSubgroup,
-                            onPressed: () => create(g),
-                          ),
-                        ],
-                      ),
+                      title: g,
+                      trailing: check(current == g),
                       onTap: () => pick(g),
                     ),
                   ),
@@ -399,10 +350,9 @@ class _GroupPicker extends ConsumerWidget {
 }
 
 /// 「新建分组」: the group's name, or null.
-Future<String?> askGroupName(BuildContext context, {WorkspaceGroup? parent}) => showTextPrompt(
+Future<String?> askGroupName(BuildContext context) => showTextPrompt(
   context,
-  title: parent == null ? context.l10n.remoteWorkspaceNewGroup : context.l10n.remoteWorkspaceNewSubgroup,
-  caption: parent?.label,
+  title: context.l10n.remoteWorkspaceNewGroup,
   hint: context.l10n.remoteWorkspaceGroupName,
   confirm: context.l10n.commonCreate,
   maxLength: 24,

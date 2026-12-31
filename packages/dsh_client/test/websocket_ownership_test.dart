@@ -79,18 +79,6 @@ void main() {
     await host.peerClosed.future.timeout(const Duration(seconds: 2));
   });
 
-  test('retiring the HTTP pool does not close a pending or upgraded mux socket', () async {
-    final pending = connection.connectWebSocket('/api/remote.mux');
-    await host.received.future;
-    connection.resetHttpPool();
-    host.release.complete(null);
-    final socket = await pending;
-    addTearDown(socket.close);
-    connection.resetHttpPool();
-    socket.add('ping');
-    expect(await socket.first, 'ping');
-  });
-
   test('a timely upgrade transfers ownership and keeps cookie and Host headers', () async {
     connection.cookie = DshCookie(name: 'test', value: 'fixed-fake-cookie', authority: host.uri.authority);
     final pending = connection.connectWebSocket('/api/remote.mux');

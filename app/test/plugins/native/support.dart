@@ -33,16 +33,7 @@ class FakeSocket implements DshGoSocket {
   void send(String text) {
     final message = jsonDecode(text) as Map<String, Object?>;
     sent.add(message);
-    if (message['t'] == 'hello') {
-      push({
-        't': 'welcome',
-        'v': 1,
-        'bridge': '0.3.0',
-        'hb': 25,
-        'conn': ?conn,
-        'features': ?message['features'],
-      });
-    }
+    if (message['t'] == 'hello') push({'t': 'welcome', 'v': 1, 'bridge': '0.3.0', 'hb': 25, 'conn': ?conn});
   }
 
   @override
@@ -67,7 +58,6 @@ class FakeBridge implements NativeBridge {
   final views = <String, DshGoView>{};
   final invocations = <DshGoInvocation>[];
   final sockets = <FakeSocket>[];
-  List<String> features = const [];
   int contributionReads = 0;
 
   /// What a tap answers; nothing by default.
@@ -99,7 +89,7 @@ class FakeBridge implements NativeBridge {
     final s = FakeSocket();
     sockets.add(s);
     return s;
-  }, locale: locale, features: features);
+  }, locale: locale);
 
   @override
   ImageProvider? asset(String pkg, String path) => null;

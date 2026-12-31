@@ -25,9 +25,6 @@ class DeferredTavern implements Tavern, TavernSPresetPageLifecycle {
   Stream<T> _stream<T>(Stream<T> Function(Tavern t) call) => Stream.fromFuture(_ready).asyncExpand(call);
 
   @override
-  Future<List<TavernCardStorage>> characterStorage() async => (await _ready).characterStorage();
-
-  @override
   Stream<List<TavernCharacter>> watchCharacters() => _stream((t) => t.watchCharacters());
 
   @override
@@ -511,10 +508,6 @@ class DeferredTavern implements Tavern, TavernSPresetPageLifecycle {
   Future<void> edit(String chatId, String nodeId, String text) async => (await _ready).edit(chatId, nodeId, text);
 
   @override
-  Future<void> editReasoning(String chatId, String nodeId, String text) async =>
-      (await _ready).editReasoning(chatId, nodeId, text);
-
-  @override
   Future<String> deleteFrom(String chatId, String nodeId) async => (await _ready).deleteFrom(chatId, nodeId);
 
   @override
@@ -582,9 +575,6 @@ class DeferredTavern implements Tavern, TavernSPresetPageLifecycle {
 
   @override
   Stream<TavernEvent> resumeTurn(String chatId) => _stream((t) => t.resumeTurn(chatId));
-
-  @override
-  Future<TavernInspectionCleanup> cleanupInspectionPrompts() async => (await _ready).cleanupInspectionPrompts();
 
   @override
   Future<TavernBackupInfo> backup(String destinationPath) async => (await _ready).backup(destinationPath);

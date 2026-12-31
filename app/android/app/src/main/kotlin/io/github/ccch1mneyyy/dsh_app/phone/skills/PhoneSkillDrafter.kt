@@ -56,9 +56,7 @@ internal object PhoneSkillDrafter {
                                        private val references: Map<String, Target>) {
         fun parse(response: String): Proposal? {
             val raw = response.trim()
-            // Only the model's own unresolved markers. Privacy redaction can introduce
-            // similar text later, and named parameters in user-edited skills are valid.
-            if (raw == "SKIP" || unresolvedMarker.containsMatchIn(raw)) return null
+            if (raw == "SKIP") return null
             val input = PhoneSkillDocument.Markdown(raw)
             val meta = input.metadata
             if (meta.keys.any { it !in modelFields } || meta["source"]?.let { it != "learned" } == true)
@@ -76,7 +74,6 @@ internal object PhoneSkillDrafter {
     }
 
     private val modelFields = setOf("name", "display", "description", "when-to-use", "apps", "source", "updates")
-    private val unresolvedMarker = Regex("""<\s*(?:参数|输入内容|等待秒数|parameter|wait[_ -]?seconds)\s*>""", RegexOption.IGNORE_CASE)
 
     // The store supplies validated single-line metadata. Bound each hint without splitting a Unicode character.
     private fun shortHint(value: String): String =

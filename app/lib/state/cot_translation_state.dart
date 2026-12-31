@@ -18,9 +18,8 @@ String get reasoningUiLanguage => AppLocale.current.languageCode;
 
 /// `cotTranslation/limits` of the active host; null while the bundle is off,
 /// its provider can't take requests, or nothing is connected. Read only while
-/// a thinking block, message menu or plugin description is open, or a new
-/// reply completes with automatic translation enabled. A bundle
-/// enabled later becomes available the next time the UI opens.
+/// a thinking block is open (auto-dispose), so a bundle switched on later
+/// shows up on the next open.
 final cotTranslationProvider = FutureProvider.autoDispose<CotTranslationLimits?>((ref) async {
   const endpoint = 'cotTranslation/limits';
   final client = ref.watch(activeConnectionProvider).value?.client;
@@ -91,7 +90,7 @@ bool reasoningNeedsTranslation(String text, String target) {
   if (words < 2) return false;
 
   // In a mostly Chinese block, only English prose supplies an extra offer.
-  var lines = translationLinesOutsideFences(text).map((line) => line.replaceAll(_reasoningCodeSpan, ' '));
+  var lines = _reasoningProseLines(text);
   if (text.contains(r'$$') || text.contains(r'\[')) {
     // Display formulas can span lines. Exclude code first so quoted delimiters
     // cannot turn the English paragraph between two examples into a formula.
@@ -104,9 +103,7 @@ bool reasoningNeedsTranslation(String text, String target) {
   );
 }
 
-/// Skip whole Markdown code blocks, including unfinished ones. A shorter
-/// fence inside a longer example does not close it.
-Iterable<String> translationLinesOutsideFences(String text) sync* {
+Iterable<String> _reasoningProseLines(String text) sync* {
   String? fence;
   for (final line in LineSplitter.split(text)) {
     final marker = _reasoningFence.firstMatch(line);
@@ -120,7 +117,7 @@ Iterable<String> translationLinesOutsideFences(String text) sync* {
       continue;
     }
     if (fence != null) continue;
-    yield line;
+    yield line.replaceAll(_reasoningCodeSpan, ' ');
   }
 }
 
