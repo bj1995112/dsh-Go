@@ -62,14 +62,8 @@ jobs:
             exit 0
           fi
 
-          git merge --no-edit -X ours upstream/main
-          new_version="$(grep -m1 '^version:' app/pubspec.yaml | awk '{print $2}')"
-          echo "Version after merge: $new_version"
-          git push origin HEAD:custom
-
-          if [ "$new_version" != "$old_version" ]; then
-            echo "Version changed $old_version -> $new_version; dispatching APK build"
-            gh workflow run build-apk-fork.yml --ref custom
-          else
-            echo "Version unchanged; skipping APK build"
-          fi
+          # Do NOT auto-merge upstream into custom: upstream restructured
+          # the repo (2026-12-31 merge broke the 0.4 patch set). Mirror
+          # main only; merging is done manually after review.
+          echo "::warning::Upstream has new commits not in custom; main mirror updated, manual merge required."
+          git log --oneline HEAD..upstream/main | head -20
