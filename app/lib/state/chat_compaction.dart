@@ -8,13 +8,10 @@ class CompactNotice extends CommandNotice {
     String text, {
     super.done,
     super.success = false,
-    this.commandId,
     this.neutral = false,
     this.action,
   }) : super(id: 'compact-$requestId', name: 'compact', text: text);
 
-  /// Only when a terminal status explicitly identifies its durable command.
-  final String? commandId;
   final bool neutral;
   final ({String label, void Function() invoke})? action;
 }
@@ -95,7 +92,7 @@ class _RemoteCompaction {
 
   bool get supported {
     final session = carrier.session;
-    return session != null && !session.isClosed && session.supportsAsyncCompaction;
+    return session != null && !session.isClosed && session.capabilities.contains('remote.compaction.async.v1');
   }
 
   Future<bool> run({bool start = false, bool cancel = false}) {
@@ -254,8 +251,7 @@ class _RemoteCompaction {
           final success = state == 'succeeded';
           final fallback = success ? appL10n.commonCompleted : appL10n.chatCommandCompactionFailed;
           final text = message == null || message.isEmpty ? fallback : message;
-          final commandId = response['commandId'];
-          return await finish(CompactNotice(id, text, done: true, success: success, commandId: commandId is String ? commandId : null));
+          return await finish(CompactNotice(id, text, done: true, success: success));
         case 'cancelled':
           return await finish(CompactNotice(id, appL10n.chatCommandCompactionCancelled, done: true, neutral: true));
         case 'unconfirmed' || 'interrupted':

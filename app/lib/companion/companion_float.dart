@@ -98,10 +98,9 @@ class CompanionFloatSession {
   }
 
   /// The same choice on a new page: the native owner counts faults per page,
-  /// so one that fell back to pixels tries again. On a switch back to pixels,
-  /// finish any pending native clear or server close without opening a new page.
+  /// so one that fell back to pixels tries again.
   Future<void> retry() async {
-    if (!_closed) await _refresh();
+    if (!_closed && _options.enabled) await _refresh();
   }
 
   bool _current(int generation, [int? revision]) =>
@@ -211,10 +210,6 @@ class CompanionFloatSession {
       if (!_current(generation)) return;
       try {
         await _stopReaders();
-        if (!options.enabled) {
-          if (_current(generation)) _publish(const CompanionFloatState());
-          return;
-        }
       } on Object {
         /* Keep the primary stable error. */
       }

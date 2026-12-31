@@ -25,7 +25,6 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
 import android.os.Looper
-import android.view.Display
 import android.view.Surface
 import io.github.ccch1mneyyy.dsh_app.R
 import java.util.concurrent.CountDownLatch
@@ -41,7 +40,7 @@ import java.util.concurrent.atomic.AtomicLong
 class SkydiveProjectionService : Service() {
 
     fun interface FrameSink {
-        fun onFrame(bytes: ByteArray, isKeyFrame: Boolean, isConfig: Boolean, ptsUs: Long, geometry: GeometrySnapshot)
+        fun onFrame(bytes: ByteArray, isKeyFrame: Boolean, isConfig: Boolean, ptsUs: Long, width: Int, height: Int)
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -56,13 +55,16 @@ class SkydiveProjectionService : Service() {
     private var lastStartId = 0
 
     @Volatile private var boundCapture: PendingCapture? = null
-    private var displayListener: DisplayManager.DisplayListener? = null
     @Volatile private var projection: MediaProjection? = null
     @Volatile private var virtualDisplay: VirtualDisplay? = null
     @Volatile private var encoder: MediaCodec? = null
     @Volatile private var inputSurface: Surface? = null
 
-    private var projectionCallback: MediaProjection.Callback? = null
+    private val projectionCallback = object : MediaProjection.Callback() {
+        override fun onStop() {
+            teardown("projection_stopped", captureGen.get())
+        }
+    }
 
     private val screenOffReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -203,97 +205,61 @@ class SkydiveProjectionService : Service() {
             val mp = manager.getMediaProjection(resultCode, resultData)
                 ?: throw IllegalStateException("getMediaProjection returned null")
             projection = mp
+            mp.registerCallback(projectionCallback, worker)
 
-            val displays = getSystemService(DisplayManager::class.java)
-            var last: GeometrySnapshot? = null
-            fun fitMainDisplay() {
-                if (stopped.get() || gen != captureGen.get() || projection !== mp) return
-                val screen = displays.mainScreenGeometry() ?: error("No main display")
-                val next = screen.projection(maxOf(width, height))
-                if (next == last) return
-                configureProjection(mp, session, gen, next, fps, bitrate)
-                last = next
-            }
-            fun onResize() {
-                try { fitMainDisplay() } catch (_: Exception) { teardown("projection_resize_failed", gen) }
-            }
-            val callback = object : MediaProjection.Callback() {
-                // A queued callback can outlive its grant when a stopped session is replaced.
-                override fun onStop() = teardown("projection_stopped", gen)
-                override fun onCapturedContentResize(width: Int, height: Int) = onResize()
-            }
-            mp.registerCallback(callback, worker)
-            projectionCallback = callback
-            val listener = object : DisplayManager.DisplayListener {
-                override fun onDisplayAdded(displayId: Int) = Unit
-                override fun onDisplayRemoved(displayId: Int) = Unit
-                override fun onDisplayChanged(displayId: Int) {
-                    if (displayId == Display.DEFAULT_DISPLAY) onResize()
+            val alignedW = (width and 15.inv()).coerceAtLeast(16)
+            val alignedH = (height and 15.inv()).coerceAtLeast(16)
+            val encCallback = object : MediaCodec.Callback() {
+                override fun onInputBufferAvailable(mc: MediaCodec, index: Int) = Unit
+                override fun onOutputBufferAvailable(mc: MediaCodec, index: Int, info: MediaCodec.BufferInfo) {
+                    try {
+                        if (stopped.get() || gen != captureGen.get()) return
+                        if (info.size > 0) {
+                            val buf = mc.getOutputBuffer(index)
+                            if (buf != null) {
+                                buf.position(info.offset)
+                                buf.limit(info.offset + info.size)
+                                val bytes = ByteArray(info.size)
+                                buf.get(bytes)
+                                val isKey = (info.flags and MediaCodec.BUFFER_FLAG_KEY_FRAME) != 0
+                                val isConfig = (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0
+                                session.sink.onFrame(bytes, isKey, isConfig, info.presentationTimeUs, alignedW, alignedH)
+                            }
+                        }
+                    } catch (_: Throwable) {
+                    } finally {
+                        runCatching { mc.releaseOutputBuffer(index, false) }
+                    }
                 }
+                override fun onError(mc: MediaCodec, e: MediaCodec.CodecException) {
+                    teardown("encoder_error", gen)
+                }
+                override fun onOutputFormatChanged(mc: MediaCodec, format: MediaFormat) = Unit
             }
-            displays.registerDisplayListener(listener, worker)
-            displayListener = listener
-            fitMainDisplay()
+
+            // Asynchronous MediaCodec contract requires setCallback() before configure().
+            val codec = createAndConfigureEncoder(alignedW, alignedH, fps, bitrate, encCallback, worker)
+            encoder = codec
+            val surface = codec.createInputSurface()
+            inputSurface = surface
+
+            val dpi = resources.configuration.densityDpi.coerceIn(160, 480)
+            virtualDisplay = mp.createVirtualDisplay(
+                "dsh-skydive-main",
+                alignedW,
+                alignedH,
+                dpi,
+                DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
+                surface,
+                null,
+                worker,
+            )
+            codec.start()
             session.complete(ok = true, error = null)
         } catch (e: Exception) {
             session.complete(ok = false, error = "projection_start_failed:${e.javaClass.simpleName}")
             teardown("projection_start_failed", gen)
         }
-    }
-
-    /** Keep the same projection grant and virtual display. Only the codec surface changes. */
-    private fun configureProjection(
-        mp: MediaProjection, session: PendingCapture, gen: Long,
-        frame: GeometrySnapshot, fps: Int, bitrate: Int,
-    ) {
-        val display = virtualDisplay
-        display?.setSurface(null)
-        releaseEncoder()
-        val encCallback = object : MediaCodec.Callback() {
-            override fun onInputBufferAvailable(mc: MediaCodec, index: Int) = Unit
-            override fun onOutputBufferAvailable(mc: MediaCodec, index: Int, info: MediaCodec.BufferInfo) {
-                try {
-                    if (stopped.get() || gen != captureGen.get() || encoder !== mc) return
-                    if (info.size > 0) {
-                        val buf = mc.getOutputBuffer(index)
-                        if (buf != null) {
-                            buf.position(info.offset)
-                            buf.limit(info.offset + info.size)
-                            val bytes = ByteArray(info.size)
-                            buf.get(bytes)
-                            val isKey = (info.flags and MediaCodec.BUFFER_FLAG_KEY_FRAME) != 0
-                            val isConfig = (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0
-                            session.sink.onFrame(bytes, isKey, isConfig, info.presentationTimeUs, frame)
-                        }
-                    }
-                } catch (_: Throwable) {
-                } finally {
-                    runCatching { mc.releaseOutputBuffer(index, false) }
-                }
-            }
-            override fun onError(mc: MediaCodec, e: MediaCodec.CodecException) {
-                if (encoder === mc) teardown("encoder_error", gen)
-            }
-            override fun onOutputFormatChanged(mc: MediaCodec, format: MediaFormat) = Unit
-        }
-
-        // Asynchronous MediaCodec contract requires setCallback() before configure().
-        val codec = createAndConfigureEncoder(frame.wireW, frame.wireH, fps, bitrate, encCallback, worker)
-        encoder = codec
-        val surface = codec.createInputSurface()
-        inputSurface = surface
-
-        val dpi = resources.configuration.densityDpi.coerceIn(160, 480)
-        if (display == null) {
-            virtualDisplay = mp.createVirtualDisplay(
-                "dsh-skydive-main", frame.wireW, frame.wireH, dpi,
-                DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, surface, null, worker,
-            ) ?: throw IllegalStateException("Unable to mirror main display")
-        } else {
-            display.resize(frame.wireW, frame.wireH, dpi)
-            display.setSurface(surface)
-        }
-        codec.start()
     }
 
     private fun createAndConfigureEncoder(
@@ -376,7 +342,9 @@ class SkydiveProjectionService : Service() {
         }.getOrDefault(false)
     }
 
-    private fun releaseEncoder() {
+    private fun releaseMediaResources() {
+        runCatching { virtualDisplay?.release() }
+        virtualDisplay = null
         encoder?.let { mc ->
             runCatching { mc.stop() }
             runCatching { mc.release() }
@@ -384,19 +352,10 @@ class SkydiveProjectionService : Service() {
         encoder = null
         runCatching { inputSurface?.release() }
         inputSurface = null
-    }
-
-    private fun releaseMediaResources() {
-        displayListener?.let { getSystemService(DisplayManager::class.java).unregisterDisplayListener(it) }
-        displayListener = null
-        runCatching { virtualDisplay?.release() }
-        virtualDisplay = null
-        releaseEncoder()
         projection?.let { mp ->
-            projectionCallback?.let { callback -> runCatching { mp.unregisterCallback(callback) } }
+            runCatching { mp.unregisterCallback(projectionCallback) }
             runCatching { mp.stop() }
         }
-        projectionCallback = null
         projection = null
     }
 

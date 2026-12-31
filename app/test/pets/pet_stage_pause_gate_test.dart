@@ -2,7 +2,6 @@
 // body fades out, freezes once it is fully transparent, and resumes before a
 // fade-in. Component state only, not pixels or timing. A synthetic three-cell
 // sheet with one-minute frames keeps the sprite's own clock out of the way.
-import 'package:dsh_app/desktop/platform.dart';
 import 'package:dsh_app/pets/pet_overlay_bridge.dart';
 import 'package:dsh_app/pets/pet_pack.dart';
 import 'package:dsh_app/pets/pet_prefs.dart';
@@ -131,11 +130,7 @@ class _Mode extends UiModeController {
 
 typedef _Controls = ({bool cover, bool reduced});
 
-Future<void> _mountStage(
-  WidgetTester tester,
-  ValueNotifier<_Controls> controls, {
-  PetStateName Function()? state,
-}) async {
+Future<void> _mountStage(WidgetTester tester, ValueNotifier<_Controls> controls) async {
   await warmSheets(tester, deepy);
   await tester.pumpWidget(
     ProviderScope(
@@ -144,7 +139,7 @@ Future<void> _mountStage(
         petPrefsProvider.overrideWith(_Prefs.new),
         uiModeProvider.overrideWith(_Mode.new),
         petOverlayBridgeProvider.overrideWith((ref) {}),
-        petScopedStateProvider.overrideWith((ref, scope) => PetState(state: state?.call() ?? PetStateName.sleeping)),
+        petScopedStateProvider.overrideWith((ref, scope) => const PetState(state: PetStateName.sleeping)),
         petClockProvider.overrideWithValue(() => DateTime(2026)),
       ],
       child: MaterialApp(
@@ -189,25 +184,6 @@ Future<void> _setCover(WidgetTester tester, ValueNotifier<_Controls> controls, b
 void main() {
   tearDown(PetSheets.instance.clear);
 
-  testWidgets('desktop sleep holds a pose without a frame timer', (tester) async {
-    final wasDesktop = debugDesktop;
-    debugDesktop = true;
-    addTearDown(() => debugDesktop = wasDesktop);
-    final controls = ValueNotifier<_Controls>((cover: false, reduced: false));
-    addTearDown(controls.dispose);
-    var state = PetStateName.sleeping;
-    await _mountStage(tester, controls, state: () => state);
-    expect(_body(tester).still, isTrue);
-
-    // Both states use the same animation in this pack. Waking must resume
-    // the clock even if there was no change to the sprite sheet.
-    state = PetStateName.idle;
-    ProviderScope.containerOf(tester.element(find.byType(PetStage)), listen: false).invalidate(petScopedStateProvider);
-    await tester.pump();
-    expect(_body(tester).still, isFalse);
-    expect(_body(tester).minFrameMs, 120);
-  });
-
   testWidgets('fade completion gates pause; a rapid reversal stays resumed', (tester) async {
     final controls = ValueNotifier<_Controls>((cover: false, reduced: false));
     addTearDown(controls.dispose);
@@ -215,7 +191,6 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pump();
     expect(_body(tester).paused, isFalse);
-    expect(_body(tester).still, isFalse);
 
     await _setCover(tester, controls, true);
     expect(_body(tester).paused, isFalse, reason: 'the fading body is still visible');

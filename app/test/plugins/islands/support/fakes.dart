@@ -14,8 +14,6 @@ import 'package:dsh_app/ui/plugins/islands/islands.dart';
 import 'package:flutter/widgets.dart';
 import 'package:webview_flutter_platform_interface/webview_flutter_platform_interface.dart';
 
-import '../../../support/web_permission.dart';
-
 class FakeWebViewPlatform extends WebViewPlatform {
   final controllers = <FakeWebViewController>[];
 
@@ -35,7 +33,7 @@ class FakeWebViewPlatform extends WebViewPlatform {
       _FakeWebViewWidget(params);
 }
 
-class FakeWebViewController extends PlatformWebViewController with WebPermissionFake {
+class FakeWebViewController extends PlatformWebViewController {
   FakeWebViewController(super.params) : super.implementation();
 
   final loads = <Uri>[];
@@ -61,6 +59,11 @@ class FakeWebViewController extends PlatformWebViewController with WebPermission
   Future<void> addJavaScriptChannel(JavaScriptChannelParams javaScriptChannelParams) async =>
       channels[javaScriptChannelParams.name] = javaScriptChannelParams;
 
+  @override
+  Future<void> setOnPlatformPermissionRequest(
+    void Function(PlatformWebViewPermissionRequest request) onPermissionRequest,
+  ) async {}
+
   /// The page posts [message] on the island channel.
   void post(String message) => channels['DshGoIsland']!.onMessageReceived(JavaScriptMessage(message: message));
 
@@ -72,8 +75,6 @@ class FakeWebViewController extends PlatformWebViewController with WebPermission
 
   /// The page finished loading.
   Future<void> finish() async => delegate!.onPageFinished?.call(loads.last.toString());
-
-  void start() => delegate!._onPageStarted?.call(loads.last.toString());
 
   /// The main frame failed to load.
   void fail() => delegate!.onWebResourceError?.call(
@@ -88,7 +89,6 @@ class FakeWebViewController extends PlatformWebViewController with WebPermission
 class FakeNavigationDelegate extends PlatformNavigationDelegate {
   FakeNavigationDelegate(super.params) : super.implementation();
 
-  PageEventCallback? _onPageStarted;
   PageEventCallback? onPageFinished;
   WebResourceErrorCallback? onWebResourceError;
   NavigationRequestCallback? onNavigationRequest;
@@ -98,7 +98,7 @@ class FakeNavigationDelegate extends PlatformNavigationDelegate {
       this.onNavigationRequest = onNavigationRequest;
 
   @override
-  Future<void> setOnPageStarted(PageEventCallback onPageStarted) async => _onPageStarted = onPageStarted;
+  Future<void> setOnPageStarted(PageEventCallback onPageStarted) async {}
 
   @override
   Future<void> setOnPageFinished(PageEventCallback onPageFinished) async => this.onPageFinished = onPageFinished;

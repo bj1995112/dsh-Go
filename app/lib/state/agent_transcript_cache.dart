@@ -20,14 +20,15 @@ typedef AgentEvent = Map<String, Object?>;
 /// tool's live output once its result came (`hub.js`, `#publish`). The chat
 /// runs this over what it collected while a turn streamed.
 List<AgentEvent> settleAgentEvents(List<AgentEvent> events) {
-  // Attempt ids, like tool ids, can repeat across subagent lanes.
-  final ended = <(Object?, Object?)>{};
+  final ended = <Object?>{};
   final resulted = <(Object?, Object?)>{};
   for (final event in events) {
     switch (event['type']) {
       case 'assistant.attempt.end':
-      case 'assistant.message' when event['attemptId'] != null && event['canonical'] != false:
-        ended.add((event['attemptId'], event['parentCallId']));
+        ended.add(event['attemptId']);
+      case 'assistant.message'
+          when event['parentCallId'] == null && event['attemptId'] != null && event['canonical'] != false:
+        ended.add(event['attemptId']);
       case 'tool.result':
         resulted.add((event['callId'], event['parentCallId']));
     }
@@ -36,7 +37,7 @@ List<AgentEvent> settleAgentEvents(List<AgentEvent> events) {
   return [
     for (final event in events)
       if (!switch (event['type']) {
-        'assistant.delta' => ended.contains((event['attemptId'], event['parentCallId'])),
+        'assistant.delta' => ended.contains(event['attemptId']),
         'tool.output' => resulted.contains((event['callId'], event['parentCallId'])),
         _ => false,
       })
@@ -82,18 +83,15 @@ List<String> _tail(List<AgentEvent> events, {required int maxEvents, required in
   var kept = lines.reversed.toList();
   if (from == 0) return kept;
   // A whole turn reads better than the end of one.
-  final turn = events.indexWhere((event) => event['type'] == 'turn.start' && event['parentCallId'] == null, from);
+  final turn = events.indexWhere((event) => event['type'] == 'turn.start', from);
   if (turn > from && turn < events.length - 1) {
     kept = kept.sublist(turn - from);
     from = turn;
   }
   final standing = <Object?, AgentEvent>{};
   for (var i = 0; i < from; i++) {
-    final event = events[i];
-    final type = event['type'];
-    // A child lane or a local command must not displace the parent's last settings.
-    if (event['parentCallId'] != null || (type == 'model.changed' && event['model'] == '<synthetic>')) continue;
-    if (_standing.contains(type)) standing[type] = event;
+    final type = events[i]['type'];
+    if (_standing.contains(type)) standing[type] = events[i];
   }
   return [
     // session.ready first: it sets what the others then change.

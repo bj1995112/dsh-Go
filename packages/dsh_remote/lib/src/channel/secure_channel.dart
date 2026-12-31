@@ -15,7 +15,7 @@ import '../transport/webrtc_transport.dart';
 
 /// Why a secure channel ended.
 class SecureChannelClosed {
-  const SecureChannelClosed(this.code, this.message, {this.retryable = true, this.closeCode});
+  const SecureChannelClosed(this.code, this.message, {this.retryable = true});
 
   /// `SECURE_CHANNEL_FAILED` (decrypt, replay, reorder, framing),
   /// `PEER_IDENTITY_MISMATCH`, or the transport's code
@@ -23,18 +23,16 @@ class SecureChannelClosed {
   final String code;
   final String message;
   final bool retryable;
-  final int? closeCode;
 
   @override
   String toString() => 'SecureChannelClosed($code): $message';
 }
 
 class SecureChannelException implements Exception {
-  const SecureChannelException(this.code, this.message, {this.retryable = true, this.closeCode});
+  const SecureChannelException(this.code, this.message, {this.retryable = true});
   final String code;
   final String message;
   final bool retryable;
-  final int? closeCode;
 
   @override
   String toString() => 'SecureChannelException($code): $message';
@@ -91,7 +89,6 @@ class SecureChannel {
   final SecureHandshakeTransport _transport;
   final NoiseIkSession _noise;
   final SecureMessageCodec _incoming = SecureMessageCodec();
-  final Stopwatch _sinceInbound = Stopwatch()..start();
   final SecureMessageCodec _outgoing = SecureMessageCodec();
   Completer<void>? _handshakeDone;
   void Function(Uint8List message)? _onMessage;
@@ -112,9 +109,6 @@ class SecureChannel {
   RemoteConnectionInfo get info => _transport.info;
 
   bool get isClosed => _closed;
-
-  /// Time since the last authenticated message or valid fragment.
-  Duration get sinceInbound => _sinceInbound.elapsed;
 
   SecureChannelClosed? get closedReason => _closedReason;
 
@@ -146,8 +140,8 @@ class SecureChannel {
     } on SecureChannelException {
       rethrow;
     } on RemoteTransportException catch (error) {
-      _fail(SecureChannelClosed(error.code, error.message, retryable: error.retryable, closeCode: error.closeCode));
-      throw SecureChannelException(error.code, error.message, retryable: error.retryable, closeCode: error.closeCode);
+      _fail(SecureChannelClosed(error.code, error.message, retryable: error.retryable));
+      throw SecureChannelException(error.code, error.message, retryable: error.retryable);
     } on NoiseSessionError catch (error) {
       final reason = SecureChannelClosed(error.code, error.message, retryable: false);
       _fail(reason);
@@ -188,8 +182,6 @@ class SecureChannel {
         throw const ProtocolError('Relay counter is duplicated or out of order.');
       }
       final message = _incoming.decode(_noise.decrypt(ciphertext));
-      // A large reply can span a health probe even when fragments keep arriving.
-      _sinceInbound.reset();
       if (message == null) return;
       final handler = _onMessage;
       if (handler == null) {
@@ -205,11 +197,9 @@ class SecureChannel {
   void _onTransportClosed(RemoteTransportClosed reason) {
     final done = _handshakeDone;
     if (done != null && !done.isCompleted) {
-      done.completeError(
-        SecureChannelException(reason.code, reason.message, retryable: reason.retryable, closeCode: reason.closeCode),
-      );
+      done.completeError(SecureChannelException(reason.code, reason.message, retryable: reason.retryable));
     }
-    _fail(SecureChannelClosed(reason.code, reason.message, retryable: reason.retryable, closeCode: reason.closeCode));
+    _fail(SecureChannelClosed(reason.code, reason.message, retryable: reason.retryable));
   }
 
   /// Registers the receiver. Messages decrypted earlier are delivered now.
@@ -241,11 +231,7 @@ class SecureChannel {
 
   Future<void> _sendNow(Uint8List message) async {
     if (_closed) {
-      throw SecureChannelException(
-        _closedReason?.code ?? 'SECURE_CHANNEL_FAILED',
-        'The secure channel is closed.',
-        closeCode: _closedReason?.closeCode,
-      );
+      throw SecureChannelException(_closedReason?.code ?? 'SECURE_CHANNEL_FAILED', 'The secure channel is closed.');
     }
     try {
       final frames = _outgoing.encode(message);

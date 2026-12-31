@@ -85,18 +85,11 @@ Future<({ProviderContainer container, int Function() closedCount})> _pumpDrawer(
   return (container: container, closedCount: () => closed);
 }
 
-Future<void> _tapToolbox(WidgetTester tester, String id) async {
-  final action = find.byKey(ValueKey('drawer-session-action|toolbox|$id'));
-  await tester.ensureVisible(action);
-  await tester.pump();
-  await tester.tap(action);
-}
-
 void main() {
   setUpAll(loadTestFonts);
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  testWidgets('only the built-in actions and notification group appear without plugin actions', (tester) async {
+  testWidgets('shows no extra SheetGroup when nativeSessionActionsProvider is empty', (tester) async {
     final bridge = FakeBridge(contributions([plugin('empty-plugin', title: '空插件')]));
     await _pumpDrawer(tester, bridge);
 
@@ -104,8 +97,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final groups = tester.widgetList<SheetGroup>(find.byType(SheetGroup)).toList();
-    expect(groups.map((g) => g.title), [null, null]);
-    expect(find.text('静音结果通知'), findsOneWidget);
+    expect(groups.map((g) => g.title), [null]);
     expect(find.text('空插件'), findsNothing);
     expect(tester.takeException(), isNull);
   });
@@ -136,7 +128,7 @@ void main() {
     await tester.pumpAndSettle();
 
     final groups = tester.widgetList<SheetGroup>(find.byType(SheetGroup)).toList();
-    expect(groups.map((g) => g.title), [null, null, '工具箱', '笔记助手']);
+    expect(groups.map((g) => g.title), [null, '工具箱', '笔记助手']);
     expect(find.byKey(const ValueKey('drawer-session-action|toolbox|export')), findsOneWidget);
     expect(find.byKey(const ValueKey('drawer-session-action|toolbox|tag')), findsOneWidget);
     expect(find.byKey(const ValueKey('drawer-session-action|notes|summary')), findsOneWidget);
@@ -172,7 +164,7 @@ void main() {
 
     await tester.longPress(find.widgetWithText(SessionTile, '后台对话'));
     await tester.pumpAndSettle();
-    await _tapToolbox(tester, 'export');
+    await tester.tap(find.byKey(const ValueKey('drawer-session-action|toolbox|export')));
     await tester.pumpAndSettle();
 
     expect(bridge.invocations, hasLength(1));
@@ -206,7 +198,7 @@ void main() {
     // Start in-flight invocation on s1.
     await tester.longPress(find.widgetWithText(SessionTile, '当前对话'));
     await tester.pumpAndSettle();
-    await _tapToolbox(tester, 'export');
+    await tester.tap(find.byKey(const ValueKey('drawer-session-action|toolbox|export')));
     await tester.pumpAndSettle();
     expect(bridge.invocations.map((i) => i.scope.sessionId), ['s1']);
     final keyS1 = nativeControlKey('toolbox', NativeSurface.sessionActions, 'export', sessionId: 's1');
@@ -228,7 +220,7 @@ void main() {
     await tester.pumpAndSettle();
     final s2Tile = tester.widget<ListTile>(find.byKey(const ValueKey('drawer-session-action|toolbox|export')));
     expect(s2Tile.enabled, isTrue);
-    await _tapToolbox(tester, 'export');
+    await tester.tap(find.byKey(const ValueKey('drawer-session-action|toolbox|export')));
     await tester.pumpAndSettle();
     expect(bridge.invocations.map((i) => i.scope.sessionId), ['s1', 's2']);
     expect(harness.container.read(nativeWorkProvider.notifier).busy(keyS2), isTrue);
@@ -262,7 +254,7 @@ void main() {
     harness.container.read(activeHostProvider.notifier).select(const HostRef.ssh('other'));
     await tester.pumpAndSettle();
 
-    await _tapToolbox(tester, 'export');
+    await tester.tap(find.byKey(const ValueKey('drawer-session-action|toolbox|export')));
     await tester.pumpAndSettle();
     expect(bridge.invocations, isEmpty);
     expect(tester.takeException(), isNull);
@@ -325,7 +317,7 @@ void main() {
 
     await tester.longPress(find.widgetWithText(SessionTile, '后台对话'));
     await tester.pumpAndSettle();
-    await _tapToolbox(tester, 'export');
+    await tester.tap(find.byKey(const ValueKey('drawer-session-action|toolbox|export')));
     await tester.pumpAndSettle();
     expect(bridge.invocations.single.scope, const DshGoScope(sessionId: 's2'));
 
@@ -401,7 +393,7 @@ void main() {
 
     await tester.longPress(find.widgetWithText(SessionTile, '远端对话'));
     await tester.pumpAndSettle();
-    await _tapToolbox(tester, 'switch-then-insert');
+    await tester.tap(find.byKey(const ValueKey('drawer-session-action|toolbox|switch-then-insert')));
     await tester.pumpAndSettle();
 
     // While the opened page (settings) is on top, switch active host before popping back.

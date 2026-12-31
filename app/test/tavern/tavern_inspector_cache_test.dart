@@ -2,7 +2,6 @@ import 'package:dsh_app/tavern/tavern_cache_break.dart';
 import 'package:dsh_app/tavern/tavern_preview.dart';
 import 'package:dsh_app/tavern/tavern_provider.dart';
 import 'package:dsh_app/ui/tavern/tavern_inspector_page.dart';
-import 'package:dsh_app/ui/tavern/tavern_settings_page.dart';
 import 'package:dsh_app/ui/theme/theme.dart';
 import 'package:dsh_tavern/dsh_tavern.dart';
 import 'package:flutter/material.dart';
@@ -12,15 +11,10 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../support/test_fonts.dart';
 
-PromptSegment _part(String id, String role, String content, int tokens, {List<PromptSource> sources = const []}) =>
-    PromptSegment(id: id, message: {'role': role, 'content': content}, sources: sources, tokens: tokens);
+PromptSegment _part(String id, String role, String content, int tokens) =>
+    PromptSegment(id: id, message: {'role': role, 'content': content}, sources: const [], tokens: tokens);
 
-TavernTurnInspection _turn(
-  String nodeId,
-  String context,
-  List<PromptSegment> parts, {
-  List<PromptExclusion> excluded = const [],
-}) => TavernTurnInspection(
+TavernTurnInspection _turn(String nodeId, String context, List<PromptSegment> parts) => TavernTurnInspection(
   chatId: 'c',
   nodeId: nodeId,
   contextNodeId: context,
@@ -31,7 +25,7 @@ TavernTurnInspection _turn(
     body: const {},
     beforePostProcessing: parts,
     afterPostProcessing: parts,
-    excluded: excluded,
+    excluded: const [],
     budget: 8000,
     remainingBudget: 7000,
     counterName: 'test',
@@ -117,7 +111,7 @@ void main() {
     });
   });
 
-  testWidgets('检视 marks the first difference without claiming a measured cache miss', (tester) async {
+  testWidgets('检视 marks the part where the cache broke', (tester) async {
     final tavern = _Recorded({
       'r1': _turn('r1', 'h1', [_main, _part('wi', 'system', 'Lore A', 50), _card, _part('h1', 'user', 'H1', 10)]),
       'r2': _turn('r2', 'h2', [
@@ -132,9 +126,8 @@ void main() {
     await _open(tester, tavern, 'r2');
 
     final cache = find.byKey(const ValueKey('tavern-inspect-cache'));
-    expect(find.descendant(of: cache, matching: find.textContaining('从第 2 段起变了')), findsOneWidget);
-    expect(find.descendant(of: cache, matching: find.textContaining('从首个差异处到末尾约 420 tokens')), findsOneWidget);
-    expect(find.textContaining('未命中缓存'), findsNothing);
+    expect(find.descendant(of: cache, matching: find.text('从第 2 段起变了')), findsOneWidget);
+    expect(find.descendant(of: cache, matching: find.textContaining('约 420 tokens 未命中缓存')), findsOneWidget);
     final mark = find.byKey(const ValueKey('tavern-inspect-cache-break'));
     expect(mark, findsOneWidget);
     expect(
@@ -155,53 +148,6 @@ void main() {
       findsOneWidget,
     );
     expect(find.byKey(const ValueKey('tavern-inspect-cache-break')), findsNothing);
-  });
-
-  testWidgets('检视 distinguishes a shorter prefix that lost all chat history', (tester) async {
-    final history = _part('h1', 'user', 'H1', 10, sources: const [PromptSource('history', 'h1')]);
-    final tavern = _Recorded({
-      'r1': _turn('r1', 'h1', [_main, history]),
-      'r2': _turn(
-        'r2',
-        'h2',
-        [_main],
-        excluded: const [
-          PromptExclusion('h1', 'cache-friendly-trim', [PromptSource('history', 'h1')]),
-          PromptExclusion('wi', 'cache-friendly-window', [PromptSource('world', 'wi')]),
-        ],
-      ),
-    });
-    await _open(tester, tavern, 'r2');
-    expect(find.byKey(const ValueKey('tavern-inspect-history-lost')), findsOneWidget);
-    expect(find.text('只保留了上一回合的开头'), findsOneWidget);
-    expect(find.text('和上一回合同前缀'), findsNothing);
-    expect(find.byKey(const ValueKey('tavern-inspect-cache-break')), findsNothing);
-    expect(find.text('为缓存窗口预留空间'), findsOneWidget);
-    expect(find.text('沿用上一回合的缓存窗口'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('tavern-inspect-history-lost')));
-    await tester.pumpAndSettle();
-    expect(find.byType(TavernSettingsPage), findsOneWidget);
-  });
-
-  testWidgets('检视 recognizes history mixed with other sources after processing', (tester) async {
-    final history = _part('h1', 'user', 'H1', 10, sources: const [PromptSource('history', 'h1')]);
-    final mixed = _part(
-      'merged',
-      'system',
-      'Lore and H1',
-      60,
-      sources: const [PromptSource('world', 'wi'), PromptSource('history', 'h1')],
-    );
-    await _open(
-      tester,
-      _Recorded({
-        'r1': _turn('r1', 'h1', [_main, history]),
-        'r2': _turn('r2', 'h2', [mixed]),
-      }),
-      'r2',
-    );
-    expect(find.byKey(const ValueKey('tavern-inspect-history-lost')), findsNothing);
-    expect(find.byKey(const ValueKey('tavern-inspect-cache-break')), findsOneWidget);
   });
 
   testWidgets('检视 of a first turn has nothing to compare', (tester) async {

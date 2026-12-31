@@ -83,7 +83,7 @@ void main() {
     client.events.add(ApprovalRequestedEvent(request('a')));
     await settle();
 
-    await chat.allowAll(state().approvals.single);
+    await chat.allowAll(request('a'));
     expect(state().autoApprove, isTrue);
     expect(client.answered, [('a', ApprovalDecision.allowOnce)]);
     expect(state().autoAnswered, contains('a'));

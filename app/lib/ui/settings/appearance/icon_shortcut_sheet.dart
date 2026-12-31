@@ -24,7 +24,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../l10n/l10n.dart';
 import '../../../launch/launch_import.dart' show edgeColour;
-import '../../../links/launcher_entries.dart' show RecentShortcut;
 import '../../../plugins/native/native_effects.dart';
 import '../../../plugins/native/native_file_platform.dart';
 import '../../../state/app_icon_state.dart';
@@ -51,13 +50,12 @@ class IconShortcutTile extends StatelessWidget {
   );
 }
 
-Future<void> showIconShortcutSheet(BuildContext context, {RecentShortcut? chat, bool Function()? isCurrent}) =>
-    showAppSheet<void>(
-      context,
-      dismissal: SheetDismissal.button,
-      isScrollControlled: true,
-      builder: (_) => IconShortcutSheet(chat: chat, isCurrent: isCurrent),
-    );
+Future<void> showIconShortcutSheet(BuildContext context) => showAppSheet<void>(
+  context,
+  dismissal: SheetDismissal.button,
+  isScrollControlled: true,
+  builder: (_) => const IconShortcutSheet(),
+);
 
 /// Reads one picture with the system photo picker: its bytes, or null when cancelled.
 typedef PicturePicker = Future<Uint8List?> Function();
@@ -85,10 +83,7 @@ Future<Uint8List?> _pickPicture() async {
 }
 
 class IconShortcutSheet extends ConsumerStatefulWidget {
-  const IconShortcutSheet({super.key, this.chat, this.isCurrent});
-
-  final RecentShortcut? chat;
-  final bool Function()? isCurrent;
+  const IconShortcutSheet({super.key});
 
   /// The crop well's side at most.
   static const well = 216.0;
@@ -105,9 +100,8 @@ class IconShortcutSheet extends ConsumerStatefulWidget {
 
 class _IconShortcutSheetState extends ConsumerState<IconShortcutSheet> {
   final _transform = TransformationController();
-  late final TextEditingController _name;
+  final _name = TextEditingController(text: AppInfo.name);
   ui.Image? _picture;
-  AppIcon? _launcherIcon;
   Color _fill = const Color(0xFFFFFFFF);
   double _side = IconShortcutSheet.well;
   bool _busy = false;
@@ -117,16 +111,13 @@ class _IconShortcutSheetState extends ConsumerState<IconShortcutSheet> {
   @override
   void initState() {
     super.initState();
-    final chat = widget.chat;
-    _name = TextEditingController(text: chat?.title.characters.take(24).toString() ?? AppInfo.name);
-  }
-
-  void _finish({bool updated = false}) {
-    if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    final text = updated ? context.l10n.iconShortcutChatUpdated : context.l10n.iconShortcutAdded;
-    Navigator.of(context).pop();
-    messenger?.showBriefNotice(text);
+    _pinned = ref.read(iconShortcutChannelProvider).pinned.listen((_) {
+      if (!mounted) return;
+      final messenger = ScaffoldMessenger.maybeOf(context);
+      final text = context.l10n.iconShortcutAdded;
+      Navigator.of(context).pop();
+      messenger?.showBriefNotice(text);
+    });
   }
 
   @override
@@ -163,7 +154,6 @@ class _IconShortcutSheetState extends ConsumerState<IconShortcutSheet> {
       setState(() {
         _picture?.dispose();
         _picture = image;
-        _launcherIcon = null;
         _fill = fill;
         _asked = false;
         final child = _childSize;
@@ -226,28 +216,17 @@ class _IconShortcutSheetState extends ConsumerState<IconShortcutSheet> {
 
   Future<void> _add() async {
     final picture = _picture;
-    final icon = _launcherIcon;
-    if (_busy || (picture == null && icon == null)) return;
+    if (picture == null || _busy) return;
     final l10n = context.l10n;
     setState(() => _busy = true);
     try {
-      final png = icon == null ? await shortcutBitmap(picture!, _crop, _fill) : await _launcherBitmap(icon);
-      if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
-      if (widget.isCurrent?.call() == false) {
-        showBriefNotice(context, l10n.iconShortcutChatUnavailable);
-        return;
-      }
-      // A late confirmation from an earlier sheet must not close a new crop.
-      final chat = widget.chat;
-      final channel = ref.read(iconShortcutChannelProvider);
-      _pinned ??= (chat == null ? channel.pinned : channel.chatPinned(chat)).listen((_) => _finish());
-      final answer = await channel.pin(_name.text, png, chat: chat);
+      final png = await shortcutBitmap(picture, _crop, _fill);
+      if (!mounted) return;
+      final answer = await ref.read(iconShortcutChannelProvider).pin(_name.text, png);
       if (!mounted) return;
       switch (answer) {
         case PinRequest.asked:
           setState(() => _asked = true);
-        case PinRequest.updated:
-          _finish(updated: true);
         case PinRequest.unsupported:
           showBriefNotice(context, l10n.iconShortcutUnsupported);
         case PinRequest.failed:
@@ -263,8 +242,7 @@ class _IconShortcutSheetState extends ConsumerState<IconShortcutSheet> {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = DshColors.of(context);
-    final launcher = ref.watch(appIconProvider).value;
-    final mask = launcher?.mask;
+    final mask = ref.watch(appIconProvider).value?.mask;
     final note = theme.textTheme.bodySmall?.copyWith(color: colors.textTertiary, height: 1.55);
     return SafeArea(
       top: false,
@@ -289,15 +267,7 @@ class _IconShortcutSheetState extends ConsumerState<IconShortcutSheet> {
                   SizedBox(
                     height: 40,
                     child: _picture == null
-                        ? TextButton(
-                            key: const ValueKey('shortcut-current'),
-                            onPressed: _busy || launcher == null
-                                ? null
-                                : _launcherIcon != null
-                                ? () => unawaited(_pick())
-                                : () => setState(() => _launcherIcon = launcher.current),
-                            child: Text(_launcherIcon == null ? l10n.iconShortcutUseCurrent : l10n.iconShortcutPick),
-                          )
+                        ? null
                         : Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
@@ -320,7 +290,7 @@ class _IconShortcutSheetState extends ConsumerState<IconShortcutSheet> {
                     decoration: InputDecoration(labelText: l10n.iconShortcutName, counterText: ''),
                   ),
                   const SizedBox(height: 12),
-                  Text(widget.chat == null ? l10n.iconShortcutNote : l10n.iconShortcutChatNote, style: note),
+                  Text(l10n.iconShortcutNote, style: note),
                   if (_asked) ...[
                     const SizedBox(height: 16),
                     Text(
@@ -352,7 +322,7 @@ class _IconShortcutSheetState extends ConsumerState<IconShortcutSheet> {
             child: FilledButton(
               key: const ValueKey('shortcut-add'),
               style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-              onPressed: (_picture == null && _launcherIcon == null) || _busy ? null : () => unawaited(_add()),
+              onPressed: _picture == null || _busy ? null : () => unawaited(_add()),
               child: Text(l10n.iconShortcutAdd),
             ),
           ),
@@ -362,7 +332,6 @@ class _IconShortcutSheetState extends ConsumerState<IconShortcutSheet> {
   }
 
   Widget _well(BuildContext context, List<double>? mask) {
-    if (_launcherIcon case final icon?) return AppIconPreview(icon, size: _side, mask: mask);
     final scheme = Theme.of(context).colorScheme;
     final picture = _picture;
     final shape = launcherMaskPath(mask, _side);
@@ -460,18 +429,7 @@ Future<Uint8List> shortcutBitmap(ui.Image picture, Rect crop, Color fill) async 
       Paint()..filterQuality = FilterQuality.high,
     );
   }
-  return _shortcutPng(recorder.endRecording());
-}
-
-Future<Uint8List> _launcherBitmap(AppIcon icon) {
-  final recorder = ui.PictureRecorder();
-  final canvas = Canvas(recorder)..scale(IconShortcutSheet.output / 108);
-  AppIconArt.of(icon).paint(canvas);
-  return _shortcutPng(recorder.endRecording());
-}
-
-Future<Uint8List> _shortcutPng(ui.Picture recording) async {
-  const out = IconShortcutSheet.output;
+  final recording = recorder.endRecording();
   try {
     final image = await recording.toImage(out, out);
     try {

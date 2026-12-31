@@ -7,8 +7,6 @@ import '../../../feel/feel.dart';
 import '../../../l10n/l10n.dart';
 import '../../../media/gallery.dart' show imageProviderBytes;
 import '../../../state/attachments.dart';
-import '../../../state/draft_store.dart' show ChatDraftOwner, chatDraftOwnerProvider;
-import '../../common/app_sheet.dart';
 import '../../common/edge_fade.dart';
 import '../../common/pressable.dart';
 import '../../shell/page_frame.dart';
@@ -25,16 +23,7 @@ export 'plus_panel.dart' show AttachSource;
 /// The ＋ panel's tiles alone: without [files] (DSH Remote stages no files)
 /// the two photo ones. The chat page opens the whole panel ([showPlusPanel]).
 Future<AttachSource?> showAttachMenu(BuildContext context, {bool files = true}) async {
-  final choice = await showAppSheet<PlusChoice>(
-    context,
-    builder: (sheet) => SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.only(bottom: 20),
-        child: plusSourceTiles(sheet, files: files),
-      ),
-    ),
-  );
+  final choice = await showPlusPanel(context, files: files);
   return choice is AttachChoice ? choice.source : null;
 }
 
@@ -143,25 +132,14 @@ class _AttachButtonState extends State<AttachButton> {
 
 /// Picked-but-unsent attachments, in a strip above the composer's text.
 class ComposerTray extends StatelessWidget {
-  const ComposerTray({
-    super.key,
-    required this.items,
-    required this.onRemove,
-    this.onCrop,
-    this.labels = const [],
-    this.limit,
-  });
+  const ComposerTray({super.key, required this.items, required this.onRemove, this.labels = const []});
 
   final List<DraftAttachment> items;
   final ValueChanged<DraftAttachment> onRemove;
-  final void Function(BuildContext gallery, DraftAttachment original)? onCrop;
 
   /// A small label on the tile at the same position (generation mode's
   /// 首帧 / 尾帧), 6 in from its bottom-left corner.
   final List<Widget?> labels;
-
-  /// Omitted when allowed counts vary by file type or generation mode.
-  final int? limit;
 
   static const height = 56 + _overhang;
 
@@ -170,7 +148,7 @@ class ComposerTray extends StatelessWidget {
     final l10n = context.l10n;
     final images = items.where((a) => a.isImage).toList();
     final gallery = _draftGallery(images);
-    final tray = SizedBox(
+    return SizedBox(
       height: height,
       child: HorizontalEdgeFade(
         child: ListView.separated(
@@ -185,12 +163,7 @@ class ComposerTray extends StatelessWidget {
                     size: const Size.square(56),
                     heroTag: 'draft-${a.id}',
                     image: MemoryImage(a.bytes),
-                    onTap: () => openAttachmentGallery(
-                      context,
-                      gallery,
-                      initialPage: images.indexOf(a),
-                      onCrop: onCrop == null ? null : (ctx, page) => onCrop!(ctx, images[page]),
-                    ),
+                    onTap: () => openAttachmentGallery(context, gallery, initialPage: images.indexOf(a)),
                   )
                 : FileCard(name: a.name, bytes: a.size, height: 56, tinted: true);
             final label = i < labels.length ? labels[i] : null;
@@ -209,18 +182,6 @@ class ComposerTray extends StatelessWidget {
           },
         ),
       ),
-    );
-    if (items.length < 2 || limit == null) return tray;
-    final theme = Theme.of(context);
-    return Row(
-      children: [
-        Expanded(child: tray),
-        const SizedBox(width: 8),
-        Text(
-          '${items.length}/$limit',
-          style: AppType.tabular(theme.textTheme.labelSmall!.copyWith(color: theme.colorScheme.onSurfaceVariant)),
-        ),
-      ],
     );
   }
 }
@@ -282,13 +243,16 @@ class _Removable extends StatelessWidget {
   }
 }
 
-/// A sent picture whose thumbnail and viewer share the same byte source.
+/// A sent picture kept somewhere (a DSH session, an external agent's
+/// conversation): [watch] follows its bytes while shown, [read] fetches them
+/// for the viewer; [tag] is its hero tag.
 typedef HeldPicture = ({
   String tag,
   String? name,
   int? width,
   int? height,
-  FutureProvider<Uint8List?> provider,
+  AsyncValue<Uint8List?> Function(WidgetRef ref) watch,
+  Future<Uint8List?> Function(ProviderContainer container) read,
 });
 
 /// Attachments of one user message, right-aligned above its bubble: local
@@ -296,18 +260,11 @@ typedef HeldPicture = ({
 class SentAttachments extends StatelessWidget {
   const SentAttachments.pending(this.drafts, {super.key})
     : sessionId = null,
-      owner = null,
       images = const [],
       files = const [],
       held = const [];
 
-  const SentAttachments.echoed({
-    super.key,
-    required String this.sessionId,
-    this.owner,
-    required this.images,
-    required this.files,
-  })
+  const SentAttachments.echoed({super.key, required String this.sessionId, required this.images, required this.files})
     : drafts = const [],
       held = const [];
 
@@ -315,12 +272,10 @@ class SentAttachments extends StatelessWidget {
   const SentAttachments.held(this.held, {super.key, this.files = const []})
     : drafts = const [],
       sessionId = null,
-      owner = null,
       images = const [];
 
   final List<DraftAttachment> drafts;
   final String? sessionId;
-  final ChatDraftOwner? owner;
   final List<ImageAttachment> images;
   final List<FileAttachment> files;
   final List<HeldPicture> held;
@@ -334,20 +289,17 @@ class SentAttachments extends StatelessWidget {
     final gallery = _draftGallery(draftImages);
     // One image shows large at its own aspect; several become a grid of squares.
     final single = draftImages.length + images.length + held.length == 1;
-    HeldPicture fromSession(ImageAttachment image) {
-      final provider = owner == null
-          ? sessionImageProvider((sessionId!, image))
-          : ownedSessionImageProvider((owner!, sessionId!, image));
-      return (
-        tag: 'img-$sessionId-${image.attachmentId}',
-        name: image.name,
-        width: image.width,
-        height: image.height,
-        provider: provider,
-      );
-    }
-
-    final sessionPictures = images.map(fromSession).toList(growable: false);
+    final sessionPictures = <HeldPicture>[
+      for (final image in images)
+        (
+          tag: 'img-$sessionId-${image.attachmentId}',
+          name: image.name,
+          width: image.width,
+          height: image.height,
+          watch: (ref) => ref.watch(sessionImageProvider((sessionId!, image))),
+          read: (container) => container.read(sessionImageProvider((sessionId!, image)).future),
+        ),
+    ];
     final children = <Widget>[
       for (var i = 0; i < draftImages.length; i++)
         _Thumb(
@@ -366,13 +318,16 @@ class SentAttachments extends StatelessWidget {
   }
 }
 
+/// Largest side of a lone image in a message.
+const _singleMax = 208.0;
+
 class _Thumb extends StatelessWidget {
   const _Thumb({required this.image, required this.heroTag, this.size, this.aspect, this.onTap, this.onLongPress});
 
-  final MemoryImage image;
+  final ImageProvider image;
   final Object heroTag;
 
-  /// Fixed box (cover); null = natural aspect within [attachmentPreviewSize].
+  /// Fixed box (cover); null = natural aspect within [_singleMax].
   final Size? size;
 
   /// Known width / height when [size] is null, so the box doesn't jump on load.
@@ -387,30 +342,22 @@ class _Thumb extends StatelessWidget {
     final l10n = context.l10n;
     final placeholder = Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.06);
     final dpr = MediaQuery.devicePixelRatioOf(context);
+    final decodeWidth = ((size?.width ?? _singleMax) * dpr).round();
     Widget picture = Image(
-      // The next draft can take this slot while its first frame is still
-      // loading. Keep gapless resize, but only within the same picture.
-      key: ObjectKey(image.bytes),
-      image: chatImageThumbnail(image, width: size?.width ?? attachmentPreviewSize, dpr: dpr),
+      image: ResizeImage(image, width: decodeWidth, policy: ResizeImagePolicy.fit),
       fit: size == null ? BoxFit.contain : BoxFit.cover,
       gaplessPlayback: true,
-      errorBuilder: (_, _, _) => _ImagePlaceholder(size: size, aspect: aspect ?? 1, failed: true),
       frameBuilder: (context, child, frame, sync) =>
           frame == null && !sync ? ColoredBox(color: placeholder, child: const SizedBox.expand()) : child,
     );
     if (size case final s?) {
       picture = SizedBox.fromSize(size: s, child: picture);
     } else if (aspect case final a? when a > 0) {
-      final w = a >= 1 ? attachmentPreviewSize : attachmentPreviewSize * a;
+      final w = a >= 1 ? _singleMax : _singleMax * a;
       picture = SizedBox(width: w, height: w / a, child: picture);
     } else {
       picture = ConstrainedBox(
-        constraints: const BoxConstraints(
-          maxWidth: attachmentPreviewSize,
-          maxHeight: attachmentPreviewSize,
-          minWidth: 48,
-          minHeight: 48,
-        ),
+        constraints: const BoxConstraints(maxWidth: _singleMax, maxHeight: _singleMax, minWidth: 48, minHeight: 48),
         child: picture,
       );
     }
@@ -446,7 +393,7 @@ class _HeldImage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final attachment = pictures[index];
-    final bytes = ref.watch(attachment.provider);
+    final bytes = attachment.watch(ref);
     final w = attachment.width, h = attachment.height;
     final aspect = (w != null && h != null && h > 0) ? w / h : 1.0;
     final box = single ? null : const Size.square(88);
@@ -455,20 +402,12 @@ class _HeldImage extends ConsumerWidget {
       // The bubble may unmount while the viewer is open. Its lazy pages must
       // read through the captured container, never a disposed WidgetRef.
       final container = ProviderScope.containerOf(context, listen: false);
-      final owner = container.read(chatDraftOwnerProvider);
-      bool current() => container.read(chatDraftOwnerProvider) == owner;
       final gallery = [
         for (final image in pictures)
           ViewerImage.lazy(
             name: image.name ?? '',
             heroTag: image.tag,
-            load: () async {
-              if (!current()) throw StateError(appL10n.pluginsOperationHostChanged);
-              return MemoryImage((await container.read(image.provider.future))!);
-            },
-            onRetry: () {
-              if (current() && !container.read(image.provider).isLoading) container.invalidate(image.provider);
-            },
+            load: () async => MemoryImage((await image.read(container))!),
           ),
       ];
       openAttachmentGallery(context, gallery, initialPage: index);
@@ -479,7 +418,7 @@ class _HeldImage extends ConsumerWidget {
         size: box,
         aspect: aspect,
         heroTag: tag,
-        image: MemoryImage(value),
+        image: sessionThumbnail(value, ((box?.width ?? _singleMax) * MediaQuery.devicePixelRatioOf(context)).round()),
         onTap: open,
         onLongPress: () =>
             showImageActions(context, image: MemoryImage(value), load: () async => value, name: attachment.name),
@@ -509,7 +448,7 @@ class _ImagePlaceholder extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final w = size?.width ?? (aspect >= 1 ? attachmentPreviewSize : attachmentPreviewSize * aspect);
+    final w = size?.width ?? (aspect >= 1 ? _singleMax : _singleMax * aspect);
     final h = size?.height ?? w / aspect;
     return Container(
       width: w,
@@ -628,12 +567,7 @@ Future<void> openImageViewer(BuildContext context, ImageProvider image, {require
     openAttachmentGallery(context, [ViewerImage(name: name ?? '', image: image, heroTag: heroTag)]);
 
 /// Pictures of one draft/message, including stored pictures not loaded yet.
-Future<void> openAttachmentGallery(
-  BuildContext context,
-  List<ViewerImage> images, {
-  int initialPage = 0,
-  void Function(BuildContext, int)? onCrop,
-}) {
+Future<void> openAttachmentGallery(BuildContext context, List<ViewerImage> images, {int initialPage = 0}) {
   if (images.isEmpty) return Future.value();
   // Returning from a picture must not restore the composer's hidden keyboard.
   FocusManager.instance.primaryFocus?.unfocus();
@@ -645,20 +579,14 @@ Future<void> openAttachmentGallery(
       reverseTransitionDuration: AppMotion.of(context, AppMotion.quick),
       pageBuilder: (context, animation, _) => FadeTransition(
         opacity: animation,
-        child: _ImageViewer(
-          images: List.unmodifiable(images),
-          onCrop: onCrop,
-          initialPage: initialPage.clamp(0, images.length - 1),
-        ),
+        child: _ImageViewer(images: List.unmodifiable(images), initialPage: initialPage.clamp(0, images.length - 1)),
       ),
     ),
   );
 }
 
 class _ImageViewer extends StatefulWidget {
-  const _ImageViewer({required this.images, required this.initialPage, this.onCrop});
-
-  final void Function(BuildContext, int)? onCrop;
+  const _ImageViewer({required this.images, required this.initialPage});
 
   final List<ViewerImage> images;
   final int initialPage;
@@ -690,33 +618,15 @@ class _ImageViewerState extends State<_ImageViewer> {
     await showImageActions(context, image: image, load: () => _bytes(index), name: name.isEmpty ? null : name);
   }
 
-  Widget _placeholder(int index, {bool failed = false}) {
-    if (!failed) return const Center(child: CircularProgressIndicator(color: Colors.white70));
-    final retry = widget.images[index].onRetry;
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(AppIcons.imageBroken, key: ValueKey('attachment-gallery-error-$index'), size: 36, color: Colors.white54),
-          if (retry != null)
-            TextButton(
-              style: TextButton.styleFrom(foregroundColor: Colors.white),
-              onPressed: () {
-                retry();
-                setState(() { _loads.remove(index); });
-              },
-              child: Text(context.l10n.commonRetry),
-            ),
-        ],
-      ),
-    );
-  }
+  Widget _placeholder(int index, {bool failed = false}) => Center(
+    child: failed
+        ? Icon(AppIcons.imageBroken, key: ValueKey('attachment-gallery-error-$index'), size: 36, color: Colors.white54)
+        : const CircularProgressIndicator(color: Colors.white70),
+  );
 
   Widget _picture(BuildContext context, int index) {
-    final source = _image(index);
     Widget picture = FutureBuilder<ImageProvider>(
-      key: ObjectKey(source),
-      future: source,
+      future: _image(index),
       initialData: widget.images[index].image,
       builder: (context, snapshot) {
         if (snapshot.hasError) return _placeholder(index, failed: true);
@@ -800,11 +710,6 @@ class _ImageViewerState extends State<_ImageViewer> {
                       ),
                     ),
                     const SizedBox(width: 12),
-                    if (widget.onCrop case final crop?)
-                      TextButton(
-                        onPressed: () => crop(context, index),
-                        child: Text(l10n.chatCrop, style: const TextStyle(color: Colors.white)),
-                      ),
                     GallerySaveButton(
                       key: ValueKey(index),
                       load: () => _bytes(index),

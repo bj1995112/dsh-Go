@@ -136,11 +136,8 @@ class CompanionAlwaysOnOwner {
     final generation = ++_generation;
     _release();
     unawaited(overlay.companionMode(enabled: next.enabled && next.running, name: _name));
-    if (next.enabled && next.running) _open(generation);
-  }
-
-  void _open(int generation) {
-    _opening = _start(generation).catchError((Object _) async {
+    if (!next.enabled || !next.running) return;
+    _opening = _start(generation).catchError((Object error) async {
       if (!_closed && generation == _generation) {
         await channel.reportFailure('companion_unavailable');
       }
@@ -163,11 +160,10 @@ class CompanionAlwaysOnOwner {
       }
     });
     _packChanges = store.revisions.listen((_) {
-      // Revisions bracket every edit, including deleting an unrelated shelved
-      // character. Only beforeChanges retires the active reader in between.
-      if (generation == _generation) return;
-      _stopWatchingPack();
-      _open(_generation);
+      if (_closed || !_status.enabled || !_status.running) return;
+      final next = ++_generation;
+      _release();
+      _opening = _start(next).catchError((Object _) => channel.reportFailure('companion_unavailable'));
     });
     final identity = await store.characterIdentity();
     if (_closed || generation != _generation) return;
@@ -465,10 +461,6 @@ class CompanionAlwaysOnOwner {
 
   void _release() {
     _retireLease();
-    _stopWatchingPack();
-  }
-
-  void _stopWatchingPack() {
     _packChanges?.cancel();
     _packChanges = null;
     _removeBeforePack?.call();
@@ -685,20 +677,7 @@ class _ResidentUi
     unawaited(presentLine(id: 'route:$sourceId', text: appL10n.companionContinuedOnPhone, emotion: 'neutral', speak: false));
   }
   @override
-  void failed(Object error, {String? retry}) {
-    owner._failure();
-    // The floating composer was acknowledged when its user line was saved.
-    // A model failure before the first word leaves no reply for _changed to show.
-    final resident = owner._resident;
-    final reply = owner.agent.replyId;
-    if (!owner._fromFloat || owner._sentText != null || reply == null || owner.agent.error == null) return;
-    if (resident == null || !resident.ownsCurrentRun) return;
-    unawaited(
-      resident.deliverReply(reply, owner.agent.text, (epoch) => owner._presentLine(
-        id: reply, text: appL10n.companionFloatFailed, emotion: 'neutral', speak: false, noticeEpoch: epoch,
-      )),
-    );
-  }
+  void failed(Object error, {String? retry}) => owner._failure();
   @override
   void controlChanged({required bool own}) => owner._controlChanged();
   @override

@@ -36,7 +36,7 @@ def patch(source):
 
 
 def package_roots():
-    config = json.loads((APP / '.dart_tool' / 'package_config.json').read_text(encoding='utf-8'))
+    config = json.loads((APP / '.dart_tool' / 'package_config.json').read_text())
     return {p['name']: pathlib.Path(url2pathname(urlparse(p['rootUri']).path)) for p in config['packages']}
 
 
@@ -49,13 +49,13 @@ def main():
         shutil.copytree(roots[name], target, ignore=shutil.ignore_patterns('example', 'test', '.dart_tool'))
         total = 0
         for path in (target / 'lib').rglob('*.dart'):
-            source, count = patch(path.read_text(encoding='utf-8'))
+            source, count = patch(path.read_text())
             if count:
-                path.write_text(source, encoding='utf-8')
+                path.write_text(source)
                 total += count
         print(f'{name}: {total} patterns')
         entries.append(f'  {name}:\n    path: ohos/.vendor/{name}\n')
-    with OVERRIDES.open('a', encoding='utf-8') as overrides:
+    with OVERRIDES.open('a') as overrides:
         overrides.writelines(entries)
 
 

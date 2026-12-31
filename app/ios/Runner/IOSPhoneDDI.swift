@@ -84,11 +84,10 @@ final class IOSPhoneDDICache {
   }
 
   func hasCachedFiles(_ variant: Variant) -> Bool {
-    // Status only: reject partial or replaced files without hashing a full image on the main thread.
-    guard let directory = try? IOSPhoneDDIDirectory.openPath(
-      anchor: anchor, components: components + [variant.rawValue], create: false
-    ) else { return false }
-    return Self.assets(variant).allSatisfy(directory.matchesSize)
+    let directory = root.appendingPathComponent(variant.rawValue, isDirectory: true)
+    return Self.assets(variant).allSatisfy {
+      FileManager.default.fileExists(atPath: directory.appendingPathComponent($0.filename).path)
+    }
   }
 
   func status(preferredVariant: Variant? = nil) -> [String: Any] {
@@ -97,7 +96,7 @@ final class IOSPhoneDDICache {
     return [
       "catalogId": Self.catalogID,
       "downloading": busy,
-      "verifiedThisProcess": verified.intersection(cached).map(\.rawValue).sorted(),
+      "verifiedThisProcess": verified.map(\.rawValue).sorted(),
       "cachedVariants": cached.map(\.rawValue).sorted(),
       "readyToMount": cached.contains(target),
     ]
@@ -262,12 +261,6 @@ private final class IOSPhoneDDIDirectory: @unchecked Sendable {
       }
       return IOSPhoneDDIDirectory(parent)
     } catch { close(parent); throw error }
-  }
-
-  func matchesSize(_ asset: IOSPhoneDDICache.Asset) -> Bool {
-    var info = stat()
-    return fstatat(descriptor, asset.filename, &info, AT_SYMLINK_NOFOLLOW) == 0
-      && info.st_mode & S_IFMT == S_IFREG && info.st_size == asset.bytes
   }
 
   func verify(_ asset: IOSPhoneDDICache.Asset) throws -> Bool {

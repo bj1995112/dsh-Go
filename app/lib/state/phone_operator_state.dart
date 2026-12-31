@@ -120,15 +120,13 @@ Future<Map<String, Object>?> runSkydiveExperimentalOperatorTask(
   final skydive = await ref.read(skydiveStateProvider.notifier).ensureLoaded();
   if (!ref.mounted || !skydive.useAsExperimentalChannel || cancellation.isCancelled) return null;
 
-  if (skydive.gatewayUnreadable || skydive.authBusy) return null;
-  final gateway = skydive.gateway;
   SkydiveCredentials? creds;
   try {
-    if (gateway == null) creds = await ref.read(skydiveAuthServiceProvider).ensureFreshCredentials();
+    creds = await ref.read(skydiveAuthServiceProvider).ensureFreshCredentials();
   } on Object {
     return null;
   }
-  if (!ref.mounted || (creds == null && gateway == null) || cancellation.isCancelled) return null;
+  if (!ref.mounted || creds == null || cancellation.isCancelled) return null;
 
   final channel = ref.read(skydiveChannelProvider);
   // The native borrow is authoritative. A stale preference must never move a background task to the main display.
@@ -139,9 +137,6 @@ Future<Map<String, Object>?> runSkydiveExperimentalOperatorTask(
     captureMode = native.privilegedReady ? SkydiveCaptureMode.mainPrivileged : SkydiveCaptureMode.mainA11y;
   }
 
-  final current = ref.read(skydiveStateProvider);
-  if (current.gateway != gateway || current.authBusy || !current.useAsExperimentalChannel) return null;
-  if (creds != null && current.credentials?.accountId != creds.accountId) return null;
   final requestId = ++_skydiveRequestId;
   final unlink = cancellation.onCancel(() => unawaited(channel.cancelTask(requestId)));
   try {
@@ -150,16 +145,15 @@ Future<Map<String, Object>?> runSkydiveExperimentalOperatorTask(
     final maxDurationSec = (budget.inMilliseconds / 1000).ceil().clamp(1, 600);
     final result = await channel.runOnceTask(
       requestId: requestId,
-      accessToken: creds?.accessToken ?? '',
-      accountId: creds?.accountId ?? '',
-      gateway: gateway,
+      accessToken: creds.accessToken,
+      accountId: creds.accountId,
       prompt: prompt,
       captureMode: captureMode,
       speed: skydive.speed,
       reasoning: skydive.reasoning,
       maxDurationSec: maxDurationSec,
-      allowSettings: current.allowSettings,
-      uiContext: current.uiContext,
+      allowSettings: skydive.allowSettings,
+      uiContext: skydive.uiContext,
     );
     if (result.errorCode == 'missing_plugin') return null;
     if (!result.completed &&

@@ -206,7 +206,6 @@
   }
 
   function miss(what, why) {
-    st.lastMiss = why;
     step(what + ' miss: ' + why);
     return false;
   }
@@ -264,11 +263,7 @@
   }
 
   function outlets(slot) {
-    // PluginManagerPage also draws settings.section for the installed
-    // plugin behind the settings dialog. Only the dialog owns our nav.
-    var root = slot === 'settings.section'
-      ? document.querySelector('[data-shortcut-modal="settings"]') : document;
-    return root ? Array.prototype.slice.call(root.querySelectorAll('[data-slot="' + cssEscape(slot) + '"]')) : [];
+    return Array.prototype.slice.call(document.querySelectorAll('[data-slot="' + cssEscape(slot) + '"]'));
   }
 
   function findSlot(slot) {
@@ -492,8 +487,6 @@
         return;
       }
       if (st.frame && !st.frame.getAttribute(MARK)) apply();
-      // A panel can replace its children before images or fonts settle.
-      if (st.cfg.mode === 'panel') watchContent();
       markLayers();
       measure();
     });
@@ -787,23 +780,10 @@
     if (namedElsewhere('settings.section', names)) return miss('section', 'another section by its name');
     var dialog = await waitFor(function () { return document.querySelector('[data-shortcut-modal="settings"]'); }, 2000);
     if (!dialog) return miss('section', 'no settings');
-    // Only the settings rail owns section names. The active plugin may
-    // have its own navigation, and an icon can contain text too.
-    function matches() {
-      var rail = dialog.querySelector('nav');
-      if (!rail) return [];
-      return Array.prototype.filter.call(rail.querySelectorAll('button'), function (button) {
-        var label = button.getAttribute('aria-label') || text(button.lastElementChild || button);
-        return names.indexOf(label) >= 0;
-      });
-    }
-    var buttons = await waitFor(function () {
-      var hits = matches();
-      return hits.length ? hits : null;
-    }, 1500);
-    if (!buttons) return miss('section', 'none by its name');
-    if (buttons.length > 1) return miss('section', 'two by its name');
-    return pressUntilCurrent('section', buttons[0], matches, 'settings.section');
+    var nav = await onlyByName(dialog, 'nav button', names, 1500);
+    if (nav === 'two') return miss('section', 'two by its name');
+    if (!nav) return miss('section', 'none by its name');
+    return pressUntilCurrent('section', nav, function () { return allByExactName(dialog, 'nav button', names); }, 'settings.section');
   }
 
   // Presses [control] (unless it is current already) and waits for the page
@@ -868,18 +848,18 @@
       if (more) more.click();
       return null;
     }, 3500);
-    if (!card) return miss('plugin', 'no plugin card');
+    if (!card) return false;
     if (!card.matches(detail)) {
       var open = card.querySelector('button[aria-label]') || card.querySelector('button');
-      if (!open) return miss('plugin', 'no plugin button');
+      if (!open) return false;
       open.click();
-      if (!(await waitFor(function () { return document.querySelector(detail); }, 3000))) return miss('plugin', 'no plugin detail');
+      if (!(await waitFor(function () { return document.querySelector(detail); }, 3000))) return false;
     }
     if (!row) return true;
     var rowEl = await waitFor(function () {
       return document.querySelector(detail + ' [data-plugin-row="' + cssEscape(row) + '"]');
     }, 3000);
-    if (!rowEl) return miss('plugin', 'no plugin row');
+    if (!rowEl) return false;
     var hit = rowEl.matches('button,a') ? rowEl : (rowEl.querySelector('button,a') || rowEl);
     hit.click();
     return true;
@@ -1363,7 +1343,9 @@
       }
     }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-ds-dark-theme', 'class', 'style', 'aria-expanded', 'data-state', 'inert'] });
     if (window.ResizeObserver) {
-      st.resizeObserver = new ResizeObserver(function () { measure(); reportHits(); });
+      var ro = new ResizeObserver(function () { measure(); reportHits(); });
+      ro.observe(document.documentElement);
+      st.resizeObserver = ro;
     }
     window.addEventListener('resize', function () { measure(); reportHits(); });
     document.addEventListener('scroll', function () { reportHits(); }, true);
@@ -1396,8 +1378,6 @@
   function watchContent() {
     if (!st.resizeObserver) return;
     try {
-      st.resizeObserver.disconnect();
-      st.resizeObserver.observe(document.documentElement);
       if (st.frame) st.resizeObserver.observe(st.frame);
       var shown = st.slotEls || (st.slotEl ? [st.slotEl] : []);
       for (var s = 0; s < shown.length; s++) {
@@ -1487,11 +1467,8 @@
     var opened = true;
     var outlet = null;
     for (var attempt = 0; attempt < 3 && !outlet; attempt++) {
-      st.lastMiss = '';
       try { opened = await navigate(cfg.target, attempt); } catch (e) { opened = false; }
       if (opened === 'hop') return; // the page reloads into the conversation
-      // No retry left: a failed navigation cannot accept any outlet.
-      if (!opened && attempt === 2) break;
       // A keyed slot swaps its occupant a render after the click: let it, so
       // the previous one (the conversation in `main`) isn't taken for ours.
       if (cfg.target && (cfg.target.web || cfg.target.then)) await sleep(cfg.settleMs || 150);
@@ -1511,7 +1488,6 @@
         slot: cfg.slot,
         code: exists ? 'empty' : 'slot-missing',
         detail: opened ? '' : 'navigation',
-        reason: !opened && st.lastMiss ? st.lastMiss : undefined,
       });
     }
     if (filtered) {

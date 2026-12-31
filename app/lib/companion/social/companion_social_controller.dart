@@ -343,7 +343,6 @@ class RealCompanionSocialController extends CompanionSocialController {
               error is SocialException &&
               const {
                 SocialFailure.noModel,
-                SocialFailure.modelRequestFailed,
                 SocialFailure.draftFailed,
                 SocialFailure.privateText,
               }.contains(error.failure);
@@ -1219,7 +1218,6 @@ class RealCompanionSocialController extends CompanionSocialController {
           if ((error is FormatException ||
                   error is SocialException &&
                       (error.failure == SocialFailure.noModel ||
-                          error.failure == SocialFailure.modelRequestFailed ||
                           error.failure == SocialFailure.visitFailed ||
                           error.failure == SocialFailure.privateText)) &&
               _db.visit(visit.localKey)?.revision == visit.revision) {
@@ -1424,10 +1422,7 @@ class RealCompanionSocialController extends CompanionSocialController {
           cancel: cancel,
         );
       } on SocialException catch (e) {
-        if (guestReport == null ||
-            (e.failure != SocialFailure.noModel && e.failure != SocialFailure.modelRequestFailed)) {
-          rethrow;
-        }
+        if (guestReport == null || e.failure != SocialFailure.noModel) rethrow;
         summary = guestReport;
       }
     }

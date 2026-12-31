@@ -76,8 +76,7 @@ class TimelineTask {
     this.updatedAt = 0,
     this.createdAt = 0,
     this.parallel = false,
-    this._history = const [],
-    this._loadHistory,
+    this.history = const [],
   });
 
   static TimelineTask? fromJson(Object? value) {
@@ -89,10 +88,6 @@ class TimelineTask {
     if (json == null || id == null || title == null || status == null || done == null || done.length != 2) return null;
     final total = (done[1] as num?)?.toDouble() ?? 0;
     if (total <= 0) return null;
-    // The progress bar needs only the current task. Decode saved edits once,
-    // when task details or the chronicle first use them.
-    final edits = _list(json['history']);
-    late final history = edits!.map(TimelineRevision.fromJson).nonNulls.toList();
     return TimelineTask(
       id: id,
       parent: _str(json['parent']),
@@ -108,7 +103,7 @@ class TimelineTask {
       updatedAt: _int(json['updatedAt']) ?? 0,
       createdAt: _int(json['createdAt']) ?? 0,
       parallel: json['mode'] == 'parallel',
-      loadHistory: edits == null || edits.isEmpty ? null : () => history,
+      history: [...?_list(json['history'])?.map(TimelineRevision.fromJson).nonNulls],
     );
   }
 
@@ -135,11 +130,8 @@ class TimelineTask {
   /// A group whose subtasks run side by side rather than one after another.
   final bool parallel;
 
-  final List<TimelineRevision> _history;
-  final List<TimelineRevision> Function()? _loadHistory;
-
   /// Every saved change, oldest first.
-  List<TimelineRevision> get history => _loadHistory?.call() ?? _history;
+  final List<TimelineRevision> history;
 }
 
 class TimelineTree {

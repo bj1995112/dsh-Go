@@ -22,7 +22,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../diagnostics/diagnostics_channel.dart';
-import '../remote/network_watch.dart';
 import '../share_code/guest_fs.dart';
 import '../voice/voice_model_assets.dart';
 import '../voice/voice_model_download.dart';
@@ -173,7 +172,7 @@ class DeviceVoiceModelPlatform implements VoiceModelPlatform {
   @override
   Future<bool> metered() async {
     try {
-      final kinds = await currentConnectivity();
+      final kinds = await Connectivity().checkConnectivity();
       return kinds.contains(ConnectivityResult.mobile) &&
           !kinds.contains(ConnectivityResult.wifi) &&
           !kinds.contains(ConnectivityResult.ethernet);

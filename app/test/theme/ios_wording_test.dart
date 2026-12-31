@@ -31,10 +31,7 @@ void main() {
     expect(gallerySaveErrorText('permission'), appL10n.chatImageStorageDenied);
   }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
-  testWidgets('iOS offers system and cloud dictation without a local voice model', (tester) async {
-    tester.view.physicalSize = const Size(900, 1800);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
+  testWidgets('iOS offers reading and call settings without a local voice model', (tester) async {
     await tester.pumpWidget(_app(const VoiceSettingsPage()));
     await tester.pump(const Duration(milliseconds: 100));
     expect(find.text(appL10n.iosVoiceSystemHint), findsOneWidget);
@@ -43,15 +40,6 @@ void main() {
     expect(find.text(appL10n.voiceModelSection), findsNothing);
     expect(find.text(appL10n.voiceModeEngineHint), findsNothing);
     expect(find.text(appL10n.voiceModeAutoHint), findsNothing);
-    for (final mode in [VoiceMode.auto, VoiceMode.system, VoiceMode.deepseek, VoiceMode.cloud]) {
-      expect(find.byKey(ValueKey('voice-mode-${mode.name}')), findsOneWidget);
-    }
-    expect(find.byKey(const ValueKey('voice-cloud-form')), findsNothing);
-    final cloud = find.byKey(const ValueKey('voice-mode-cloud'));
-    await tester.ensureVisible(cloud);
-    await tester.tap(cloud);
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('voice-cloud-form')), findsOneWidget);
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
   testWidgets('Android keeps all of it', (tester) async {

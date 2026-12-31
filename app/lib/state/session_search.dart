@@ -149,7 +149,7 @@ class SessionSearchResult {
   final SessionSummary session;
   final bool archived;
 
-  /// Matched locally on its title, folder or exact session ID; false = only the Host's
+  /// Matched locally on its title (or folder); false = only the Host's
   /// message-content search found it.
   final bool byTitle;
 
@@ -201,8 +201,6 @@ SessionSearchResults deriveSessionSearchResults({
 }) {
   final terms = searchTerms(query);
   if (terms.isEmpty) return SessionSearchResults.empty;
-  // A handoff plugin on an older Host may only be able to copy the ID.
-  final exactId = query.trim();
   final all = sessions.followedBy(archived);
   final firstCwd = all.firstOrNull?.cwd;
   final firstLabel = folderLabel(firstCwd);
@@ -218,16 +216,15 @@ SessionSearchResults deriveSessionSearchResults({
     final local = <SessionSummary>[];
     for (final s in members) {
       final haystack = foldTitle(s.title, showFolders ? s.cwd : null);
-      if (s.sessionId == exactId || terms.every(haystack.contains)) local.add(s);
+      if (terms.every(haystack.contains)) local.add(s);
     }
     local.sort((a, b) {
-      if ((a.sessionId == exactId) != (b.sessionId == exactId)) return a.sessionId == exactId ? -1 : 1;
       final byTime = b.updatedAt.compareTo(a.updatedAt);
       return byTime != 0 ? byTime : a.sessionId.compareTo(b.sessionId);
     });
     final results = [
       for (final s in local)
-        SessionSearchResult(session: s, archived: isArchived, byTitle: true, snippet: snippets[s.sessionId] ?? (s.sessionId == exactId ? exactId : null)),
+        SessionSearchResult(session: s, archived: isArchived, byTitle: true, snippet: snippets[s.sessionId]),
     ];
     if (snippets.isEmpty) return results;
     final byId = {for (final s in members) s.sessionId: s};
@@ -708,14 +705,8 @@ class HostContentSearch implements SessionContentSearch {
       try {
         page = await client.searchSessionsPage(query);
       } catch (error) {
-        // A service being replaced can recover on this same connection.
-        // Fall back for this query without retiring the Host's index.
-        if (isContentSearchUnsupported(error)) {
-          _rpcUnsupported[client] = true;
-        } else if (error is! DshRemoteException ||
-            !const {'gateway/service-unavailable', 'gateway/lookup-unavailable'}.contains(error.code)) {
-          rethrow;
-        }
+        if (!isContentSearchUnsupported(error)) rethrow;
+        _rpcUnsupported[client] = true;
         final fallback = await fallbackSearch?.call(query);
         if (fallback != null) return fallback;
         rethrow;
@@ -864,7 +855,8 @@ Future<({List<ContentHit> items, bool hasMore})?> _searchHostUserCorpus(Ref ref,
 /// query service not mounted, method missing) rather than a passing failure.
 bool isContentSearchUnsupported(Object error) {
   if (error is! DshRemoteException) return false;
-  if (error.code == 'gateway/method-unavailable') return true;
+  const codes = {'gateway/method-unavailable', 'gateway/service-unavailable', 'gateway/lookup-unavailable'};
+  if (codes.contains(error.code)) return true;
   final message = error.message.toLowerCase();
   return message.contains('search is disabled') ||
       message.contains('search is unavailable') ||

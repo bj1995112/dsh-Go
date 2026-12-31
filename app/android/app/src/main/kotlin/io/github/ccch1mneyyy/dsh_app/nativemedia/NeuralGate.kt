@@ -52,8 +52,7 @@ class NeuralGate(
     private var reported = false
 
     override fun setPlaying(on: Boolean, nowMs: Long) {
-        if (on == (playingSince >= 0)) return
-        playingSince = if (on) nowMs else -1L
+        playingSince = if (on) (if (playingSince >= 0) playingSince else nowMs) else -1L
         if (!on) loudSamples = 0
     }
 

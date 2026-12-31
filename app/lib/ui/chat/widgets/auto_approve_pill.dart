@@ -45,9 +45,7 @@ class AutoApprovePill extends StatelessWidget {
                 children: [
                   Icon(AppIcons.autoApprove, size: 16, color: fg),
                   const SizedBox(width: 6),
-                  Flexible(
-                    child: Text(l10n.chatAutoApproving, maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
-                  ),
+                  Text(l10n.chatAutoApproving, style: style),
                   const SizedBox(width: 8),
                   Container(
                     width: 16,

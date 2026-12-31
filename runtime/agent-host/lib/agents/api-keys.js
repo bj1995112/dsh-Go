@@ -109,12 +109,8 @@ function storesOf(module, backend, dir, debug, scope) {
   };
 }
 
-function modelOf(backend, channel) {
-  if (backend === 'claude') return channel.env?.ANTHROPIC_MODEL;
-  if (backend !== 'codex') return undefined;
-  const models = Object.keys(channel.models ?? {});
-  return models.includes(channel.defaultModel) ? channel.defaultModel : models[0];
-}
+const modelOf = (backend, channel) => (backend === 'claude' ? channel.env?.ANTHROPIC_MODEL
+  : backend === 'codex' ? Object.keys(channel.models ?? {})[0] : undefined);
 
 /** Rows with their keys: for channels.js, never for a reply. */
 function rowsOf(stores) {
@@ -151,20 +147,11 @@ function resetModel(stores, model) {
   stores.prefs.write({ model: stores.backend === 'codex' ? model ?? null : null });
 }
 
-function activate(stores, id, previous, prunedDefault = false) {
+function activate(stores, id) {
   stores.channels.setActive(id);
   const data = stores.channels.read();
   if (data.active !== id) throw storeFailed();
-  const channel = data.channels.find(row => row.id === id);
-  const primary = modelOf(stores.backend, channel);
-  if (stores.backend === 'codex' && previous.active === id) {
-    // Preserve a valid pick on catalog maintenance. A new default chosen
-    // explicitly (by slot or reordering) still takes effect.
-    const before = previous.channels.find(row => row.id === id);
-    const current = stores.prefs.read().model;
-    if (current && Object.hasOwn(channel.models ?? {}, current) && (prunedDefault || modelOf('codex', before) === primary)) return;
-  }
-  resetModel(stores, primary);
+  resetModel(stores, modelOf(stores.backend, data.channels.find(channel => channel.id === id)));
 }
 
 /**
@@ -218,14 +205,6 @@ export function activeApiKey(dir, backend) {
   const channel = typeof data?.active === 'string' && Array.isArray(rows)
     ? rows.find(row => row?.id === data.active) : undefined;
   return channel === undefined ? undefined : { id: channel.id, name: channel.name || channel.id };
-}
-
-/** Check only the selected key. A restored channel file need not have its matching token. */
-export function hasActiveApiKey(module, backend, dir, debug) {
-  const stores = storesOf(module, backend, dir, debug);
-  const { active, channels } = stores.channels.read();
-  const ref = channels.find(channel => channel.id === active)?.tokenRef;
-  return Boolean(ref && stores.tokens.read(ref));
 }
 
 /** A missing selected credential is an error, never an account/key fallback. */
@@ -421,37 +400,14 @@ function piView() {
   return { backend: 'acp:pi', active: null, keys: piRows().map(({ models, ...row }) => tailed({ ...row, model: models.join(', ') })) };
 }
 
-// The loopback gateway can change ports on restart without changing the channel.
-const piRouteUrl = url => String(url).replace(/^http:\/\/127\.0\.0\.1:\d+(?=\/gw\/c-[0-9a-f]{8}(?:\/|$))/, 'gateway:');
-
 /** Adds or replaces the hub-owned provider `dsh-go-<id>`. */
-export function putPiEndpoint({ id, name, key, url, api, models, upstreamUrl = url }) {
+export function putPiEndpoint({ id, name, key, url, api, models }) {
   if (typeof key !== 'string' || !key) throw new AgentError('missing-key', 'the channel API key is missing on this host');
   const file = piModelsFile();
   const data = readPiJson(file);
-  const baseUrl = url.replace(/\/$/, '');
-  const old = data.providers?.[PI_OWNED + id];
-  // Pi users can enrich model ids locally. Carry only model metadata, not
-  // credentials, request headers or routing overrides from the previous row.
-  const previous = new Map();
-  // A gateway exposes a local URL. Match the configured upstream, not that
-  // URL or a model name shared by unrelated providers.
-  const upstream = upstreamUrl.replace(/\/$/, '');
-  for (const [provider, config] of Object.entries(data.providers ?? {})) {
-    if (provider.startsWith(PI_OWNED) || !Array.isArray(config?.models)) continue;
-    if (typeof config.baseUrl !== 'string' || config.baseUrl.replace(/\/$/, '') !== upstream) continue;
-    for (const row of config.models) {
-      if (row?.id && (row.api ?? config.api) === api) previous.set(row.id, row);
-    }
-  }
-  if (old?.api === api && piRouteUrl(old.baseUrl) === piRouteUrl(baseUrl) && Array.isArray(old.models)) {
-    for (const row of old.models) if (row?.id) previous.set(row.id, { ...previous.get(row.id), ...row });
-  }
-  const entries = models.map(id => {
-    const { name, reasoning, input, contextWindow, maxTokens, cost, thinkingLevelMap } = previous.get(id) ?? {};
-    return { id, name, reasoning, input, contextWindow, maxTokens, cost, thinkingLevelMap };
-  });
-  data.providers = { ...data.providers, [PI_OWNED + id]: { name, baseUrl, api, apiKey: piKey(key), models: entries } };
+  data.providers = { ...data.providers, [PI_OWNED + id]: {
+    name, baseUrl: url.replace(/\/$/, ''), api, apiKey: piKey(key), models: models.map(model => ({ id: model })),
+  } };
   writeJson(file, data);
   return piView();
 }
@@ -494,7 +450,7 @@ function claudeEnvOf({ model, modelSlots, headers, extraEnv, gateway }) {
   const env = {};
   if (isObject(extraEnv)) {
     for (const [k, v] of Object.entries(extraEnv)) {
-      if (k !== 'DSH_GO_CODEX_MODEL_WINDOWS' && VALID_ENV_KEY.test(k) && typeof v === 'string') env[k] = v;
+      if (VALID_ENV_KEY.test(k) && typeof v === 'string') env[k] = v;
     }
   }
   const fallback = modelSlots?.default || model;
@@ -526,7 +482,7 @@ function codexModelsOf({ model, models, modelSlots }) {
 }
 
 /** Stores a checked key under `id` and makes it the backend's active one. */
-export function putApiKey(module, backend, dir, { id, name, key, url, model, models, modelSlots, headers, extraEnv, gateway = false }, debug, { scope, refreshOnly = false, prunedDefault } = {}) {
+export function putApiKey(module, backend, dir, { id, name, key, url, model, models, modelSlots, headers, extraEnv, gateway = false }, debug, { scope } = {}) {
   if (typeof key !== 'string' || !key) throw new AgentError('missing-key', 'the channel API key is missing on this host');
   const stores = storesOf(module, backend, dir, debug, scope);
   const tokenRef = stores.ref(id);
@@ -543,16 +499,10 @@ export function putApiKey(module, backend, dir, { id, name, key, url, model, mod
     const codexModels = codexModelsOf({ model, models, modelSlots });
     const env = codexEnvOf(extraEnv);
     // A mapped model joins the session's model list.
-    // Numeric object keys enumerate first. The model chosen for this
-    // channel must also survive deactivation and selection via the API-key UI.
-    const defaultModel = modelSlots?.default || model || models?.[0];
-    row = { id, name, baseUrl: url, tokenRef, ...(codexModels ? { models: codexModels, defaultModel } : {}), ...(env ? { env } : {}) };
+    row = { id, name, baseUrl: url, tokenRef, ...(codexModels ? { models: codexModels } : {}), ...(env ? { env } : {}) };
   }
-  const previous = backend === 'codex' && !refreshOnly ? stores.channels.read() : undefined;
   stores.channels.save(row);
-  // Refreshing the gateway or editing unrelated fields keeps the active
-  // profile and the model the user selected after switching routes.
-  if (!refreshOnly) activate(stores, id, previous, prunedDefault);
+  activate(stores, id);
   return view(stores);
 }
 
@@ -560,11 +510,8 @@ export function putApiKey(module, backend, dir, { id, name, key, url, model, mod
 export function useApiKey(module, backend, dir, id, debug) {
   const stores = storesOf(module, backend, dir, debug);
   if (id === null) deactivate(stores);
-  else {
-    const previous = stores.channels.read();
-    if (!previous.channels.some(channel => channel.id === id)) throw new AgentError('unknown-api-key', 'no such API key on this host');
-    activate(stores, id, previous);
-  }
+  else if (stores.channels.read().channels.some(channel => channel.id === id)) activate(stores, id);
+  else throw new AgentError('unknown-api-key', 'no such API key on this host');
   return view(stores);
 }
 

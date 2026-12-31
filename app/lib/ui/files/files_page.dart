@@ -8,7 +8,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
-import '../../state/agent_workspace.dart';
 import '../../state/connection_state.dart';
 import '../../state/workspace_state.dart';
 import '../shell/page_frame.dart';
@@ -45,15 +44,11 @@ class WorkspaceFilesPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final root = ref.watch(workspaceRootProvider(sessionId));
-    final external = isAgentWorkspace(sessionId);
-    final home = external
-        ? null
-        : ref.watch(activeConnectionProvider.select((c) => c.value?.client.mux.generation?.home));
+    final home = ref.watch(activeConnectionProvider.select((c) => c.value?.client.mux.generation?.home));
     final theme = Theme.of(context);
     return WorkspaceBrowser(
       sessionId: sessionId,
       initialPath: initialPath,
-      backend: external ? ref.watch(agentWorkspaceProvider(sessionId))?.backend ?? '' : 'dsh',
       handleBack: true,
       now: now,
       builder: (context, slivers, refresh) => RefreshIndicator(

@@ -34,7 +34,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../chat/support/harness.dart';
 import '../chat/support/sample_chat.dart';
@@ -136,8 +135,6 @@ Future<void> _loadSerif() async {
 
 void main() {
   group('theme gallery', skip: _outDir == null ? 'set DSH_THEME_GALLERY_OUT=<folder> to render the PNGs' : false, () {
-    setUp(() => SharedPreferences.setMockInitialValues({}));
-
     setUpAll(() async {
       await loadTestFonts();
       await _loadSerif();

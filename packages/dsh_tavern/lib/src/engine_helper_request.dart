@@ -159,7 +159,6 @@ class _HelperRequestRuntime {
       model: model is String && model.isNotEmpty ? model : current.model,
       deepseek: source == 'deepseek',
       thinking: true,
-      reasoningEffort: url == null ? current.reasoningEffort : TavernReasoningEffort.auto,
       headers: Map.unmodifiable(headers),
       auxiliary: current.auxiliary,
     );
@@ -429,18 +428,17 @@ class _HelperRequestRuntime {
   }
 
   Map<String, Object?> applyWire(Map<String, Object?> assembled) {
-    final sampled = {...assembled};
+    final body = prepareModelRequestBody(record.config, assembled);
     const defaults = {'temperature': 1, 'frequency_penalty': 0, 'presence_penalty': 0, 'top_p': 1, 'top_k': 0};
     for (final key in TavernHelperCustomApi.samplingKeys) {
       final value = custom[key];
       if (value == null || value == 'same_as_preset') continue;
       if (value == 'unset' || defaults.containsKey(key) && value == defaults[key]) {
-        sampled.remove(key);
+        body.remove(key);
       } else {
-        sampled[key] = value;
+        body[key] = value;
       }
     }
-    final body = prepareModelRequestBody(record.config, sampled);
     if (source == 'custom') {
       // The backend first merges include-body, then restores nonempty actual
       // stops/tools (including ToolManager offers). Empty inputs do not win.

@@ -175,18 +175,14 @@ void main() {
     expect(getCalls(), isEmpty);
   });
 
-  testWidgets('same client reconnect retires waiting removal even after a list refresh', (tester) async {
+  testWidgets('same client reconnect retires waiting removal', (tester) async {
     final controller = await ready(tester);
     client.mux.start();
     await tester.pump();
-    await controller.refresh();
     final first = controller.scheduleRemoval(bundle('first'));
     client.mux.reconnect();
-    await tester.pump();
-    expect(visible(), ['first', 'second']);
-    expect(await first.done, isNull);
     await tester.pump(const Duration(seconds: 5));
-    expect(visible(), ['first', 'second']);
+    expect(await first.done, isNull);
     expect(getCalls(), isEmpty);
   });
 

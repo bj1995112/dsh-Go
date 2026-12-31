@@ -188,12 +188,11 @@ final tavernCardThemeProvider = Provider.autoDispose.family<TavernCardTheme?, St
 
 /// The card's background at [path] as a chat picture: read in place (the
 /// library keeps the file), only its size decoded. Null when it can't be
-/// read or exceeds the separate limit for backgrounds bundled with a card.
+/// read or is over a wallpaper's size limit.
 final tavernCardBackgroundProvider = FutureProvider.autoDispose.family<CustomWallpaper?, String>((ref, path) async {
   try {
     final file = File(path);
-    const maxCardBackgroundBytes = 15 * 1024 * 1024;
-    if (!file.existsSync() || file.lengthSync() > maxCardBackgroundBytes) return null;
+    if (!file.existsSync() || file.lengthSync() > CustomWallpaper.maxBytes) return null;
     final buffer = await ui.ImmutableBuffer.fromFilePath(path);
     final descriptor = await ui.ImageDescriptor.encoded(buffer);
     final (width, height) = (descriptor.width, descriptor.height);

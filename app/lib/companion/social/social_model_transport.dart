@@ -76,8 +76,7 @@ SocialModel socialModel(Ref ref) {
         throw const SocialException(SocialFailure.rateLimited);
       }
       if (status == 413 || error.code == 'request-limit') throw const SocialReplyUnavailable();
-      // The route existed. A rejected request does not mean the user has no model.
-      throw SocialException(error.configuration ? SocialFailure.modelRequestFailed : SocialFailure.offline);
+      throw SocialException(error.configuration ? SocialFailure.noModel : SocialFailure.offline);
     } finally {
       final usage = pendingUsage;
       if (usage != null && !definitelyNotSent && ref.mounted) {

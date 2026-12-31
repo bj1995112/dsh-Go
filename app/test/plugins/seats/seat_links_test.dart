@@ -51,7 +51,6 @@ void main() {
         probe,
       ]);
       expect(seatWebTarget(occupant(Slots.rowConfig, pet, '$pet#$pet')).pluginItem, [pet]);
-      expect(seatWebTarget(occupant(Slots.rowConfig, pet, '$pet#$pet')).pluginPackage, pet);
     });
 
     test('common page seams fall back to the corresponding web surface', () {

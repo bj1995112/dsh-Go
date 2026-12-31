@@ -10,7 +10,6 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
-import 'package:clock/clock.dart';
 import 'package:dsh_client/dsh_client.dart' show DshHttpAbort;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -18,56 +17,36 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../l10n/l10n.dart';
 import '../secrets/secure_storage.dart' show AppSecureStorage;
 import '../speech/deepseek_speech.dart';
-import 'companion_memory_id.dart';
-
-part 'breeze_voice.dart';
-part 'openai_realtime_voice.dart';
 
 /// The order the voice page lists them in. [deepseek] is DeepSeek's own speech
 /// API, paid by the signed-in account or the API key (deepseek_speech.dart).
 enum CompanionVoiceSource { deepseek, system, preset, openai, custom }
 
-enum SpeechAudioFormat { wav, mp3 }
-
 /// Her style, for services that take one, when the person hasn't written their own.
-String get companionVoiceStyleDefault => appL10n.companionVoiceStyleDefault;
+const companionVoiceStyleDefault = '用自然、温柔、带一点俏皮的少女语气说，像在陪朋友聊天。';
 
 /// A voice a preset offers: its id at the service, and what kind it is.
 typedef CompanionPresetVoice = ({String id, String? kind});
 
-typedef CompanionPresetStream = Future<CompanionVoiceAudio> Function(
-  CompanionVoiceSettings settings,
-  String text,
-  http.Client client,
-  Duration timeout,
-  Future<void>? cancelled,
-);
-
-/// Presets either [build] an existing request format or [stream] a sentence
-/// from a provider with its own framing. Only the person's choices are stored.
+/// A service the person only needs a key for. [build] turns the key, voice and
+/// style into an ordinary OpenAI-compatible or custom request; nothing of it is
+/// stored, so a change to a preset reaches everyone who uses it.
 @immutable
 class CompanionVoicePreset {
   const CompanionVoicePreset({
     required this.id,
-    required String name,
+    required this.name,
     required this.site,
     required this.voices,
-    String? internationalName,
-    this.build,
-    this.stream,
+    required this.build,
     this.styled = false,
     this.clones = false,
-  }) : _name = name,
-       _internationalName = internationalName ?? name,
-       assert((build == null) != (stream == null));
+  });
 
   final String id;
-  final String _name;
-  final String _internationalName;
-  String get name => AppLocale.isChinese ? _name : _internationalName;
+  final String name;
 
   /// Where to get a key.
   final String site;
@@ -79,8 +58,7 @@ class CompanionVoicePreset {
   /// Whether it can speak in a voice cloned from the person's own recording
   /// (sent as a `data:` URI in place of a voice id).
   final bool clones;
-  final CompanionVoiceSettings Function(CompanionVoiceSettings base, String key, String voice, String style)? build;
-  final CompanionPresetStream? stream;
+  final CompanionVoiceSettings Function(CompanionVoiceSettings base, String key, String voice, String style) build;
 }
 
 String _jsonText(Object value) => jsonEncode(value);
@@ -124,25 +102,6 @@ final companionVoicePresets = <CompanionVoicePreset>[
       customField: 'choices.0.message.audio.data',
     ),
   ),
-  const CompanionVoicePreset(
-    id: 'breeze',
-    name: 'Breeze Blue',
-    site: 'breezeblue.ai',
-    styled: true,
-    voices: [],
-    stream: _breezeVoice,
-  ),
-  CompanionVoicePreset(
-    id: 'openai-realtime',
-    name: 'OpenAI Realtime',
-    site: 'platform.openai.com',
-    styled: true,
-    voices: [
-      for (final id in ['marin', 'cedar', 'alloy', 'ash', 'ballad', 'coral', 'echo', 'sage', 'shimmer', 'verse'])
-        (id: id, kind: null),
-    ],
-    stream: _openAiRealtimeVoice,
-  ),
   CompanionVoicePreset(
     id: 'openai',
     name: 'OpenAI',
@@ -163,7 +122,6 @@ final companionVoicePresets = <CompanionVoicePreset>[
     ],
     build: (base, key, voice, style) => base.copyWith(
       source: CompanionVoiceSource.openai,
-      openaiFormat: SpeechAudioFormat.wav,
       openaiBase: 'https://api.openai.com/v1',
       openaiKey: key,
       openaiModel: 'gpt-4o-mini-tts',
@@ -187,7 +145,6 @@ final companionVoicePresets = <CompanionVoicePreset>[
     ],
     build: (base, key, voice, style) => base.copyWith(
       source: CompanionVoiceSource.openai,
-      openaiFormat: SpeechAudioFormat.wav,
       openaiBase: 'https://api.siliconflow.cn/v1',
       openaiKey: key,
       openaiModel: 'FunAudioLLM/CosyVoice2-0.5B',
@@ -219,15 +176,6 @@ final companionVoicePresets = <CompanionVoicePreset>[
       customField: 'output.audio.url',
     ),
   ),
-  for (final version in [2, 3])
-    CompanionVoicePreset(
-      id: 'doubao$version',
-      name: '火山引擎 · 豆包语音 $version.0',
-      internationalName: 'Volcengine · Doubao $version.0',
-      site: 'console.volcengine.com',
-      voices: [(id: version == 2 ? 'zh_female_vv_uranus_bigtts' : 'multi_female_tuanzi_v3_uranus_bigtts', kind: 'f')],
-      stream: _doubaoVoice,
-    ),
 ];
 
 CompanionVoicePreset companionVoicePreset(String id) =>
@@ -238,7 +186,6 @@ class CompanionVoiceSettings {
   const CompanionVoiceSettings({
     this.on = false,
     this.follow = false,
-    this.systemFallback = true,
     this.source = CompanionVoiceSource.system,
     this.deepseekVoice = 'stella',
     this.preset = 'mimo',
@@ -251,7 +198,6 @@ class CompanionVoiceSettings {
     this.openaiKey = '',
     this.openaiModel = 'gpt-4o-mini-tts',
     this.openaiVoice = 'alloy',
-    this.openaiFormat = SpeechAudioFormat.wav,
     this.openaiInstructions = '',
     this.customUrl = '',
     this.customPost = true,
@@ -265,9 +211,6 @@ class CompanionVoiceSettings {
   /// Her voice is whatever 设置 › 语音 › 朗读 uses (speech_settings.dart);
   /// the rest of these settings wait for when she has her own again.
   final bool follow;
-
-  /// The room keeps this choice even when following the read-aloud voice.
-  final bool systemFallback;
   final CompanionVoiceSource source;
 
   /// [deepSeekVoices]: stella (海星) or tide (暗潮).
@@ -292,7 +235,6 @@ class CompanionVoiceSettings {
   final String openaiKey;
   final String openaiModel;
   final String openaiVoice;
-  final SpeechAudioFormat openaiFormat;
 
   /// How to speak, for models that take it (gpt-4o-mini-tts). Not stored: presets set it.
   final String openaiInstructions;
@@ -309,18 +251,16 @@ class CompanionVoiceSettings {
 
   CompanionVoicePreset get presetInfo => companionVoicePreset(preset);
 
-  String get defaultPresetVoice =>
-      presetInfo.id == 'mimo' && AppLocale.isEnglish ? 'Mia' : presetInfo.voices.firstOrNull?.id ?? '';
-
-  String get presetVoice => presetVoices[presetInfo.id] ?? defaultPresetVoice;
+  /// The voice chosen for the current preset (its first until one is picked).
+  String get presetVoice => presetVoices[presetInfo.id] ?? presetInfo.voices.first.id;
 
   String get presetKey => presetKeys[presetInfo.id] ?? '';
 
-  /// Resolve request templates. Streaming presets keep their own protocol.
+  /// What is actually asked: a preset becomes its OpenAI-compatible or custom request.
   CompanionVoiceSettings resolved() {
     if (source != CompanionVoiceSource.preset) return this;
     final style = presetStyle.trim().isEmpty ? companionVoiceStyleDefault : presetStyle.trim();
-    return presetInfo.build?.call(this, presetKey.trim(), presetVoice.trim(), style) ?? this;
+    return presetInfo.build(this, presetKey.trim(), presetVoice.trim(), style);
   }
 
   /// Whether the chosen source has what it needs to be asked at all.
@@ -336,7 +276,6 @@ class CompanionVoiceSettings {
   CompanionVoiceSettings copyWith({
     bool? on,
     bool? follow,
-    bool? systemFallback,
     CompanionVoiceSource? source,
     String? deepseekVoice,
     String? preset,
@@ -349,7 +288,6 @@ class CompanionVoiceSettings {
     String? openaiKey,
     String? openaiModel,
     String? openaiVoice,
-    SpeechAudioFormat? openaiFormat,
     String? openaiInstructions,
     String? customUrl,
     bool? customPost,
@@ -359,7 +297,6 @@ class CompanionVoiceSettings {
   }) => CompanionVoiceSettings(
     on: on ?? this.on,
     follow: follow ?? this.follow,
-    systemFallback: systemFallback ?? this.systemFallback,
     source: source ?? this.source,
     deepseekVoice: deepseekVoice ?? this.deepseekVoice,
     preset: preset ?? this.preset,
@@ -372,7 +309,6 @@ class CompanionVoiceSettings {
     openaiKey: openaiKey ?? this.openaiKey,
     openaiModel: openaiModel ?? this.openaiModel,
     openaiVoice: openaiVoice ?? this.openaiVoice,
-    openaiFormat: openaiFormat ?? this.openaiFormat,
     openaiInstructions: openaiInstructions ?? this.openaiInstructions,
     customUrl: customUrl ?? this.customUrl,
     customPost: customPost ?? this.customPost,
@@ -384,7 +320,6 @@ class CompanionVoiceSettings {
   /// The part kept in plain preferences: no keys, no headers.
   Map<String, Object?> plain() => {
     'follow': follow,
-    if (!systemFallback) 'systemFallback': false,
     'source': source.name,
     'deepseekVoice': deepseekVoice,
     'preset': preset,
@@ -395,7 +330,6 @@ class CompanionVoiceSettings {
     'openaiBase': openaiBase,
     'openaiModel': openaiModel,
     'openaiVoice': openaiVoice,
-    'openaiFormat': openaiFormat.name,
     'customUrl': customUrl,
     'customPost': customPost,
     'customBody': customBody,
@@ -417,7 +351,6 @@ class CompanionVoiceSettings {
     return CompanionVoiceSettings(
       on: on,
       follow: map['follow'] == true,
-      systemFallback: map['systemFallback'] != false,
       source: CompanionVoiceSource.values.asNameMap()[map['source']] ?? d.source,
       deepseekVoice: deepSeekVoices.contains(map['deepseekVoice']) ? map['deepseekVoice'] as String : d.deepseekVoice,
       preset: text('preset', d.preset),
@@ -432,7 +365,6 @@ class CompanionVoiceSettings {
       openaiBase: text('openaiBase', d.openaiBase),
       openaiModel: text('openaiModel', d.openaiModel),
       openaiVoice: text('openaiVoice', d.openaiVoice),
-      openaiFormat: SpeechAudioFormat.values.asNameMap()[map['openaiFormat']] ?? d.openaiFormat,
       customUrl: text('customUrl', d.customUrl),
       customPost: map['customPost'] is bool ? map['customPost'] as bool : d.customPost,
       customBody: text('customBody', d.customBody),
@@ -469,10 +401,7 @@ const companionVoiceKeys = VoiceSettingsKeys(
 
 /// One set of voice settings; null until read (then nothing speaks).
 abstract class VoiceOutputSettingsController extends Notifier<CompanionVoiceSettings?> {
-  static const _secure = FlutterSecureStorage(
-    aOptions: AppSecureStorage.androidOptions,
-    mOptions: AppSecureStorage.macKeychain,
-  );
+  static const _secure = FlutterSecureStorage(mOptions: AppSecureStorage.macKeychain);
 
   VoiceSettingsKeys get keys;
 
@@ -492,7 +421,6 @@ abstract class VoiceOutputSettingsController extends Notifier<CompanionVoiceSett
   }
 
   late Future<void> _loaded;
-  Future<void> _secureWrites = Future<void>.value();
 
   /// The settings once they have been read (the defaults when nothing could be).
   Future<CompanionVoiceSettings> ready() async {
@@ -531,23 +459,11 @@ abstract class VoiceOutputSettingsController extends Notifier<CompanionVoiceSett
   }
 
   Future<void> update(CompanionVoiceSettings next) async {
-    // The voice page flushes edits in a microtask after leaving. Its whole
-    // provider scope can have gone away along with the page.
-    if (!ref.mounted) return;
     final before = state;
     state = next;
-    // Keep key changes in edit order, even when two previews flush the form
-    // in quick succession. A slow keychain must not delay the visible choice.
-    final secrets = _secureWrites = _secureWrites.then((_) => _saveSecrets(before, next));
     final prefs = await SharedPreferences.getInstance();
-    await Future.wait([
-      if (before?.on != next.on) prefs.setBool(_onKey, next.on),
-      prefs.setString(_plainKey, jsonEncode(next.plain())),
-    ]);
-    await secrets;
-  }
-
-  Future<void> _saveSecrets(CompanionVoiceSettings? before, CompanionVoiceSettings next) async {
+    if (before?.on != next.on) await prefs.setBool(_onKey, next.on);
+    await prefs.setString(_plainKey, jsonEncode(next.plain()));
     try {
       if (before?.openaiKey != next.openaiKey) await _secure.write(key: _openaiKeyKey, value: next.openaiKey);
       if (before?.customHeaders != next.customHeaders) await _secure.write(key: _headersKey, value: next.customHeaders);
@@ -575,37 +491,11 @@ final companionVoiceSettingsProvider = NotifierProvider<CompanionVoiceSettingsCo
 
 // ── Fetching ───────────────────────────────────────────────────────────────
 
-const companionVoiceTimeout = Duration(seconds: 20);
-
-Duration? _retryAfter(String? header) {
-  if (header == null) return null;
-  final value = header.trim();
-  final seconds = int.tryParse(value, radix: 10);
-  if (seconds != null) return seconds > 0 ? Duration(seconds: seconds) : null;
-  try {
-    return HttpDate.parse(value).difference(clock.now());
-  } on HttpException {
-    return null;
-  }
-}
-
 class CompanionVoiceError implements Exception {
-  const CompanionVoiceError(this.reason, {this.retryAfter, this.httpStatus});
-
-  factory CompanionVoiceError.http(http.Response response, {bool audioLink = false}) {
-    final status = response.statusCode;
-    return CompanionVoiceError(
-      'HTTP $status${audioLink ? ' for the audio link' : ''}',
-      httpStatus: status,
-      retryAfter: status == 429 ? _retryAfter(response.headers['retry-after']) : null,
-    );
-  }
-
-  final int? httpStatus;
+  const CompanionVoiceError(this.reason);
 
   /// Short and technical: `HTTP 401 …`, `timeout`, `not audio`, `no field data.audio`.
   final String reason;
-  final Duration? retryAfter;
 
   @override
   String toString() => 'CompanionVoiceError($reason)';
@@ -638,13 +528,10 @@ Future<CompanionVoiceAudio> fetchCompanionVoice(
   CompanionVoiceSettings settings,
   String text,
   http.Client client, {
-  Duration timeout = companionVoiceTimeout,
+  Duration timeout = const Duration(seconds: 20),
   DeepSeekSpeechResolver? deepseek,
-  Future<void>? cancelled,
 }) async {
-  if (settings.source == CompanionVoiceSource.deepseek) {
-    return fetchDeepSeekCompanionVoice(settings, text, deepseek, timeout: timeout);
-  }
+  if (settings.source == CompanionVoiceSource.deepseek) return fetchDeepSeekCompanionVoice(settings, text, deepseek, timeout: timeout);
   if (settings.cloning) {
     final voice = await companionCloneVoice(settings.cloneSample);
     settings = settings.copyWith(presetVoices: {...settings.presetVoices, settings.preset: voice});
@@ -652,9 +539,6 @@ Future<CompanionVoiceAudio> fetchCompanionVoice(
   settings = settings.resolved();
   final http.Response response;
   try {
-    if (settings.source == CompanionVoiceSource.preset) {
-      return await settings.presetInfo.stream!(settings, text, client, timeout, cancelled);
-    }
     response = await switch (settings.source) {
       CompanionVoiceSource.openai => client.post(
         Uri.parse('${settings.openaiBase.trim().replaceAll(RegExp(r'/+$'), '')}/audio/speech'),
@@ -666,7 +550,8 @@ Future<CompanionVoiceAudio> fetchCompanionVoice(
           'model': settings.openaiModel.trim(),
           'input': text,
           'voice': settings.openaiVoice.trim(),
-          'response_format': settings.openaiFormat.name,
+          // Raw loudness for her mouth; servers that can't still answer in their own format.
+          'response_format': 'wav',
           if (settings.openaiInstructions.trim().isNotEmpty) 'instructions': settings.openaiInstructions.trim(),
         }),
       ),
@@ -680,16 +565,12 @@ Future<CompanionVoiceAudio> fetchCompanionVoice(
   } on CompanionVoiceError {
     rethrow;
   } on Object catch (error) {
-    // Invalid header errors can contain the key itself.
-    if (settings.source == CompanionVoiceSource.preset) {
-      final service = settings.preset.startsWith('doubao') ? 'Doubao' : settings.presetInfo.name;
-      throw CompanionVoiceError('$service request failed');
-    }
-    if (settings.source == CompanionVoiceSource.custom) throw const CompanionVoiceError('request failed');
     throw CompanionVoiceError(error.toString().split('\n').first);
   }
-  // A service can echo the request, including credentials, in its error body.
-  if (response.statusCode != 200) throw CompanionVoiceError.http(response);
+  if (response.statusCode != 200) {
+    final note = utf8.decode(response.bodyBytes.take(160).toList(), allowMalformed: true).replaceAll('\n', ' ').trim();
+    throw CompanionVoiceError('HTTP ${response.statusCode}${note.isEmpty ? '' : ' $note'}');
+  }
   var bytes = response.bodyBytes;
   final field = settings.source == CompanionVoiceSource.custom ? settings.customField.trim() : '';
   if (field.isNotEmpty) bytes = await _fromJson(bytes, field, client, timeout);
@@ -700,85 +581,6 @@ Future<CompanionVoiceAudio> fetchCompanionVoice(
   }
   if (bytes.isEmpty) throw const CompanionVoiceError('empty reply');
   return CompanionVoiceAudio(bytes, kind);
-}
-
-// Volcengine HTTP Chunked/SSE V3 (Seed TTS 2.0) and Seed TTS 3.0 HTTP streaming.
-// Both use independently padded base64 chunks. Finish one complete sentence
-// before handing it to the shared player, even if a later frame reports an error.
-Future<CompanionVoiceAudio> _doubaoVoice(
-  CompanionVoiceSettings settings,
-  String text,
-  http.Client client,
-  Duration timeout,
-  Future<void>? _,
-) async {
-  final v2 = settings.preset == 'doubao2';
-  final voice = settings.presetVoice.trim();
-  final url = v2
-      ? Uri.https('openspeech.bytedance.com', '/api/v3/tts/unidirectional/sse')
-      : Uri(
-          scheme: 'https',
-          host: 'voice.cn-beijing.volces.com',
-          pathSegments: ['api', 'v3', 'text-to-speech', voice, 'streaming'],
-        );
-  final request = http.Request('POST', url)
-    ..followRedirects = false
-    ..headers.addAll({
-      'Content-Type': 'application/json',
-      'X-Api-Key': settings.presetKey.trim(),
-      if (v2) 'X-Api-Resource-Id': 'seed-tts-2.0',
-      (v2 ? 'X-Api-Request-Id' : 'X-Request-Id'): companionMemoryId(),
-    })
-    ..bodyBytes = utf8.encode(
-      jsonEncode({
-        if (v2)
-          'req_params': {
-            'text': text,
-            'speaker': voice,
-            'audio_params': {'format': 'mp3', 'sample_rate': 24000},
-          }
-        else ...{
-          'text': text,
-          'model_id': 'doubao-seed-tts-3.0',
-        },
-      }),
-    );
-  final response = await client.send(request).timeout(timeout);
-  if (response.statusCode != 200) {
-    await response.stream.listen(null).cancel();
-    throw CompanionVoiceError('HTTP ${response.statusCode}');
-  }
-  final audio = BytesBuilder(copy: false);
-  try {
-    final lines = response.stream.timeout(timeout).transform(utf8.decoder).transform(const LineSplitter());
-    await for (final line in lines) {
-      if (line.isEmpty || (v2 && !line.startsWith('data:'))) continue;
-      final frame = jsonDecode(v2 ? line.substring(5) : line);
-      if (frame is! Map) throw const CompanionVoiceError('invalid Doubao frame');
-      if (v2 ? frame['code'] == 20000000 : frame['event'] == 'final') {
-        if (!v2 && frame['reason'] != 'TTS_STREAM_FINAL_REASON_CLOSED') {
-          throw const CompanionVoiceError('incomplete Doubao response');
-        }
-        if (audio.isEmpty) throw const CompanionVoiceError('empty reply');
-        return CompanionVoiceAudio(audio.takeBytes(), 'mp3');
-      }
-      if (v2) {
-        final code = frame['code'];
-        if (code != 0) throw CompanionVoiceError(code is int ? 'Doubao $code' : 'Doubao synthesis failed');
-        if (frame['data'] == null) continue; // Sentence timing.
-      } else {
-        if (frame['event'] == 'error') throw const CompanionVoiceError('Doubao synthesis failed');
-        if (frame['event'] != 'audio') continue;
-      }
-      final encoded = frame[v2 ? 'data' : 'audio'];
-      if (encoded is! String) throw const CompanionVoiceError('invalid Doubao audio');
-      audio.add(base64Decode(encoded));
-    }
-  } on FormatException {
-    // A parser's exception can include part of the response, including text.
-    throw const CompanionVoiceError('invalid Doubao response');
-  }
-  throw const CompanionVoiceError('incomplete Doubao response');
 }
 
 /// One sentence from DeepSeek, as a WAV (her mouth reads its loudness).
@@ -873,20 +675,13 @@ Future<Uint8List> _fromJson(Uint8List body, String path, http.Client client, Dur
   }
   if (node is! String || node.isEmpty) throw CompanionVoiceError('no field $path');
   if (node.startsWith('http://') || node.startsWith('https://')) {
-    final url = Uri.tryParse(node);
-    if (url == null || url.host.isEmpty) throw const CompanionVoiceError('invalid audio link');
-    final http.Response audio;
     try {
-      audio = await client.get(url).timeout(timeout);
+      final audio = await client.get(Uri.parse(node)).timeout(timeout);
+      if (audio.statusCode != 200) throw CompanionVoiceError('HTTP ${audio.statusCode} for the audio link');
+      return audio.bodyBytes;
     } on TimeoutException {
       throw const CompanionVoiceError('timeout');
-    } on CompanionVoiceError {
-      rethrow;
-    } on Object {
-      throw const CompanionVoiceError('audio link request failed');
     }
-    if (audio.statusCode != 200) throw CompanionVoiceError.http(audio, audioLink: true);
-    return audio.bodyBytes;
   }
   final data = node.contains(',') && node.startsWith('data:') ? node.substring(node.indexOf(',') + 1) : node;
   try {

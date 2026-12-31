@@ -1,6 +1,5 @@
 package io.github.ccch1mneyyy.dsh_app.notify
 
-import io.github.ccch1mneyyy.dsh_app.i18n.AppStrings
 import io.github.ccch1mneyyy.dsh_app.phone.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -38,12 +37,6 @@ class LiveContentTest {
         assertFalse(c.canApprove)
         assertTrue(c.hasActiveRuns)
         assertEquals(0, c.badgeCount)
-    }
-
-    @Test fun absentPublicLineNeverFallsBackToThePrivateConversationTitle() {
-        val live = LiveContent.fromMap(running - "publicText")!!
-        assertEquals(AppStrings.APP_NAME, live.publicText)
-        assertFalse(XiaomiFocus.param(live, locked = true).contains(live.title))
     }
 
     @Test fun readsWireContractFieldsFromNestedAndTopLevelExtras() {

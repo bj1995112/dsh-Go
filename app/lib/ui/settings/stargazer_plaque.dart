@@ -358,8 +358,7 @@ class _StargazerPlaqueCardState extends ConsumerState<StargazerPlaqueCard> with 
     final signedInLogin = signedIn ? account.login : null;
     final lit = stargazer != null;
     final totalClaimed = lit ? null : ref.watch(whaleIslandTotalClaimedProvider).value;
-    // The same GitHub ID can change its login after receiving a number.
-    final hasAction = !lit || stargazer.serialNo == null || account.id == stargazer.githubId;
+    final hasAction = !lit || stargazer.serialNo == null;
 
     return SheetGroup(
       margin: const EdgeInsets.fromLTRB(16, 4, 16, 20),
@@ -378,7 +377,7 @@ class _StargazerPlaqueCardState extends ConsumerState<StargazerPlaqueCard> with 
                     onStar: () => unawaited(_onOneTapStar()),
                     onRetryVerify: () => unawaited(_retryVerifyOnCard()),
                   )
-                : _SyncClaimAction(verify: verify, onSync: () => unawaited(_syncClaimNumber())),
+                : _PendingSyncAction(verify: verify, onSync: () => unawaited(_syncClaimNumber())),
           ),
       ],
     );
@@ -511,9 +510,10 @@ class _UnlitAction extends StatelessWidget {
   }
 }
 
-/// Claim a missing number or refresh the owner's GitHub handle.
-class _SyncClaimAction extends StatelessWidget {
-  const _SyncClaimAction({required this.verify, required this.onSync});
+/// Serial-number sync shown once the Star is verified but the global number is
+/// still missing.
+class _PendingSyncAction extends StatelessWidget {
+  const _PendingSyncAction({required this.verify, required this.onSync});
 
   final StargazerVerifyState verify;
   final VoidCallback onSync;

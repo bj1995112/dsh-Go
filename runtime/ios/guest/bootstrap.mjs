@@ -6,8 +6,7 @@ import { GuestProvider } from './provider.mjs';
 import { createNativeGuestChannel } from './native-channel.mjs';
 import { deliverGuestOutput } from './delivery.mjs';
 import { guestFilePath } from './file-paths.mjs';
-import { GuestChannelFault } from './channel.mjs';
-import { guestDescription, guestFaultedMessage } from './metadata.mjs';
+import { guestDescription } from './metadata.mjs';
 import { createCleanupBudget } from './cleanup-budget.mjs';
 // The fixed installer marker is state evidence, never a replacement for native admission.
 export function readGuestInstallation(root) {
@@ -26,8 +25,7 @@ export function installGuestOwner({ native, root, protectedPaths, temporaryRoot,
   if (globalThis[key]) throw new Error('Guest owner already registered');
   const metadata = readMetadata();
   const status = native.status();
-  if (status.state === 'quarantined') throw new GuestChannelFault(guestFaultedMessage);
-  if (metadata.installed !== 'present' || !status.available) throw new Error('Guest installation or native capability unavailable');
+  if (metadata.installed !== 'present' || !status.available || status.state === 'quarantined') throw new Error('Guest installation or native capability unavailable');
   const identity = lstatSync(temporaryRoot, { bigint: true });
   if (!identity.isDirectory() || identity.isSymbolicLink()) throw new Error("Guest temp must be an owned directory");
   const rootIdentity = native.rootIdentity(root);

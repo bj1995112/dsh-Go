@@ -8,6 +8,7 @@ import 'package:dsh_app/state/settings_state.dart';
 import 'package:dsh_app/state/mention_state.dart';
 import 'package:dsh_app/state/voice_state.dart';
 import 'package:dsh_app/ui/chat/chat_screen.dart';
+import 'package:dsh_app/ui/chat/composer.dart';
 import 'package:dsh_app/ui/chat/mention/mention_chip.dart';
 import 'package:dsh_app/ui/chat/mention/mention_picker.dart';
 import 'package:dsh_app/ui/chat/slash_palette.dart';
@@ -18,7 +19,6 @@ import 'package:dsh_client/dsh_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/composer_fakes.dart';
 import 'support/harness.dart';
@@ -91,7 +91,6 @@ Future<void> _settle(WidgetTester tester) async {
 TextEditingController _draft(WidgetTester tester) => tester.widget<TextField>(find.byType(TextField)).controller!;
 
 void main() {
-  setUp(() => SharedPreferences.setMockInitialValues({}));
   setUpAll(() async {
     await loadTestFonts();
     await WhaleSprites.load();
@@ -218,23 +217,6 @@ void main() {
     expect(find.byType(MentionPicker), findsNothing);
   });
 
-  testWidgets('Shift+Up extends the draft selection even with mention candidates open', (tester) async {
-    final setup = _Setup();
-    await setup.pump(tester);
-    await tester.tap(find.byType(TextField));
-    await _type(tester, 'first line\n@d');
-    expect(find.byType(MentionPicker), findsOneWidget);
-    final draft = _draft(tester);
-    final anchor = draft.selection.extentOffset;
-    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
-    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
-    await _settle(tester);
-    expect(draft.selection.baseOffset, anchor);
-    expect(draft.selection.extentOffset, lessThan(draft.text.indexOf('\n')));
-    expect(find.byType(MentionPicker), findsNothing);
-  });
-
   testWidgets('a new chat lists conversations from this phone', (tester) async {
     final now = DateTime.now();
     final setup = _Setup(
@@ -294,7 +276,7 @@ void main() {
       );
       await pumpFrames(tester, 4);
       await expectLater(
-        find.byType(ChatScreen),
+        find.byType(Composer),
         matchesGoldenFile('goldens/composer_mention_chips_${brightness.name}.png'),
       );
     });

@@ -500,8 +500,7 @@ void main() {
     (429, 'Slow down.', true, SocialFailure.rateLimited),
     (429, {'message': 'Slow down.'}, true, SocialFailure.rateLimited),
     (413, 'Request is too large.', false, SocialFailure.visitFailed),
-    (401, 'Unauthorized.', false, SocialFailure.modelRequestFailed),
-    (422, 'Invalid parameters.', false, SocialFailure.modelRequestFailed),
+    (401, 'Unauthorized.', false, SocialFailure.noModel),
     (503, 'Unavailable.', false, SocialFailure.offline),
   ]) {
     test('social ${draft ? "card" : "visit"} keeps Host HTTP $status (${body is String ? "text" : "JSON"})', () async {

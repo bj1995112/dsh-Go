@@ -10,12 +10,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/l10n.dart';
 import '../../state/connection_state.dart';
 import '../../state/features_state.dart';
-import '../chat/widgets/change_card.dart' show copyPath;
 import '../common/app_sheet.dart';
-import '../common/list_page_row.dart';
 import '../plugins/plugin_widgets.dart';
-import '../session/workspace_files.dart' show FilePreviewPage;
-import '../share_code/share_code_host.dart' show pickProfileShare;
+import '../common/list_page_row.dart';
 import '../shell/page_frame.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
@@ -26,53 +23,29 @@ import 'skill_use.dart';
 class SkillsPage extends ConsumerWidget {
   const SkillsPage({super.key, required this.sessionId});
 
-  /// Before a session exists, share the slash palette's workspace preview.
-  final String? sessionId;
+  /// Project skills depend on the conversation's directory.
+  final String sessionId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final connection = ref.watch(activeConnectionProvider).value;
-    final id = sessionId;
-    final skills = id == null
-        ? AsyncData<List<SkillInfo>?>(ref.watch(recentSkillsForNewChatProvider))
-        : ref.watch(skillsProvider(id));
+    final connected = ref.watch(activeConnectionProvider).value != null;
+    final skills = ref.watch(skillsProvider(sessionId));
     final list = skills.value;
     return AppPage.list(
       title: l10n.featuresSkills,
       subtitle: Text(l10n.featuresSkillsCallHint),
-      actions: [
-        if (connection != null && connection.isLocal && connection.hasDsh)
-          GlassIconButton(
-            icon: AppIcons.add,
-            tooltip: l10n.featuresSkillImport,
-            onPressed: () async {
-              await pickProfileShare(context, skillsOnly: true);
-              if (context.mounted && id != null && identical(ref.read(activeConnectionProvider).value, connection)) {
-                ref.invalidate(skillsProvider(id));
-              }
-            },
-          ),
-        if (connection?.hasDsh == true && id != null)
-          GlassIconButton(
-            icon: AppIcons.refresh,
-            tooltip: l10n.featuresSkillsRefresh,
-            onPressed: skills.isLoading ? null : () => ref.invalidate(skillsProvider(id)),
-          ),
-      ],
       children: [
-        if (connection == null || !connection.hasDsh)
-          const DshFeatureOffline()
-        else if (id != null && list == null && skills.hasError)
+        if (!connected)
+          const FeatureOffline()
+        else if (list == null && skills.hasError)
           FeatureMessage.error(
             title: l10n.featuresSkillsReadFailed,
             error: skills.error!,
-            onRetry: () => ref.invalidate(skillsProvider(id)),
+            onRetry: () => ref.invalidate(skillsProvider(sessionId)),
           )
         else if (list == null)
           const FeatureLoading()
-        else if (id == null && list.isEmpty)
-          FeatureMessage(icon: AppIcons.skill, title: l10n.activitySlashSkillsAfterCreate)
         else if (list.isEmpty)
           FeatureMessage(icon: AppIcons.skill, title: l10n.featuresSkillsEmpty, body: l10n.featuresSkillsEmptyHint)
         else ...[
@@ -81,81 +54,57 @@ class SkillsPage extends ConsumerWidget {
               for (final (i, skill) in list.indexed)
                 FadeSlideIn(
                   index: i,
-                  child: _SkillRow(skill: skill, onTap: () => _show(context, skill, connection.client)),
+                  child: _SkillRow(skill: skill, onTap: () => _show(context, skill)),
                 ),
             ],
           ),
-          FeatureNote(id == null ? l10n.chatRecentSkillsPreview : l10n.featuresSkillsSourceHint),
+          FeatureNote(l10n.featuresSkillsSourceHint),
         ],
       ],
     );
   }
 
-  Future<void> _show(BuildContext context, SkillInfo skill, DshClient client) => showAppSheet<void>(
+  Future<void> _show(BuildContext context, SkillInfo skill) => showAppSheet<void>(
     context,
-    isScrollControlled: true,
-    builder: (sheet) => Consumer(
-      builder: (sheet, ref, _) {
-        if (!identical(ref.watch(activeConnectionProvider).value?.client, client)) return const FeatureOffline();
-        final l10n = sheet.l10n;
-        final theme = Theme.of(sheet);
-        final colors = DshColors.of(sheet);
-        return SafeArea(
-          top: false,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SheetHeader('/${skill.name}'),
-              Flexible(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (skill.description.isNotEmpty)
-                        Text(skill.description, style: theme.textTheme.bodyMedium?.copyWith(height: 1.6)),
-                      if (skill.whenToUse case final usage? when usage.trim().isNotEmpty) ...[
-                        const SizedBox(height: 10),
-                        Text(
-                          l10n.featuresSkillUsage(usage.trim()),
-                          style: theme.textTheme.bodySmall?.copyWith(color: colors.textTertiary),
-                        ),
-                      ],
-                      if (skill.path case final path?) ...[
-                        const SizedBox(height: 10),
-                        Text(path, style: AppType.monoLabel(color: colors.textTertiary)),
-                        Wrap(
-                          spacing: 8,
-                          children: [
-                            if (sessionId case final id?)
-                              TextButton.icon(
-                                icon: const Icon(AppIcons.document, size: 16),
-                                label: Text(l10n.featuresSkillRead),
-                                onPressed: () =>
-                                    Navigator.of(sheet).push(FilePreviewPage.route(sessionId: id, path: path)),
-                              ),
-                            TextButton.icon(
-                              icon: const Icon(AppIcons.copy, size: 16),
-                              label: Text(l10n.activityDiffCopyPath),
-                              onPressed: () => copyPath(sheet, path),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
+    builder: (sheet) {
+      final theme = Theme.of(sheet);
+      final colors = DshColors.of(sheet);
+      return SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SheetHeader('/${skill.name}'),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (skill.description.isNotEmpty)
+                    Text(skill.description, style: theme.textTheme.bodyMedium?.copyWith(height: 1.6)),
+                  if (skill.whenToUse case final usage? when usage.trim().isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      context.l10n.featuresSkillUsage(usage.trim()),
+                      style: theme.textTheme.bodySmall?.copyWith(color: colors.textTertiary),
+                    ),
+                  ],
+                  if (skill.path case final path?) ...[
+                    const SizedBox(height: 10),
+                    Text(path, style: AppType.monoLabel(color: colors.textTertiary)),
+                  ],
+                ],
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(kSheetGutter, 16, kSheetGutter, 12),
-                child: SkillUseActions(skill: skill, sessionId: sessionId),
-              ),
-            ],
-          ),
-        );
-      },
-    ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(kSheetGutter, 16, kSheetGutter, 12),
+              child: SkillUseActions(skill: skill, sessionId: sessionId),
+            ),
+          ],
+        ),
+      );
+    },
   );
 }
 

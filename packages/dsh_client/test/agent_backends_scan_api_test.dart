@@ -80,7 +80,6 @@ void main() {
         },
       ],
     });
-    expect(full.installKind, 'claude-sdk');
     expect(full.effectiveStatus, 'needs-component');
     expect(full.isNeedsComponent, isTrue);
     expect(full.isReady, isFalse);
@@ -100,8 +99,6 @@ void main() {
         ('Debian', true, null));
 
     final roundtrip = AgentBackendInfo.fromJson(full.toSummaryJson());
-    expect(roundtrip.installKind, 'claude-sdk');
-    expect(roundtrip.installVersion, '0.3.346');
     expect(roundtrip.id, full.id);
     expect(roundtrip.status, full.status);
     expect(roundtrip.executablePath, full.executablePath);
@@ -145,7 +142,6 @@ void main() {
       'diagnostic': 'node not found',
     });
     expect(broken.isBroken, isTrue);
-    expect(broken.installKind, isNull);
     expect(broken.cliFound, isTrue);
 
     final checking = AgentBackendInfo.fromJson({

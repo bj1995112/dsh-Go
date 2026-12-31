@@ -21,7 +21,6 @@ import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 import 'run_info.dart';
 import 'step_detail_page.dart';
-import 'token_price_editor.dart';
 import 'usage_sheet.dart' show formatPercent, formatTokens;
 import 'widgets/live_clock.dart';
 import 'widgets/turn_failure_text.dart';
@@ -208,10 +207,7 @@ class _Header extends StatelessWidget {
         ? (l10n.commonInProgress, theme.colorScheme.primary)
         : switch (reason?.kind) {
             'aborted' => (l10n.commonStopped, dsh.textTertiary),
-            'error' => (
-              turnFailureText(reason?.error?.code, message: reason?.error?.message, status: reason?.error?.status),
-              dsh.danger,
-            ),
+            'error' => (turnFailureText(reason?.error?.code, message: reason?.error?.message), dsh.danger),
             'max-tokens' => (l10n.activityTraceOutputLimit, dsh.warning),
             'interrupted' => (l10n.activityTraceEngineRestarted, dsh.warning),
             'blocked' => (l10n.activityTraceBlocked, dsh.warning),
@@ -502,16 +498,7 @@ class SpanTile extends StatelessWidget {
     final duration = end.difference(span.start);
     final waiting = span.waiting;
     final failed = span.failed || (span.cutShort && span.kind == TraceKind.tool);
-    final elapsed = span.open ? formatClock(duration) : formatSpan(duration);
-    final speed = speedText(span.tokensPerSecond);
-    final timeText = speed == null ? elapsed : '$elapsed · $speed';
-    final timing = Text(
-      timeText,
-      textAlign: TextAlign.end,
-      style: AppType.tabular(
-        theme.textTheme.labelSmall!.copyWith(fontSize: 12, color: waiting ? dsh.warning : colors.onSurfaceVariant),
-      ),
-    );
+    final timeText = span.open ? formatClock(duration) : formatSpan(duration);
 
     final barColor = switch (span.kind) {
       TraceKind.model => colors.primary,
@@ -565,7 +552,15 @@ class SpanTile extends StatelessWidget {
                       const Spacer(),
                     const SizedBox(width: 8),
                     if (failed) ...[Icon(AppIcons.failed, size: 14, color: dsh.danger), const SizedBox(width: 2)],
-                    if (speed == null) timing else Expanded(flex: 2, child: timing),
+                    Text(
+                      timeText,
+                      style: AppType.tabular(
+                        theme.textTheme.labelSmall!.copyWith(
+                          fontSize: 12,
+                          color: waiting ? dsh.warning : colors.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 8),
@@ -597,7 +592,7 @@ class SpanTile extends StatelessWidget {
 
     return Semantics(
       button: onTap != null,
-      label: l10n.activityTraceSpanSemantics(label.title, label.detail, speed == null ? formatSpan(duration) : timeText),
+      label: l10n.activityTraceSpanSemantics(label.title, label.detail, formatSpan(duration)),
       excludeSemantics: true,
       onTap: onTap,
       child: InkWell(onTap: onTap, child: content),
@@ -923,21 +918,21 @@ class _Stack extends StatelessWidget {
 }
 
 /// 弹层底部:输入(含缓存)、缓存命中、输出、首字;单价已知时加估算花费。
-class TraceUsageFooter extends ConsumerWidget {
+class TraceUsageFooter extends StatelessWidget {
   const TraceUsageFooter({super.key, required this.trace, this.margin});
 
   final TurnTrace trace;
   final EdgeInsets? margin;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
     final dsh = DshColors.of(context);
     final usage = trace.usage;
     final hit = usage.cacheHitRate;
     final ttft = trace.ttft;
-    final cost = turnCostLabel(trace, price: watchTokenPrice(ref, trace));
+    final cost = turnCostLabel(trace);
     final stats = [
       (l10n.activityInput, usage.isEmpty ? '—' : formatTokens(usage.input)),
       (l10n.activityCacheHit, hit == null ? '—' : formatPercent(hit)),
@@ -986,7 +981,6 @@ class TraceUsageFooter extends ConsumerWidget {
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
           child: Text(
             [
-              ?turnSpeedLabel(trace),
               if (cost != null) l10n.activityTraceEstimatedCost(cost),
               if (usage.reasoning > 0) l10n.activityTraceReasoningTokens(formatTokens(usage.reasoning)),
               l10n.activityUsageInputIncludesCache,

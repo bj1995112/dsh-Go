@@ -7,7 +7,6 @@ TavernModelConfig _auxiliaryModelConfig(TavernModelConfig config) =>
       baseUrl: config.baseUrl,
       model: config.deepseek ? 'deepseek-flash' : config.model,
       deepseek: config.deepseek,
-      reasoningEffort: config.reasoningEffort,
       headers: config.headers,
     );
 
@@ -55,7 +54,7 @@ Map<String, Object?> _directorPersona(PersonaSelection selection, Map<String, Ob
 };
 
 Map<String, Object?> _directorSource(TavernEngine engine, String chatId, String? nodeId) {
-  final history = engine._store.inputHistoryTo(chatId, nodeId);
+  final history = engine._store.historyTo(chatId, nodeId);
   final visible = history.where((node) => !node.message.hidden && !_systemMessage(node)).toList();
   final group = engine._store.groupChat(chatId);
   final saved = nodeId == null && group == null
@@ -485,7 +484,7 @@ class _DirectorCoordinator {
   void afterTurn(_Turn turn) {
     if (_closed ||
         engine._closing ||
-        engine._storePaused ||
+        engine._capturingBackup ||
         turn.kind == _TurnKind.impersonate ||
         (turn.finishReason != 'stop' && turn.finishReason != 'tool_calls') ||
         turn.reply == null) {
@@ -1130,9 +1129,9 @@ class _DirectorCoordinator {
 
   Future<TavernDirectorSnapshot> read(String chatId) async {
     var chat = engine._store.chat(chatId);
-    _PanelSource? readSaved() {
+    Map<String, Object?>? readSaved() {
       try {
-        return _panelSource(engine, chat);
+        return engine._stateAt(chatId, chat.currentLeafId);
       } on StateError {
         // An unreadable ancestry is unknown history, never an empty carrier.
         return null;
@@ -1140,19 +1139,16 @@ class _DirectorCoordinator {
     }
 
     var observedState = readSaved();
-    var observedHistory = observedState == null ? null : _gameplayHistoricalConfig(engine, observedState.state);
+    var observedHistory = observedState == null ? null : _gameplayHistoricalConfig(engine, observedState);
     StoredCharacter? record;
     if (observedHistory?.referenced != true) {
-      final version = engine._store.displayVersion(chatId);
       record = await engine._record(chat.characterId);
       // A read may await IO while close has begun. Re-read the actual
       // selection; a newly adopted reference must not fall back to that card.
       engine._ensureOpen();
-      if (!identical(version, engine._store.displayVersion(chatId))) {
-        chat = engine._store.chat(chatId);
-        observedState = readSaved();
-      }
-      observedHistory = observedState == null ? null : _gameplayHistoricalConfig(engine, observedState.state);
+      chat = engine._store.chat(chatId);
+      observedState = readSaved();
+      observedHistory = observedState == null ? null : _gameplayHistoricalConfig(engine, observedState);
     }
     final saved = observedState;
     final historical = observedHistory;
@@ -1173,10 +1169,7 @@ class _DirectorCoordinator {
     }
     Map<String, Object?>? readSettings() {
       try {
-        final metadata = saved == null || saved.leaf == null
-            ? null
-            : engine._chatCodec.metadataForState(chat, saved.state);
-        return _personaSettings(engine._effectiveSettings(chat, metadata), selection);
+        return _personaSettings(engine._effectiveSettings(chat), selection);
       } catch (_) {
         // Metadata can require the current state chain. An unreadable chain
         // cannot be replaced by global/default settings or grant eligibility.
@@ -1255,13 +1248,13 @@ class _DirectorCoordinator {
         : historical != null && historical.referenced
         ? readSnapshot(
             'director_story_snapshot_unavailable',
-            (settings) => _storySnapshot(engine, saved, const {}, settings),
+            (settings) => _storySnapshot(engine, chat, const {}, settings),
           )
         : currentData == null
         ? null
         : readSnapshot(
             'director_story_snapshot_unavailable',
-            (settings) => _storySnapshot(engine, saved, _effectiveCard(currentData, settings), settings),
+            (settings) => _storySnapshot(engine, chat, _effectiveCard(currentData, settings), settings),
           );
     final eventRules = saved == null
         ? null
@@ -1269,25 +1262,21 @@ class _DirectorCoordinator {
         ? readSnapshot('director_event_snapshot_unavailable', (settings) {
             final config = historical.config;
             if (config != null) {
-              return _cardEventSnapshot(saved, const {}, settings, gameplay: config);
+              return _cardEventSnapshot(engine, chat, const {}, settings, gameplay: config);
             }
-            return _unresolvedGameplayEventSnapshot(
-              saved.leaf,
-              saved.state,
-              _readMap(saved.extra['dshgo']),
-              historical.issues,
-            );
+            final leaf = chat.currentLeafId;
+            final own = leaf == null ? <String, Object?>{} : _map(engine._store.node(chat.id, leaf).extra['dshgo']);
+            return _unresolvedGameplayEventSnapshot(leaf, saved, own, historical.issues);
           })
         : currentData == null
         ? null
         : readSnapshot(
             'director_event_snapshot_unavailable',
-            (settings) => _cardEventSnapshot(saved, _effectiveCard(currentData, settings), settings),
+            (settings) => _cardEventSnapshot(engine, chat, _effectiveCard(currentData, settings), settings),
           );
     return TavernDirectorSnapshot(
       chatId: chatId,
       automaticEnabled: saved != null && settings != null && _enabled(settings),
-      injectBeat: _map(settings?['director'])['injectBeat'] != false,
       pendingJobs: owned.length,
       running: queue.any((job) => job.running),
       latestSuccess: success,
@@ -1711,17 +1700,9 @@ List<WorldInfoBook> _directorBooks(
   return (books: books, inspection: inspection);
 }
 
-bool _offerDirectorBeat(_Turn turn, _DirectorPrepared prepared) {
-  if (!prepared.eligible || prepared.output!.beat.isEmpty) return false;
-  final options = _map(turn.settings['director']);
-  // Turning off automatic runs retires the last automatic beat. A manual
-  // request still works on its own unless this chat opts out of all beats.
-  return options['injectBeat'] != false && (options['enabled'] == true || prepared.stored.result['automatic'] != true);
-}
-
 List<PromptInjection> _directorInjections(_Turn turn) {
   final prepared = turn.directorPrepared;
-  if (prepared == null || !_offerDirectorBeat(turn, prepared)) {
+  if (prepared == null || !prepared.eligible || prepared.output!.beat.isEmpty) {
     return [];
   }
   return [
@@ -1803,7 +1784,7 @@ TavernTurnInspection? _directorAssemblyInspection(_Turn turn, PromptAssembly ass
       'runId': prepared.stored.id,
       'eligible': prepared.eligible,
       'issues': prepared.issues,
-      'beat': {'offered': _offerDirectorBeat(turn, prepared), 'finalSourceObserved': beatObserved},
+      'beat': {'offered': prepared.eligible && prepared.output!.beat.isNotEmpty, 'finalSourceObserved': beatObserved},
       'prefetch': references,
     },
   );

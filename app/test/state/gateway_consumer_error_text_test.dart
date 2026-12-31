@@ -67,7 +67,7 @@ void main() {
     const conflict = DshRemoteException('settings/conflict', 'synthetic-private-message');
     const credential = DshRemoteException('credential/rejected', 'synthetic-private-message');
     expect(describeProviderError(conflict), appL10n.stateProviderConflict);
-    expect(describeProviderError(credential), appL10n.stateCredentialWriteRejected);
+    expect(describeProviderError(credential), appL10n.stateCredentialFromEnvironment);
     expect(describeLoginError(conflict), appL10n.stateSubscriptionSignInFailed);
     expect(describeLoginError(credential), appL10n.stateSubscriptionSignInFailed);
   });

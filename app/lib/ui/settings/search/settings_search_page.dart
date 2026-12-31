@@ -12,21 +12,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../desktop/platform.dart';
 import '../../../l10n/l10n.dart';
 import '../../../performance/performance_state.dart';
-import '../../../runtime/runtime_bridge.dart' show RuntimePhase;
-import '../../../runtime/runtime_state.dart' show localRuntimeProvider;
 import '../../../state/android_features.dart';
 import '../../../state/ask_ai.dart' show askAiAvailableProvider;
 import '../../../state/engine_settings_state.dart';
 import '../../../state/hosts_state.dart';
-import '../../../state/live_activity_state.dart';
 import '../../../state/phone_state.dart';
 import '../../../state/plugin_config/plugin_config_state.dart';
 import '../../../state/plugins_state.dart';
-import '../../../state/recents_preview.dart';
 import '../../../state/sessions_state.dart';
-import '../../../state/settings_state.dart';
 import '../../../state/slim_mode_state.dart';
-import '../../../state/update_state.dart' show updateSourcesProvider;
 import '../../../state/workshop_dependencies.dart' show workshopOriginProvider;
 import '../../common/app_sheet.dart' show groupTitleStyle;
 import '../../common/ask_ai.dart';
@@ -48,40 +42,25 @@ import 'settings_search.dart';
 class RecentSearches extends Notifier<List<String>> {
   static const key = 'settings_search.recent';
   static const limit = 5;
-  late Future<void> _ready;
 
   @override
   List<String> build() {
-    _ready = _load();
+    unawaited(_load());
     return const [];
   }
 
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
     final stored = prefs.getStringList(key);
-    if (ref.mounted && stored != null && state.isEmpty) state = stored.take(limit).toList();
+    if (stored != null && state.isEmpty) state = stored.take(limit).toList();
   }
 
   Future<void> add(String query) async {
     final q = query.trim();
     if (q.isEmpty) return;
-    await _ready;
-    if (!ref.mounted) return;
-    await _save([q, ...state.where((s) => s != q)].take(limit).toList());
-  }
-
-  Future<void> remove(String query) => _save(state.where((q) => q != query).toList());
-
-  Future<void> clear() => _save(const []);
-
-  Future<void> _save(List<String> next) async {
-    state = next;
+    state = [q, ...state.where((s) => s != q)].take(limit).toList();
     final prefs = await SharedPreferences.getInstance();
-    if (next.isEmpty) {
-      await prefs.remove(key);
-    } else {
-      await prefs.setStringList(key, next);
-    }
+    await prefs.setStringList(key, state);
   }
 }
 
@@ -92,16 +71,10 @@ String? unavailableReason(WidgetRef ref, SpotCondition? condition, L10n l10n) {
   final met = switch (condition) {
     null => true,
     SpotCondition.localHost => ref.watch(activeHostProvider).isLocal,
-    SpotCondition.localEngineBundled => !ref.watch(localRuntimeProvider.select((s) => s.status.remoteOnly)),
-    SpotCondition.localEngineRunning =>
-      ref.watch(localRuntimeProvider.select((s) => s.status.phase == RuntimePhase.running && !s.status.remoteOnly)),
     SpotCondition.phoneControlOn => ref.watch(phoneProvider.select((s) => !s.loaded || s.status.enabled)),
-    SpotCondition.liveUpdates => ref.watch(liveSystemStatusProvider.select((s) => s.value?.canPromote != false)),
     SpotCondition.nativeUi => ref.watch(askAiAvailableProvider),
     SpotCondition.openChat => ref.watch(currentSessionProvider) != null,
-    SpotCondition.turnsFolded => ref.watch(settingsProvider.select((s) => s.foldCompletedTurns)),
     SpotCondition.workshopBuilt => ref.watch(workshopOriginProvider) != null,
-    SpotCondition.tavernShown => ref.watch(slimModeProvider.select((s) => s.shows(SlimFeature.tavern))),
     SpotCondition.petsShown => ref.watch(slimModeProvider.select((s) => s.shows(SlimFeature.pets))),
     SpotCondition.communityShown => ref.watch(slimModeProvider.select((s) => s.shows(SlimFeature.community))),
     SpotCondition.animationsOn =>
@@ -114,12 +87,9 @@ String? unavailableReason(WidgetRef ref, SpotCondition? condition, L10n l10n) {
 }
 
 class SettingsSearchPage extends ConsumerStatefulWidget {
-  const SettingsSearchPage({super.key, this.initialQuery = ''});
+  const SettingsSearchPage({super.key});
 
-  final String initialQuery;
-
-  static Route<void> route({String initialQuery = ''}) =>
-      MaterialPageRoute<void>(builder: (_) => SettingsSearchPage(initialQuery: initialQuery));
+  static Route<void> route() => MaterialPageRoute<void>(builder: (_) => const SettingsSearchPage());
 
   /// The few words offered before anything is typed.
   static List<String> suggestions(L10n l10n) => [
@@ -134,7 +104,7 @@ class SettingsSearchPage extends ConsumerStatefulWidget {
 }
 
 class _SettingsSearchPageState extends ConsumerState<SettingsSearchPage> {
-  late final _field = TextEditingController(text: widget.initialQuery);
+  final _field = TextEditingController();
   final _focus = FocusNode();
 
   @override
@@ -170,7 +140,6 @@ class _SettingsSearchPageState extends ConsumerState<SettingsSearchPage> {
     // Put away by 精简模式: its switches, where it comes back.
     final slim = ref.read(slimModeProvider);
     bool putAway(SpotCondition? condition) => switch (condition) {
-      SpotCondition.tavernShown => !slim.shows(SlimFeature.tavern),
       SpotCondition.petsShown => !slim.shows(SlimFeature.pets),
       SpotCondition.communityShown => !slim.shows(SlimFeature.community),
       _ => false,
@@ -290,22 +259,7 @@ class _SettingsSearchPageState extends ConsumerState<SettingsSearchPage> {
           title: l10n.searchRecent,
           children: [
             for (final q in recent)
-              ListPageRow(
-                icon: AppIcons.history,
-                title: q,
-                onTap: () => _fill(q),
-                trailing: IconButton(
-                  tooltip: l10n.commonDelete,
-                  icon: const Icon(AppIcons.close, size: 18),
-                  onPressed: () => ref.read(recentSearchesProvider.notifier).remove(q),
-                ),
-              ),
-            ListPageRow(
-              icon: AppIcons.clearAll,
-              title: l10n.searchClearHistory,
-              chevron: false,
-              onTap: () => ref.read(recentSearchesProvider.notifier).clear(),
-            ),
+              ListPageRow(icon: AppIcons.history, title: q, chevron: false, onTap: () => _fill(q)),
           ],
         ),
     ];
@@ -318,20 +272,13 @@ typedef _IndexKey = ({bool androidFeatures, bool desktop, String locale});
 /// Older plugin titles use AppLocale.current even when passed a locale.
 final _searchIndexProvider = Provider.autoDispose.family<SettingsSearchIndex, _IndexKey>(
   (ref, key) => SettingsSearchIndex(
-    spots: [
-      for (final spot in SettingsIndex.spots)
-        if ((spot != Spots.recentsPreview || ref.watch(recentsPreviewHiddenProvider).value != null) &&
-            (spot != Spots.updateSource || ref.watch(updateSourcesProvider).canChooseSource))
-          spot,
-      ...ref.watch(_pluginSpotsProvider),
-    ],
+    spots: [...SettingsIndex.spots, ...ref.watch(_pluginSpotsProvider)],
     features: ref.watch(featureSectionsProvider),
     active: AppLocale.lookup(Locale(key.locale.split(RegExp(r'[-_]')).first)),
     zh: lookupL10n(AppLocale.zhCN),
     en: lookupL10n(AppLocale.en),
     androidFeatures: key.androidFeatures,
     ios: !key.desktop && ref.watch(operatingSystemProvider) == 'ios',
-    harmony: !key.desktop && !key.androidFeatures && ref.watch(operatingSystemProvider) == 'ohos',
     desktop: key.desktop,
   ),
 );

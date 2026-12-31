@@ -17,9 +17,6 @@
 import { PeerBodies } from './peer-bodies.js';
 
 const LOST = 30 * 60_000;
-// A phone can join the mesh before it publishes its directory. As in HiveWatch,
-// give it time to start, but stop asking pure relays for a directory.
-const DIRECTORY_RETRY = [2_000, 5_000, 10_000];
 
 const split = address => { const at = address.lastIndexOf('@'); return [address.slice(0, at), address.slice(at + 1)]; };
 
@@ -43,10 +40,11 @@ export class Neighbours {
   }
 
   dispose() {
-    this.#node.onNodes = () => {};
-    for (const entry of this.#seen.values()) this.#stop(entry);
+    for (const entry of this.#seen.values()) {
+      clearTimeout(entry.timer);
+      for (const done of entry.receipts.values()) done('unknown');
+    }
     this.#seen.clear();
-    this.#hosts.clear();
     this.bodies.dispose();
   }
 
@@ -57,33 +55,17 @@ export class Neighbours {
       if (id === this.#node.id || this.#seen.has(id)) continue;
       const entry = { node: id, reached: false, pending: new Map(), queues: new Map(), receipts: new Map() };
       this.#seen.set(id, entry);
+      entry.feed = this.#node.subscribe(`${id}/hive`, {}, entries => this.#told(entry, entries), { onGone: () => { entry.feed = undefined; } });
       this.#rooms.look?.({ discover: true });
     }
     for (const entry of this.#seen.values()) {
       const reached = this.#node.reaches(entry.node);
-      const boot = cards.get(entry.node)?.boot;
-      if (reached === entry.reached && (!reached || entry.boot === boot)) continue;
+      if (reached === entry.reached) continue;
       entry.reached = reached;
-      entry.boot = boot;
       clearTimeout(entry.timer);
       if (!reached) entry.timer = setTimeout(() => this.#forget(entry), LOST).unref?.();
-      else if (!entry.feed) this.#watch(entry);
       if (entry.host) queueMicrotask(() => this.#rooms.reachChanged(entry.host, reached));
     }
-  }
-
-  #watch(entry, attempt = 0) {
-    let gone = false;
-    const feed = this.#node.subscribe(`${entry.node}/hive`, {}, entries => this.#told(entry, entries), {
-      onGone: () => {
-        gone = true;
-        entry.feed = undefined;
-        const delay = DIRECTORY_RETRY[attempt];
-        if (delay) entry.timer = setTimeout(() => this.#watch(entry, attempt + 1), delay).unref();
-      },
-    });
-    // A local link can reply synchronously inside subscribe().
-    if (!gone) entry.feed = feed;
   }
 
   #told(entry, entries) {
@@ -105,16 +87,12 @@ export class Neighbours {
     }
   }
 
-  #stop(entry) {
+  /** It is away for good, or back as another node: what was asked there is lost. */
+  #forget(entry) {
     clearTimeout(entry.timer);
     for (const done of entry.receipts.values()) done('unknown');
     entry.feed?.close();
     entry.inbox?.close();
-  }
-
-  /** It is away for good, or back as another node: what was asked there is lost. */
-  #forget(entry) {
-    this.#stop(entry);
     this.#rooms.nodeGone?.(entry.node);
     this.bodies.forget(entry.node);
     // The same boot must never send a position twice, even after a long absence.

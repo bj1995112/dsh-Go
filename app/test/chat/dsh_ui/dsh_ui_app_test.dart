@@ -158,15 +158,6 @@ Widget scoped(Widget child, {List<String>? sent, DshUiState state = DshUiState.l
   child: child,
 );
 
-bool takesVerticalDrags(WidgetTester tester) {
-  // PlatformView compares Factory.type sets when deciding whether to update.
-  final factories = tester.widget<WebViewWidget>(find.byType(WebViewWidget)).platform.params.gestureRecognizers;
-  final types = factories.map((factory) => factory.type).toSet();
-  expect(types, hasLength(factories.length));
-  expect(types, contains(HorizontalDragGestureRecognizer));
-  return types.contains(VerticalDragGestureRecognizer);
-}
-
 void main() {
   setUpAll(loadTestFonts);
   tearDown(() => debugDshAppWebView = null);
@@ -762,39 +753,6 @@ void main() {
         expect(second, isTrue);
       });
 
-      for (final (label, source, owns) in [
-        ('math plot', '<canvas data-dsh-gesture-owner="math-plot"></canvas>', true),
-        ('drawing app', "<main data-dsh-gesture-owner='canvas'></main>", true),
-        ('plain canvas', '<canvas></canvas>', false),
-        ('example in a comment', '<!-- <canvas data-dsh-gesture-owner="math-plot"> --><p>Text</p>', false),
-      ]) {
-        testWidgets('a short inline app only takes vertical drags by declaration ($label)', (tester) async {
-          usePhoneView(tester);
-          await tester.pumpWidget(page(scoped(DshUiAppBlock(source: source))));
-          await tester.pump();
-          await tester.pump();
-          web.apps.single
-            ..say('h', 300)
-            ..say('p', 1);
-          await settle(tester);
-          expect(tester.getSize(find.byKey(fakeWebViewKey)).height, 300);
-          expect(takesVerticalDrags(tester), owns);
-        });
-      }
-
-      testWidgets('the canvas declaration in a plain HTML preview leaves vertical drags to chat', (tester) async {
-        usePhoneView(tester);
-        final source = snake.replaceFirst('<canvas', '<canvas data-dsh-gesture-owner="math-plot"');
-        await tester.pumpWidget(page(scoped(HtmlFenceBlock(code: source, closed: true))));
-        await tester.pump();
-        await tester.pump();
-        web.apps.single
-          ..say('h', 300)
-          ..say('p', 1);
-        await settle(tester);
-        expect(takesVerticalDrags(tester), isFalse);
-      });
-
       testWidgets('a page that outgrows the card takes vertical drags, and gives them back', (tester) async {
         usePhoneView(tester);
         await tester.pumpWidget(page(scoped(const DshUiAppBlock(source: snake))));
@@ -804,14 +762,21 @@ void main() {
           ..say('h', 480)
           ..say('p', 1);
         await settle(tester);
-        expect(takesVerticalDrags(tester), isFalse);
+        bool vertical() =>
+            tester.widget<WebViewWidget>(find.byType(WebViewWidget)).platform.params.gestureRecognizers.any((f) {
+              // Factory.type is the declared type: build one to see.
+              final recognizer = f.constructor();
+              recognizer.dispose();
+              return recognizer is VerticalDragGestureRecognizer;
+            });
+        expect(vertical(), isFalse);
         app.say('h', 540);
         await settle(tester);
         expect(tester.getSize(find.byKey(fakeWebViewKey)).height, DshAppLimits.maxHeight);
-        expect(takesVerticalDrags(tester), isTrue);
+        expect(vertical(), isTrue);
         app.say('h', 300);
         await settle(tester);
-        expect(takesVerticalDrags(tester), isFalse);
+        expect(vertical(), isFalse);
       });
 
       testWidgets('outside a chat message it runs only on a tap', (tester) async {
@@ -1029,7 +994,14 @@ void main() {
         await settle(tester);
         expect(find.byType(DshAppGhost), findsNothing);
         expect(tester.getSize(find.byKey(fakeWebViewKey)).height, DshAppLimits.maxHeight);
-        expect(takesVerticalDrags(tester), isTrue);
+        expect(
+          tester.widget<WebViewWidget>(find.byType(WebViewWidget)).platform.params.gestureRecognizers.any((f) {
+            final recognizer = f.constructor();
+            recognizer.dispose();
+            return recognizer is VerticalDragGestureRecognizer;
+          }),
+          isTrue,
+        );
         expect(find.textContaining('个错误'), findsNothing);
       });
 

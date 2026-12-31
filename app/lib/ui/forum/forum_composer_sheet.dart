@@ -14,10 +14,8 @@ import '../../forum/discourse_client.dart';
 import '../../forum/forum_models.dart';
 import '../../forum/forum_share.dart';
 import '../../forum/forum_state.dart';
-import '../../share_code/image_shrink.dart';
 import '../common/app_sheet.dart';
 import '../common/capsule_chip.dart';
-import '../common/gallery_retry.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
 
@@ -98,17 +96,6 @@ final forumImagePickerProvider = Provider<Future<ForumPickedImage?> Function()>(
   };
 });
 
-final forumImageDocumentProvider = Provider<Future<ForumPickedImage?> Function()>((ref) {
-  return () async {
-    final file = await pickImageDocument();
-    if (file == null) return null;
-    // A document may include location metadata. Upload only the selected picture.
-    final image = await shrinkImage(await file.readAsBytes(), maxSide: 2048, keepOriginal: false);
-    if (image == null) throw const FormatException();
-    return (bytes: image.bytes, name: image.mediaType == 'image/png' ? 'image.png' : 'image.jpg');
-  };
-});
-
 /// Opens the composer; returns what was posted (null when closed unsent).
 Future<ForumPostResult?> showForumComposer(BuildContext context, ForumComposeTarget target) =>
     showAppSheet<ForumPostResult>(context, heightFactor: 0.92, builder: (_) => ForumComposerSheet(target: target));
@@ -183,46 +170,26 @@ class _ForumComposerSheetState extends ConsumerState<ForumComposerSheet> {
     );
   }
 
-  Future<ForumPickedImage?> _pickImage(bool Function() current) async {
-    try {
-      return await pickGalleryOrFile(
-        context,
-        gallery: ref.read(forumImagePickerProvider),
-        files: ref.read(forumImageDocumentProvider),
-        current: current,
-      );
-    } on Exception {
-      if (current()) _say(context.l10n.chatReadImageFailed, error: true);
-      return null;
-    }
-  }
-
   Future<void> _attachImage() async {
-    final l10n = context.l10n;
-    final api = ref.read(forumApiProvider);
-    bool current() => mounted && identical(api, ref.read(forumApiProvider));
+    final picked = await ref.read(forumImagePickerProvider)();
+    if (picked == null || !mounted) return;
     setState(() {
       _uploading = true;
-      _notice = null;
+      _notice = context.l10n.remoteForumUploadingImage;
+      _noticeIsError = false;
     });
     try {
-      final picked = await _pickImage(current);
-      if (picked == null || !current()) return;
-      _say(l10n.remoteForumUploadingImage);
-      final upload = await api.upload(picked.bytes, picked.name);
-      if (!current()) return;
+      final upload = await ref.read(forumApiProvider).upload(picked.bytes, picked.name);
+      if (!mounted) return;
       _insertBlock(upload.markdown);
-      _notice = null;
+      setState(() {
+        _uploading = false;
+        _notice = null;
+      });
     } on ForumException catch (e) {
-      if (!current()) return;
-      _say(e.kind == ForumErrorKind.rejected ? e.message : l10n.remoteForumErrUploadImage, error: true);
-    } finally {
-      if (mounted) {
-        setState(() {
-          _uploading = false;
-          if (!current()) _notice = null;
-        });
-      }
+      if (!mounted) return;
+      setState(() => _uploading = false);
+      _say(e.kind == ForumErrorKind.rejected ? e.message : context.l10n.remoteForumErrUploadImage, error: true);
     }
   }
 
@@ -456,7 +423,7 @@ class ForumComposerToolbar extends StatelessWidget {
                 shape: const CircleBorder(),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
-                  onTap: sending || uploading ? null : onImage,
+                  onTap: uploading ? null : onImage,
                   child: Icon(AppIcons.addImage, size: 20, color: scheme.onSurfaceVariant),
                 ),
               ),

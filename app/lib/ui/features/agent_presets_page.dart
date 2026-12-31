@@ -14,7 +14,6 @@ import '../../feel/feel.dart';
 import '../../l10n/l10n.dart';
 import '../../state/connection_state.dart';
 import '../../state/features_state.dart';
-import '../../state/new_chat_modes.dart';
 import '../../state/preset_editor_state.dart';
 import '../common/app_dialog.dart';
 import '../common/app_sheet.dart';
@@ -40,11 +39,7 @@ class AgentPresetsPage extends ConsumerWidget {
     if (client == null) return;
     try {
       await client.setDefaultAgentPreset(preset.id);
-      messenger?.showBriefNotice(
-        hiddenNewChatPresets.contains(preset.id)
-            ? l10n.featuresPresetHostDefaultSet
-            : l10n.featuresPresetDefaultSet(agentPresetName(preset)),
-      );
+      messenger?.showBriefNotice(l10n.featuresPresetDefaultSet(agentPresetName(preset)));
     } catch (e) {
       messenger?.showSnackBar(SnackBar(content: Text(featureErrorText(l10n.featuresPresetDefaultFailed, e))));
     } finally {
@@ -98,11 +93,6 @@ class AgentPresetsPage extends ConsumerWidget {
     final client = ref.read(activeConnectionProvider).value?.client;
     final creator = creatorAvailable(ref.read(agentPresetsProvider).value);
     final custom = !builtInAgentPresets.contains(preset.id);
-    final hostOnly = hiddenNewChatPresets.contains(preset.id);
-    final l10n = context.l10n;
-    final defaultAction = hostOnly
-        ? (preset.isDefault ? l10n.featuresHostDefault : l10n.featuresPresetSetHostDefault)
-        : (preset.isDefault ? l10n.featuresPresetAlreadyDefault : l10n.featuresPresetSetDefault);
     final action = await showAppSheet<(String, PluginBundle?)>(
       context,
       builder: (sheet) => SafeArea(
@@ -134,9 +124,9 @@ class AgentPresetsPage extends ConsumerWidget {
                       children: [
                         ListPageRow(
                           icon: preset.isDefault ? AppIcons.isDefault : AppIcons.setDefault,
-                          title: defaultAction,
-                          subtitle: hostOnly ? l10n.featuresPresetHostOnlyHint : null,
-                          subtitleMaxLines: 6,
+                          title: preset.isDefault
+                              ? context.l10n.featuresPresetAlreadyDefault
+                              : context.l10n.featuresPresetSetDefault,
                           chevron: false,
                           onTap: preset.isDefault || preset.broken != null
                               ? null
@@ -219,10 +209,9 @@ class AgentPresetsPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
-    final connected = ref.watch(activeConnectionProvider).value?.hasDsh == true;
+    final connected = ref.watch(activeConnectionProvider).value != null;
     final presets = ref.watch(agentPresetsProvider);
     final list = presets.value;
-    final chatDefault = defaultPreset(newChatPresets(list));
     return AppPage.list(
       title: l10n.featuresAgentPresets,
       subtitle: Text(l10n.featuresAgentPresetsSubtitle),
@@ -237,7 +226,7 @@ class AgentPresetsPage extends ConsumerWidget {
       ],
       children: [
         if (!connected)
-          const DshFeatureOffline()
+          const FeatureOffline()
         else if (list == null && presets.hasError)
           FeatureMessage.error(
             title: l10n.featuresPresetsReadFailed,
@@ -263,10 +252,8 @@ class AgentPresetsPage extends ConsumerWidget {
                     title: agentPresetName(preset),
                     badge: preset.broken != null
                         ? PluginBadge(l10n.featuresLoadFailed, tone: PluginBadgeTone.danger)
-                        : preset.id == chatDefault?.id
-                        ? PluginBadge(l10n.featuresNewChatDefault, tone: PluginBadgeTone.official)
                         : preset.isDefault
-                        ? PluginBadge(l10n.featuresHostDefault, tone: PluginBadgeTone.official)
+                        ? PluginBadge(l10n.featuresNewChatDefault, tone: PluginBadgeTone.official)
                         : null,
                     subtitle: agentPresetDescription(preset),
                     subtitleMaxLines: 2,

@@ -26,8 +26,6 @@ import '../diagnostics/secret_mask.dart';
 import '../feel/feel.dart';
 import '../l10n/host_text.dart';
 import '../l10n/l10n.dart';
-import '../l10n/phone_tools.dart';
-import '../l10n/question_text.dart';
 import '../media/media_format.dart' show chatTitleShown;
 import '../state/hosts_state.dart';
 import '../state/turn_failure_text.dart';
@@ -209,7 +207,7 @@ class TurnOutcome {
         // The chat's short line for the code; the model's own message stays out of notifications.
         final code = reason.error?.code;
         if (code == 'MISSING_CREDENTIAL') return appL10n.stateAlertMissingKey;
-        final text = turnFailureText(code, message: reason.error?.message, status: reason.error?.status);
+        final text = turnFailureText(code, message: reason.error?.message);
         return text == turnFailureText(null) ? appL10n.stateAlertTurnFailed : appL10n.stateAlertErrorDetail(text);
     }
   }
@@ -258,14 +256,13 @@ String? _clipSnippet(String? flat, int max) {
 
 /// The approval line, with the same verbs as the approval card.
 String approvalText(ApprovalRequest request) {
-  final phoneLabel = phoneMcpLabel(request.toolName);
   final action = switch (request.toolName) {
     'bash' || 'pwsh' => appL10n.stateRunCommand,
     'write' => appL10n.stateWriteFile,
     'edit' || 'str_replace_editor' => appL10n.stateEditFile,
     'web_fetch' => appL10n.stateOpenPage,
     'web_search' => appL10n.stateWebSearch,
-    final name => appL10n.stateAlertUseTool(phoneLabel == null ? name : '$phoneLabel · $name'),
+    final name => appL10n.stateAlertUseTool(name),
   };
   final reason = snippet(
     localizedHostText(request.displayReason, locale: AppLocale.current.toLanguageTag(), fallback: request.reason),
@@ -296,7 +293,7 @@ String approvalText(ApprovalRequest request) {
 }
 
 String questionText(UserQuestionRequest request) {
-  final first = snippet(request.questions.firstOrNull?.promptText(appL10n), max: 90);
+  final first = request.questions.isEmpty ? null : snippet(request.questions.first.question, max: 90);
   if (first == null) return appL10n.stateAlertQuestion;
   return request.questions.length > 1
       ? appL10n.stateAlertQuestions(first, request.questions.length)
@@ -533,8 +530,9 @@ class HostAlertTracker {
   final void Function(HostRef host, String sessionId, String key) onWithdraw;
   final void Function(HostRef host, String sessionId) onSessionGone;
 
-  /// This device has taken responsibility for this specific approval.
-  final bool Function(ApprovalRequest request)? skipApproval;
+  /// True when this device answers [sessionId]'s approvals by itself
+  /// (「本对话都允许」): no alert for those.
+  final bool Function(String sessionId)? skipApproval;
 
   /// A still-pending request redelivered on a new connection needs a fresh
   /// native card identity, without duplicating ordinary chat alerts.
@@ -583,7 +581,6 @@ class HostAlertTracker {
   /// Pre-existing external cold sessions discovered at initial seed that have
   /// not yet had their baseline `lastTurn` seq recorded in [_turnsSeen].
   final Set<String> _unseededHistoricalExternal = {};
-  final Set<String> _externalRotation = {};
   final Set<String> _awaitingTurn = {};
   final Map<Timer, Completer<bool>> _retryTimers = {};
   final Map<String, MuxGeneration> _companionRunning = {};
@@ -704,7 +701,6 @@ class HostAlertTracker {
       case HostReadyEvent():
         _cancelRetryTimers();
         _generation++;
-        _externalRotation.clear();
         _companionRunning.clear();
         _readyProvenance = provenance;
         _requestScopes.clear();
@@ -778,7 +774,6 @@ class HostAlertTracker {
         _running.remove(sessionId);
         _lastUpdatedAt.remove(sessionId);
         _unseededHistoricalExternal.remove(sessionId);
-        _externalRotation.remove(sessionId);
         _awaitingTurn.remove(sessionId);
         _companionRunning.remove(sessionId);
         _statusRevision[sessionId] = ++_revision;
@@ -833,7 +828,7 @@ class HostAlertTracker {
       if (announceDelay > Duration.zero) await Future<void>.delayed(announceDelay);
       final root = await _rootOf(agentId);
       if (!current()) return;
-      if (approval != null && (skipApproval?.call(approval) ?? false)) return;
+      if (kind == AlertKind.approval && (skipApproval?.call(agentId) ?? false)) return;
       _requests[eventId] = root;
       // Buttons only when the notification can say exactly what gets approved.
       ({String text, String fullText})? preview;
@@ -856,7 +851,7 @@ class HostAlertTracker {
       List<String>? choices;
       if (question != null) {
         _questions[eventId] = question;
-        final first = question.questions.firstOrNull?.promptText(appL10n);
+        final first = question.questions.firstOrNull?.question;
         petText = snippet(first, max: petApprovalMax);
         // Choices only under a question that shows whole.
         if (petText != null && petText == snippet(first, max: 1 << 20)) choices = petChoices(question);
@@ -959,26 +954,6 @@ class HostAlertTracker {
   static bool _isExternalCold(SessionSummary s) =>
       !s.agentAvailable && s.projectionsKind == null && s.projections.asOfSeq < 0 && s.raw['projections'] == null;
 
-  // A desktop session's updatedAt can stay frozen even across multiple turns.
-  // Keep the hottest four on every poll and rotate the last slot by session ID,
-  // so refreshed summaries or changes in rank don't restart the sweep.
-  Iterable<String> _externalProbes(List<SessionSummary> newestFirst) {
-    if (newestFirst.length <= _maxExternalProbes) {
-      _externalRotation.clear();
-      return newestFirst.map((s) => s.sessionId);
-    }
-    const hot = _maxExternalProbes - 1;
-    final older = {for (final s in newestFirst.skip(hot)) s.sessionId};
-    _externalRotation
-      ..retainAll(older)
-      ..addAll(older);
-    final next = _externalRotation.first;
-    _externalRotation
-      ..remove(next)
-      ..add(next);
-    return [for (final s in newestFirst.take(hot)) s.sessionId, next];
-  }
-
   /// Refreshes the session list; turns that ended while we were disconnected
   /// (running before, idle now) or completed in an external DSH process alert
   /// like a live falling edge.
@@ -1011,16 +986,14 @@ class HostAlertTracker {
         final prevUpdatedAt = _lastUpdatedAt[s.sessionId];
         _lastUpdatedAt[s.sessionId] = s.updatedAt;
         _sessions[s.sessionId] = _alertSession(s);
-        final external = !s.running && !s.isSubagent && !s.blank && _isExternalCold(s);
-        if (external) externalCold.add(s);
+        if (!s.running && !s.isSubagent && !s.blank && _isExternalCold(s)) {
+          externalCold.add(s);
+        }
         final updatedWhileAway =
             !seedOnly &&
             !s.running &&
             !s.isSubagent &&
             !s.blank &&
-            // External timestamps are only a ranking hint. Probe those rows
-            // within the same budget even when a list refresh touches all of them.
-            !external &&
             (prevUpdatedAt != null ? s.updatedAt.isAfter(prevUpdatedAt) : _seeded);
         final awaiting = !seedOnly && !s.running && _awaitingTurn.remove(s.sessionId);
         final becameMissed =
@@ -1031,7 +1004,6 @@ class HostAlertTracker {
                 awaiting ||
                 updatedWhileAway);
         if (becameMissed) {
-          _unseededHistoricalExternal.remove(s.sessionId);
           missed.add(s.sessionId);
         }
         final runningChanged = _running[s.sessionId] != s.running;
@@ -1052,14 +1024,15 @@ class HostAlertTracker {
           _unseededHistoricalExternal.add(s.sessionId);
         }
       }
+      final probedExternal = [for (final s in externalCold.take(_maxExternalProbes)) s.sessionId];
       final toSeed = <String>[];
-      for (final id in _externalProbes(externalCold)) {
-        if (missed.contains(id)) continue;
-        if (seedExternal || _unseededHistoricalExternal.contains(id)) {
+      for (final id in probedExternal) {
+        if (missed.contains(id)) {
+          _unseededHistoricalExternal.remove(id);
+        } else if (seedExternal || _unseededHistoricalExternal.contains(id)) {
           toSeed.add(id);
-        } else {
-          missed.add(id);
-          if (periodic) _statusRevision[id] = ++_revision;
+        } else if (missed.add(id) && periodic) {
+          _statusRevision[id] = ++_revision;
         }
       }
       for (final id in missed) {

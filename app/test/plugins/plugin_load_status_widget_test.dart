@@ -143,14 +143,10 @@ void main() {
     );
     await tester.pumpAndSettle();
     final ask = tester.getRect(find.byTooltip('问 AI'));
-    final settings = tester.getRect(find.byTooltip('插件设置'));
     final refresh = tester.getRect(find.byTooltip('刷新'));
-    expect(settings.size, ask.size);
-    expect(settings.top, ask.top);
-    expect(refresh.size, ask.size);
-    expect(refresh.top, ask.top);
-    expect(settings.left - ask.right, 8);
-    expect(refresh.left - settings.right, 8);
+    expect(ask.size, refresh.size);
+    expect(ask.top, refresh.top);
+    expect(refresh.left - ask.right, 8, reason: 'the bar spaces its keys 8 apart');
     await tester.tap(find.byTooltip('问 AI'));
     await tester.pumpAndSettle();
     final c = ProviderScope.containerOf(tester.element(find.byType(MaterialApp)));

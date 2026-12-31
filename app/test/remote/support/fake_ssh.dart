@@ -14,7 +14,6 @@ class FakeRemote {
   int port = 40100;
   String token = 'tok-0';
   bool sameCommand = true;
-  Completer<void>? pendingStop;
   bool hasLaunchLine = true;
 
   /// What `dsh` does when started.
@@ -38,19 +37,13 @@ class FakeRemote {
         '',
       );
     }
-    if (script.contains('DSHAPP stopped')) {
-      final current = pid;
-      if (current == null || !script.contains('"$current" ] &&')) return const RemoteExecResult(1, '', '');
-      killServer();
-      return RemoteExecResult(0, 'DSHAPP stopped $current\n', '');
-    }
     if (script.contains('DSHAPP alive')) {
       final alive = pid;
       return RemoteExecResult(
         0,
         alive == null
             ? 'DSHAPP home /home/me\n'
-            : 'DSHAPP home /home/me\nDSHAPP alive $alive\nDSHAPP managed\n'
+            : 'DSHAPP home /home/me\nDSHAPP alive $alive\n'
                   '${sameCommand ? 'DSHAPP samecmd\n' : ''}'
                   '${hasLaunchLine ? 'DSHAPP url dsh web: http://127.0.0.1:$port/?token=$token\n' : ''}',
         '',
@@ -88,24 +81,13 @@ class FakeChannel implements TunnelChannel {
   }
 }
 
-class FakeTransport implements SshTokenFileTransport {
+class FakeTransport implements SshTransport {
   FakeTransport(this.remote, {this.pingOk = true});
 
   final FakeRemote remote;
   bool pingOk;
-  Completer<void>? pendingPing;
-  int pingCount = 0;
-  Completer<TunnelChannel>? nextTunnel;
   final _done = Completer<void>();
   final List<String> scripts = [];
-  final List<String> tokenFiles = [];
-
-  @override
-  Future<String> readTokenFile(String path) async {
-    tokenFiles.add(path);
-    return remote.token;
-  }
-
   final List<(String, int)> tunnels = [];
 
   /// Simulates the network dropping the connection.
@@ -117,17 +99,12 @@ class FakeTransport implements SshTokenFileTransport {
   Future<RemoteExecResult> run(String script, {Duration timeout = const Duration(seconds: 30)}) async {
     if (_done.isCompleted) throw const HostLinkError(HostLinkErrorKind.unreachable, 'closed', retryable: true);
     scripts.add(script);
-    if (script.contains('DSHAPP stopped') && remote.pendingStop != null) await remote.pendingStop!.future;
     return remote.run(script);
   }
 
   @override
   Future<TunnelChannel> openTunnel(String host, int port) async {
     tunnels.add((host, port));
-    if (nextTunnel case final pending?) {
-      nextTunnel = null;
-      return pending.future;
-    }
     if (remote.tunnelErrors.isNotEmpty) throw remote.tunnelErrors.removeAt(0);
     if (remote.pid == null || port != remote.port) throw const TunnelRefused();
     return FakeChannel(echo: true);
@@ -135,8 +112,6 @@ class FakeTransport implements SshTokenFileTransport {
 
   @override
   Future<void> ping({Duration timeout = const Duration(seconds: 10)}) async {
-    pingCount++;
-    if (pendingPing case final ping?) await ping.future;
     if (!pingOk || _done.isCompleted) throw TimeoutException('ping');
   }
 

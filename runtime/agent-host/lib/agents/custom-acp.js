@@ -14,8 +14,7 @@ function agentSpec(raw) {
     || !Array.isArray(raw.args) || !raw.args.every(text)) {
     throw new AgentError('bad-request', 'an agent needs a label, a command and an array of arguments');
   }
-  return { label: raw.label.slice(0, 128), command: raw.command, args: [...raw.args],
-    ...(raw.hostMcp === false ? { hostMcp: false } : {}) };
+  return { label: raw.label.slice(0, 128), command: raw.command, args: [...raw.args] };
 }
 
 export class CustomAcpAgents {

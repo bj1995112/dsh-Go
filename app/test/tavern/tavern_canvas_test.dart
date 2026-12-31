@@ -56,7 +56,6 @@ class _Canvas {
   Future<void> Function()? onOlder;
   TavernCanvasCalls? calls;
   double topInset = 0;
-  String? jumpTarget;
   var builds = 0;
 }
 
@@ -187,10 +186,9 @@ Future<(PreviewTavern, String, _Canvas)> _chat(
       overrides: [
         tavernProvider.overrideWith((ref) => tavern),
         ...overrides,
-        tavernCanvasBuilderProvider.overrideWithValue(({required entries, required streaming, required onMenu, double topInset = 0, jumpTarget, onOlder, calls}) {
+        tavernCanvasBuilderProvider.overrideWithValue(({required entries, required streaming, required onMenu, double topInset = 0, onOlder, calls}) {
           canvas
             ..topInset = topInset
-            ..jumpTarget = jumpTarget
             ..entries = entries
             ..streaming = streaming
             ..onMenu = onMenu
@@ -721,7 +719,6 @@ void main() {
     expect(canvas.entries, hasLength(120));
     expect(canvas.entries.map((e) => e.nodeId), contains(hit));
 
-    expect(canvas.jumpTarget, hit);
     cursor.completeError(Exception('cursor read failed'));
     await pending;
     await tester.pump();

@@ -11,20 +11,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n/l10n.dart';
 import 'chat_state.dart';
-import 'connection_state.dart' show HostConnection, activeConnectionProvider;
+import 'connection_state.dart' show activeConnectionProvider;
 import 'timeline_state.dart';
 
 /// Whether the Timeline can be changed over this connection (a direct HTTP
 /// Host; not a remote tunnel).
 final timelineEditableProvider = Provider<bool>(
-  (ref) => ref.watch(activeConnectionProvider.select((c) => _editable(c) != null)),
+  (ref) => ref.watch(activeConnectionProvider.select((c) => c.value?.client.canEditTimeline ?? false)),
 );
-
-DshClient? _editable(AsyncValue<HostConnection?> connection) {
-  if (connection.isLoading || connection.hasError) return null;
-  final host = connection.value;
-  return host != null && host.hasDsh && host.client.canEditTimeline ? host.client : null;
-}
 
 /// How a pause, resume or note went.
 enum TimelineSent {
@@ -39,21 +33,20 @@ enum TimelineSent {
 }
 
 class TimelineEditor {
-  TimelineEditor(this.ref, this.sessionId) : _owner = _editable(ref.read(activeConnectionProvider));
+  TimelineEditor(this.ref, this.sessionId);
 
   final WidgetRef ref;
   final String sessionId;
-  final DshClient? _owner;
 
-  // A sheet and a pending save can both outlive a switch to another host
-  // with the same session and task IDs.
-  DshClient? get _client => identical(_owner, _editable(ref.read(activeConnectionProvider))) ? _owner : null;
+  DshClient? get _client {
+    final client = ref.read(activeConnectionProvider).value?.client;
+    return client != null && client.canEditTimeline ? client : null;
+  }
 
-  static final _random = Random.secure();
+  static final _random = Random();
 
-  // Match dsh-timeline's newId('note') for task, report and control events.
   static String _noteId() =>
-      'note-${List.generate(8, (_) => _random.nextInt(256).toRadixString(16).padLeft(2, '0')).join()}';
+      'note-${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}${_random.nextInt(1 << 30).toRadixString(36)}';
 
   static TimelineTarget _target(TimelineTree tree, TimelineTask? task) =>
       task == null ? TimelineTarget.tree(tree.id) : TimelineTarget.task(tree.id, task.id);
@@ -146,7 +139,6 @@ class TimelineEditor {
   }
 
   Future<bool> _tell(String message) async {
-    if (!ref.context.mounted || _client == null) return false;
     try {
       return await ref.read(chatProvider(sessionId).notifier).send(message, verbatim: true);
     } catch (_) {

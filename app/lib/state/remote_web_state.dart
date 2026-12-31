@@ -10,12 +10,10 @@ import 'read_list_identity.dart';
 /// (`dsh.web.v1`, from that session's own fresh harness.transport.describe).
 /// Readable at once: a tap that nothing watched before must not wait for
 /// [remoteWebSessionProvider]'s first event.
-RemoteHostSession? liveDshWebSession(HostConnection? connection) => liveRemoteSession(connection, 'dsh.web.v1');
-
-RemoteHostSession? liveRemoteSession(HostConnection? connection, String capability) {
+RemoteHostSession? liveDshWebSession(HostConnection? connection) {
   if (!isLiveTunnel(connection)) return null;
   final session = (connection!.client.carrier as RemoteTunnelCarrier).session;
-  return session != null && !session.isClosed && session.capabilities.contains(capability) ? session : null;
+  return session != null && !session.isClosed && session.capabilities.contains('dsh.web.v1') ? session : null;
 }
 
 /// [connection] is a DSH Remote tunnel, connected right now.
@@ -25,14 +23,11 @@ bool isLiveTunnel(HostConnection? connection) {
       (carrier.state?.isConnected ?? connection!.client.mux.state == DshConnectionState.connected);
 }
 
-final remoteWebSessionProvider = StreamProvider.autoDispose<RemoteHostSession?>(
-  (ref) => remoteSessionChanges(ref.watch(readListLiveConnectionProvider), 'dsh.web.v1'),
-);
-
-/// [liveRemoteSession] as it changes. Each Noise session already holds its
+/// [liveDshWebSession] as it changes. Each Noise session already holds its
 /// fresh harness.transport.describe: observe session replacement, not the
 /// carrier's cached capabilities.
-Stream<RemoteHostSession?> remoteSessionChanges(HostConnection? connection, String capability) {
+final remoteWebSessionProvider = StreamProvider.autoDispose<RemoteHostSession?>((ref) {
+  final connection = ref.watch(readListLiveConnectionProvider);
   final carrier = connection?.client.carrier;
   if (carrier is! RemoteTunnelCarrier) return Stream.value(null);
   return Stream.multi((output) {
@@ -51,7 +46,7 @@ Stream<RemoteHostSession?> remoteSessionChanges(HostConnection? connection, Stri
           );
         }
       }
-      output.addSync(liveRemoteSession(connection, capability));
+      output.addSync(liveDshWebSession(connection));
     }
 
     final sessions = carrier.sessions.listen((_) => sample());
@@ -63,4 +58,4 @@ Stream<RemoteHostSession?> remoteSessionChanges(HostConnection? connection, Stri
       await states.cancel();
     };
   });
-}
+});

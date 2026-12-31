@@ -60,7 +60,6 @@ class AndroidShellController internal constructor(
             config.second == "shizuku" && shizukuStatus["installed"] != true -> "shizukuMissing"
             config.second == "shizuku" && shizukuStatus["running"] != true -> "shizukuStopped"
             config.second == "shizuku" && shizukuStatus["granted"] != true -> "permissionRequired"
-            config.second == "shizuku" -> shizuku?.setupFailure ?: "notConnected"
             config.second == "adb" && adbStatus["paired"] != true -> "adbNotPaired"
             else -> "notConnected"
         }
@@ -153,10 +152,7 @@ class AndroidShellController internal constructor(
             lease.link = link
             if (!wanted()) return result(lease, ShellProtocol.failure("cancelled"))
             // Read real UID on this very channel before every confirmation, not from provider status.
-            link.probeError()?.let {
-                link.close()
-                return result(lease, ShellProtocol.failure(it))
-            }
+            if (!link.probe()) { link.close(); return result(lease, ShellProtocol.failure("identityChanged")) }
             readyLink = link
             val decision = confirm(lease.backend, link.uid)
             if (!wanted()) return result(lease, ShellProtocol.failure("cancelled"))

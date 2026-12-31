@@ -31,34 +31,26 @@ const toggle = {
     else attrs.add('data-sidebar-collapsed');
   },
 };
-const html = { getAttribute: () => 'drawer', style: { backgroundColor: s.rootColor ?? '' } };
-let bodyColor = s.bodyColor ?? '';
-let bodyObserver;
-const events = {};
+const html = { getAttribute: () => 'drawer', style: {} };
 const sheets = [];
 const document = {
   documentElement: html,
   body: {},
   head: { firstChild: null, insertBefore: (sheet) => sheets.unshift(sheet.textContent) },
   createElement: () => ({}),
-  addEventListener(event, listener) { events[event] = listener; },
+  addEventListener() {},
   querySelector(sel) {
     if (sel === '[data-slot="root"] > [class*="_frame"]') return frame;
     if (sel.includes('_logoRow')) return toggle;
     return null;
   },
 };
-const window = { matchMedia: () => s.legacyMedia ? { addListener() {} } : { addEventListener() {} } };
+const window = { matchMedia: () => ({ addEventListener() {} }) };
 const sandbox = {
   window,
   document,
-  getComputedStyle: () => ({ backgroundColor: bodyColor }),
-  MutationObserver: class {
-    constructor(fn) { this.fn = fn; }
-    observe(target, options) {
-      if (target === document.body) bodyObserver = { fn: this.fn, ...options };
-    }
-  },
+  getComputedStyle: () => ({ backgroundColor: '' }),
+  MutationObserver: class { observe() {} },
   setTimeout: (fn) => (fn(), 0),
   clearTimeout() {},
 };
@@ -67,19 +59,6 @@ vm.runInNewContext(source, sandbox);
 vm.runInNewContext(source, sandbox);
 
 const out = { afterLoad: { clicks, attrs: [...attrs].sort() }, sheets, steps: [] };
-if (s.backgrounds) {
-  out.colors = [html.style.backgroundColor];
-  for (const step of s.backgrounds) {
-    bodyColor = step.color;
-    if (step.root != null) html.style.backgroundColor = step.root;
-    if (step.transition) {
-      events.transitionend?.({ target: document.body, propertyName: 'background-color' });
-    } else if (bodyObserver?.attributeFilter.includes(step.attribute)) {
-      bodyObserver.fn();
-    }
-    out.colors.push(html.style.backgroundColor);
-  }
-}
 for (const step of s.steps ?? []) {
   if (step === 'toggle') window.__dshApp.toggleSidebar();
   else window.__dshApp.closeSidebar();

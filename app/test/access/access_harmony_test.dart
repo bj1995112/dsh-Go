@@ -440,7 +440,6 @@ void main() {
         zh: _zh,
         en: _en,
         androidFeatures: android,
-        harmony: !android,
       ))
         h.spot?.id ?? 'feature:${h.feature!.id}',
     ];

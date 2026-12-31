@@ -352,15 +352,7 @@ class _Session extends ConsumerWidget {
               value: Text(scene == null ? l10n.tavernBackgroundNone : l10n.tavernBackgroundChange),
               onTap: () => unawaited(chooseTavernBackground(context, ref, chatId)),
             ),
-            if (scene != null) ...[
-              SettingsSwitchTile(
-                key: const ValueKey('tavern-chat-background-blur'),
-                icon: AppIcons.color,
-                tinted: false,
-                title: l10n.tavernBackgroundBlur,
-                value: scene.blur > 0,
-                onChanged: (on) => unawaited(ref.read(tavernChatBackgroundProvider(chatId).notifier).setBlur(on)),
-              ),
+            if (scene != null)
               SettingsTile(
                 key: const ValueKey('tavern-chat-background-remove'),
                 icon: AppIcons.remove,
@@ -369,7 +361,6 @@ class _Session extends ConsumerWidget {
                 chevron: false,
                 onTap: () => unawaited(ref.read(tavernChatBackgroundProvider(chatId).notifier).remove()),
               ),
-            ],
           ],
         ),
         TavernAudioSection(chatId: chatId),
@@ -425,14 +416,6 @@ class _Session extends ConsumerWidget {
               title: l10n.tavernExportChat,
               onTap: () => unawaited(exportTavernChat(context, ref, chatId, title: name)),
             ),
-            if (ref.watch(tavernChatSaveProvider) case final save?)
-              SettingsTile(
-                key: const ValueKey('tavern-chat-save'),
-                icon: AppIcons.save,
-                tinted: false,
-                title: l10n.harmonySaveToFile,
-                onTap: () => unawaited(exportTavernChat(context, ref, chatId, title: name, save: save)),
-              ),
             SettingsTile(
               key: const ValueKey('tavern-chat-storybook'),
               icon: AppIcons.tavern,
@@ -1187,8 +1170,8 @@ class _DirectorViewState extends ConsumerState<_DirectorView> {
   /// Asked for and not yet back: the button waits.
   bool _asking = false;
 
-  /// A local switch change until the engine publishes its next view.
-  final _options = <String, bool>{};
+  /// The switch as just set, until the engine's next view says the same.
+  bool? _auto;
 
   /// The notes, shown on asking.
   bool _notes = false;
@@ -1213,10 +1196,6 @@ class _DirectorViewState extends ConsumerState<_DirectorView> {
 
   void _follow() {
     unawaited(_watch?.cancel());
-    _shown = null;
-    _error = null;
-    _options.clear();
-    _notes = false;
     _watch = ref
         .read(tavernProvider)
         .watchDirector(widget.chatId)
@@ -1224,21 +1203,20 @@ class _DirectorViewState extends ConsumerState<_DirectorView> {
           (snapshot) => setState(() {
             _shown = snapshot;
             _error = null;
-            _options.clear();
+            _auto = null;
           }),
           onError: (Object e) => setState(() => _error = e),
         );
   }
 
-  Future<void> _setOption(String key, bool on) async {
-    final chatId = widget.chatId;
+  Future<void> _setAuto(bool on) async {
     final l10n = context.l10n;
     final messenger = ScaffoldMessenger.of(context);
     try {
       await ref.read(tavernProvider).setSettings({
-        'director': {key: on},
-      }, chatId: chatId);
-      if (mounted && chatId == widget.chatId) setState(() => _options[key] = on);
+        'director': {'enabled': on},
+      }, chatId: widget.chatId);
+      if (mounted) setState(() => _auto = on);
     } on Object catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(l10n.tavernDirectorRunFailed('$e'))));
     }
@@ -1295,17 +1273,8 @@ class _DirectorViewState extends ConsumerState<_DirectorView> {
               icon: AppIcons.tip,
               tinted: false,
               title: l10n.tavernDirectorAuto,
-              value: _options['enabled'] ?? shown.automaticEnabled,
-              onChanged: (on) => unawaited(_setOption('enabled', on)),
-            ),
-            SettingsSwitchTile(
-              key: const ValueKey('tavern-director-inject-beat'),
-              icon: AppIcons.edit,
-              tinted: false,
-              title: l10n.tavernDirectorInjectBeat,
-              subtitle: l10n.tavernDirectorInjectBeatNote,
-              value: _options['injectBeat'] ?? shown.injectBeat,
-              onChanged: (on) => unawaited(_setOption('injectBeat', on)),
+              value: _auto ?? shown.automaticEnabled,
+              onChanged: (on) => unawaited(_setAuto(on)),
             ),
           ],
         ),

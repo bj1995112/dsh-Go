@@ -91,8 +91,6 @@ class _ReplayListState extends ConsumerState<ReplayList> {
       turns: frame.turns,
       running: frame.running,
       foldTurns: fold,
-      hideReasoning: ref.watch(inlineThinkingHiddenProvider),
-      keepFoldedReplies: fold && ref.watch(settingsProvider.select((s) => s.keepFoldedReplies)),
     );
     final running = {
       for (final t in frame.turns)

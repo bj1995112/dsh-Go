@@ -9,23 +9,12 @@ class KeeperPlanTest {
     private val me = "$pkg/$cls"
     private fun plan() = KeeperPlan(pkg, cls)
 
-    @Test fun waitForBindingOnlyWhenThisUsersSettingsActuallyListOurService() {
-        val p = plan()
-        assertFalse(p.ensureListed("other/.A") { updated ->
-            assertEquals("other/.A:$me", updated)
-            "other/.A"
-        })
-        assertFalse(p.ensureListed(null) { null })
-        assertTrue(p.ensureListed(null) { "$pkg/.Service:other/.A" })
-        assertTrue(p.ensureListed("other/.A:$me") { error("Already listed") })
-    }
-
     @Test fun editingPreservesOtherComponentsAndTheirFormatting() {
         val p = plan()
         val others = "other/.First:: another/another.Second "
         assertEquals("$others:$me", p.withMe(others))
-        assertEquals("$others:$me", p.withMe("$others:$me"))
-        assertEquals("other/.First:$pkg/.Service::another/.Last", p.withMe("other/.First:$pkg/.Service::another/.Last"))
+        assertEquals(others, p.withoutMe("$others:$me"))
+        assertEquals("other/.First::another/.Last", p.withoutMe("other/.First:$pkg/.Service::another/.Last"))
         assertEquals("$pkg/.Service", p.withMe("$pkg/.Service"))
         assertFalse(p.listed("example.application/.Service"))
     }
@@ -47,25 +36,19 @@ class KeeperPlanTest {
         assertEquals(600_000L, KeeperPlan.backoff(Int.MAX_VALUE))
     }
 
-    @Test fun aListedButUnboundServiceNeverCyclesAndKeepsTheBudgetForAnActualLoss() {
+    @Test fun listedServiceGetsTimeToBindBeforeCycling() {
         val p = plan()
-        val list = "other/.First:$pkg/.Service::another/.Last"
-        assertEquals(KeeperPlan.Step.WAIT, p.next(true, true, list, false, 0))
-        assertEquals(KeeperPlan.Step.WAIT, p.next(true, true, list, false, KeeperPlan.UNBOUND_MS - 1))
-        for (now in listOf(10_000L, 30_000L, 120_000L, 720_000L)) {
-            assertEquals(KeeperPlan.Step.NONE, p.next(true, true, list, false, now))
-            assertEquals(list, p.withMe(list))
-        }
-        assertEquals(KeeperPlan.Step.ADD, p.next(true, true, "other/.First", false, 720_001L))
-        assertEquals(KeeperPlan.Step.NONE, p.next(true, true, "other/.First", false, 725_000L))
-        assertEquals(KeeperPlan.Step.ADD, p.next(true, true, "other/.First", false, 725_001L))
+        assertEquals(KeeperPlan.Step.NONE, p.next(true, true, me, false, 0))
+        assertEquals(KeeperPlan.Step.NONE, p.next(true, true, me, false, KeeperPlan.UNBOUND_MS - 1))
+        assertEquals(KeeperPlan.Step.REBIND, p.next(true, true, me, false, KeeperPlan.UNBOUND_MS))
+        assertEquals(KeeperPlan.Step.NONE, p.next(true, true, me, false, KeeperPlan.UNBOUND_MS + 1))
     }
 
-    @Test fun switchingOffResetsTheBindingWaitAndBackoff() {
+    @Test fun switchingOffCancelsPendingRebindAndResetsBackoff() {
         val p = plan()
         p.next(true, true, null, false, 0)
         assertEquals(KeeperPlan.Step.NONE, p.next(false, true, me, false, 10))
-        assertEquals(KeeperPlan.Step.WAIT, p.next(true, true, me, false, 20))
+        assertEquals(KeeperPlan.Step.NONE, p.next(true, true, me, false, 20))
         assertEquals(KeeperPlan.Step.ADD, p.next(true, true, null, false, 21))
     }
 

@@ -62,10 +62,6 @@ internal data class TalkPlace(val left: Int, val width: Int, val bottom: Int, va
     }
 }
 
-/** Let the opening bubble fly in, but never draw history over the transparent part of the window. */
-internal fun allowTalkOverflow(opening: Boolean, historyRows: Int, rowCount: Int): Boolean =
-    opening && historyRows == 0 && rowCount == 1
-
 /**
  * Talking with her over another app. Her words are bubbles beside her, the person's come up out of
  * the line they write in, newest at the bottom, with nothing behind them but the app. It opens on
@@ -550,7 +546,7 @@ internal class TalkView(
 
         /** Nothing shows above the talk; below, a bubble comes out from behind the line. */
         override fun draw(canvas: Canvas) {
-            if (allowTalkOverflow(opening, start, log.childCount)) return super.draw(canvas)
+            if (opening) return super.draw(canvas)
             val save = canvas.save()
             // While it glides up to make room, so does the edge: what came before doesn't flash past.
             val slip = if (pulled == 0f) log.translationY.toInt() else 0
@@ -620,32 +616,16 @@ internal class TalkView(
 
     // ---- keyboard, touches ----------------------------------------------------------------------
 
-    private var keyboardTop: Int? = null
-    private var keyboardTarget: Int? = null
+    private var keyboard = 0f
     private var keyboardMove: ValueAnimator? = null
 
-    /** Animate the absolute top. Measuring the same inset against each new window position oscillates. */
+    /** Moves with the keyboard frame by frame where the system says how; glides to its height where not. */
     @androidx.annotation.RequiresApi(30)
     private fun watchKeyboard() {
         var moving = false
         val ime = WindowInsets.Type.ime()
-        fun follow(insets: WindowInsets, animated: Boolean) {
-            val target = keyboardTopOf(insets, keyboardTarget, moving)
-            if (target == keyboardTarget && (keyboardMove?.isRunning == true || keyboardTop == target)) return
-            keyboardTarget = target
-            keyboardMove?.cancel()
-            if (!motion || !isLaidOut || !animated) return keyboardAt(target)
-            val start = keyboardTop ?: rootView.let { IntArray(2).also(it::getLocationOnScreen)[1] + it.height }
-            val end = target ?: resources.displayMetrics.heightPixels
-            keyboardMove = ValueAnimator.ofInt(start, end).apply {
-                duration = 240L
-                interpolator = OverlayMotion.glide
-                addUpdateListener { keyboardAt(if (it.animatedFraction >= 1f) target else it.animatedValue as Int) }
-                start()
-            }
-        }
         setOnApplyWindowInsetsListener { _, insets ->
-            if (!moving) follow(insets, animated = true)
+            if (!moving) keyboardTo(insets.getInsets(ime).bottom.toFloat())
             insets
         }
         setWindowInsetsAnimationCallback(object : WindowInsetsAnimation.Callback(DISPATCH_MODE_STOP) {
@@ -657,22 +637,35 @@ internal class TalkView(
             }
 
             override fun onProgress(insets: WindowInsets, running: MutableList<WindowInsetsAnimation>): WindowInsets {
-                if (moving) follow(insets, animated = false)
+                if (moving) keyboardAt(insets.getInsets(ime).bottom.toFloat())
                 return insets
             }
 
             override fun onEnd(animation: WindowInsetsAnimation) {
                 if (animation.typeMask and ime == 0) return
                 moving = false
-                rootWindowInsets?.let { follow(it, animated = true) }
+                rootWindowInsets?.let { keyboardTo(it.getInsets(ime).bottom.toFloat()) }
             }
         })
     }
 
-    private fun keyboardAt(top: Int?) {
-        if (top == keyboardTop) return
-        keyboardTop = top
-        listener.onKeyboard(top)
+    private fun keyboardTo(height: Float) {
+        keyboardMove?.cancel()
+        if (height == keyboard) return
+        if (!motion || !isLaidOut) return keyboardAt(height)
+        keyboardMove = ValueAnimator.ofFloat(keyboard, height).apply {
+            duration = 240L
+            interpolator = OverlayMotion.glide
+            addUpdateListener { keyboardAt(it.animatedValue as Float) }
+            start()
+        }
+    }
+
+    private fun keyboardAt(height: Float) {
+        keyboard = height
+        val root = rootView
+        val at = IntArray(2).also(root::getLocationOnScreen)
+        listener.onKeyboard(if (height <= 0f) null else (at[1] + root.height - height).roundToInt())
     }
 
     /** What takes touches, in this view's own coordinates: the bubbles and the line, not their shadow. */

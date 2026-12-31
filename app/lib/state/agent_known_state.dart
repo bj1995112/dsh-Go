@@ -16,18 +16,6 @@ import 'hosts_state.dart';
 /// The ACP wrapper id that agent-host exposes for DSH when running without a bridge.
 const acpDshBackendId = 'acp:dsh';
 
-/// Remote can also announce its native adapter in the external backend list.
-const nativeDshBackendId = 'dsh';
-
-bool isDshBackend(String id) => id == nativeDshBackendId || id == acpDshBackendId;
-
-/// Null means that the engine picker should show its built-in DSH row.
-String? dshFallback(Iterable<AgentBackendInfo> backends, {required bool hasNativeDsh}) {
-  if (hasNativeDsh) return null;
-  if (backends.any((b) => b.id == acpDshBackendId && b.installed)) return acpDshBackendId;
-  return backends.any((b) => b.id == nativeDshBackendId && b.installed) ? nativeDshBackendId : null;
-}
-
 /// Whether the active host offers native DSH web (local/SSH/relay, or a computer
 /// whose active connection includes DSH). Falls back to true while disconnected.
 bool hostHasNativeDsh({required bool? connectionHasDsh}) => connectionHasDsh ?? true;
@@ -70,30 +58,32 @@ List<KnownAgent> knownAgentsFromBackends(Iterable<AgentBackendInfo> backends) =>
 
 /// Builds the deduplicated switcher list: one DSH entry plus each non-DSH known agent.
 ///
-/// Prefer native web, then the ACP wrapper, then Remote's standalone adapter.
+/// When native DSH web is present (`hasNativeDsh`), `acp:dsh` is omitted so DSH never
+/// appears twice. When native DSH is unavailable on a computer and `acp:dsh` is
+/// installed, the single DSH entry targets `acp:dsh` directly.
 List<AgentEngineOption> resolveAgentEngineOptions({
   required List<KnownAgent> known,
   required String dshLabel,
   required bool hasNativeDsh,
 }) {
   if (known.isEmpty) return const [];
-  KnownAgent? fallback;
+  KnownAgent? acpDsh;
   final others = <KnownAgent>[];
   for (final agent in known) {
-    if (isDshBackend(agent.id)) {
-      if (fallback == null || agent.id == acpDshBackendId) fallback = agent;
+    if (agent.id == acpDshBackendId) {
+      acpDsh ??= agent;
     } else {
       others.add(agent);
     }
   }
-  if (others.isEmpty && (hasNativeDsh || fallback == null)) return const [];
+  if (others.isEmpty && (hasNativeDsh || acpDsh == null)) return const [];
   return [
-    if (!hasNativeDsh && fallback != null)
+    if (!hasNativeDsh && acpDsh != null)
       AgentEngineOption(
-        backendId: fallback.id,
-        iconId: fallback.id,
+        backendId: acpDsh.id,
+        iconId: acpDsh.id,
         label: dshLabel,
-        signInMissing: fallback.signInMissing,
+        signInMissing: acpDsh.signInMissing,
       )
     else
       AgentEngineOption(backendId: null, iconId: 'dsh', label: dshLabel),
@@ -126,20 +116,16 @@ class KnownAgent {
 /// The installed agents of the active Host, as of the last detection.
 class KnownAgents extends Notifier<List<KnownAgent>> {
   late HostRef _host;
-  Object? _restore;
 
   static String _key(HostRef host) => 'agent_known.${host.kind.name}.${host.id}';
 
   @override
   List<KnownAgent> build() {
     final host = _host = ref.watch(activeHostProvider);
-    final restore = _restore = Object();
     unawaited(() async {
       try {
         final stored = (await SharedPreferences.getInstance()).getString(_key(host));
-        if (!ref.mounted || _restore != restore) return;
-        _restore = null;
-        if (stored == null) return;
+        if (stored == null || !ref.mounted || _host != host) return;
         state = [
           for (final row in jsonDecode(stored) as List)
             KnownAgent(
@@ -156,10 +142,7 @@ class KnownAgents extends Notifier<List<KnownAgent>> {
   /// What a detection just found.
   void keep(List<AgentBackendInfo> backends) {
     final next = knownAgentsFromBackends(backends);
-    // The initial empty list is a placeholder. A scan finding nothing
-    // must still replace an older saved list that has not loaded yet.
-    if (_restore == null && listEquals(next, state)) return;
-    _restore = null;
+    if (listEquals(next, state)) return;
     state = next;
     final host = _host;
     unawaited(() async {

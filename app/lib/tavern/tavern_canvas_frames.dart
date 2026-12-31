@@ -35,10 +35,12 @@ const tavernCanvasFramesJs = r'''
     w.waitGlobalInitialized=api.waitGlobalInitialized=w.dsh.scripts.waitGlobalInitialized=function(name){
       return waitForGlobal(name,scope).then(function(value){return name==='Mvu'&&w.Mvu?w.Mvu:value;});
     };
-    return function(){
+    frame._dshRelease=function(){
       closeGlobalWaits(scope);
       for(var k in on)on[k]=on[k].filter(function(h){return h.owner!==frame;});
+      frame._dshTheme=null;
     };
+    w.addEventListener('pagehide',frame._dshRelease,{once:true});
   }
   function releaseFronts(m){
     m.querySelectorAll('iframe[data-dsh-message]').forEach(function(f){if(f._dshRelease)f._dshRelease();});
@@ -48,22 +50,11 @@ const tavernCanvasFramesJs = r'''
   dsh.openFront=function(w){
     var frame=w.frameElement;
     if(!frame||frame.ownerDocument!==document||!frame.hasAttribute('data-dsh-message'))return;
-    if(frame._dshRelease)frame._dshRelease();
-    var doc=w.document,resize,changes;
+    var doc=w.document;
     watchReadingInput(w);
     var message=owner(frame);
     if(message)sight.frontMedia(message,doc);
-    var release=runScripts&&!frame.hasAttribute('sandbox')?frontApi(w,frame):null;
-    function close(){
-      if(frame._dshRelease!==close)return;
-      frame._dshRelease=null;frame._dshTheme=null;
-      if(resize)resize.disconnect();
-      if(changes)changes.disconnect();
-      unwatchReadingInput(w);
-      if(release)release();
-    }
-    frame._dshRelease=close;
-    w.addEventListener('pagehide',close,{once:true});
+    if(runScripts&&!frame.hasAttribute('sandbox'))frontApi(w,frame);
     var theme=doc.createElement('style');
     doc.head.insertBefore(theme,doc.head.firstChild);
     if(!themeWatcher){
@@ -74,12 +65,12 @@ const tavernCanvasFramesJs = r'''
     frame._dshTheme=theme;
     frontTheme(frame);
     function layout(){
-      if(frame._dshRelease!==close||!frame.isConnected)return;
+      if(!frame.isConnected||!doc.body)return;
       if(dsh.loadFrontFonts)dsh.loadFrontFonts(doc);
       var pending=false;
       function fit(){
         pending=false;
-        if(frame._dshRelease!==close||!frame.isConnected||!doc.body)return;
+        if(!frame.isConnected)return;
         var h=Math.ceil(Math.max(doc.body.scrollHeight,doc.body.getBoundingClientRect().bottom+w.scrollY));
         var px=Math.min(32767,Math.max(1,h))+'px';
         if(frame.style.height===px)return;
@@ -91,24 +82,8 @@ const tavernCanvasFramesJs = r'''
         if(!pending){pending=true;w.requestAnimationFrame(fit);}
       }
       fit();
-      // A card can replace the body after load. Keep the normal observer
-      // shallow; only older WebViews need to watch inside the body too.
-      if(w.ResizeObserver){
-        resize=new w.ResizeObserver(queue);
-        if(doc.body)resize.observe(doc.body);
-      }else w.addEventListener('resize',queue);
-      if(w.MutationObserver){
-        changes=new w.MutationObserver(function(){
-          if(resize){
-            resize.disconnect();
-            if(doc.body)resize.observe(doc.body);
-          }
-          queue();
-        });
-        changes.observe(doc.documentElement,resize?{childList:true}:
-          {subtree:true,childList:true,characterData:true,attributes:true});
-      }
-      w.addEventListener('load',queue,true);
+      if(w.ResizeObserver)new w.ResizeObserver(queue).observe(doc.body);
+      w.addEventListener('load',queue);
       listenMenu(doc,w,function(){return owner(frame);});
       doc.addEventListener('click',function(ev){
         var link=ev.target.closest&&ev.target.closest('a[href]');

@@ -8,12 +8,10 @@ import java.util.concurrent.TimeoutException
 internal class ProbeActivitySession {
     private var started = false
     private var finisher: (() -> Unit)? = null
-    private var cleanupCheckedEndpoint = false
     private val destroyed = CountDownLatch(1)
     private val cleanup = ProbeCleanup {
         val finish = synchronized(this) {
             if (!started) destroyed.countDown()
-            cleanupCheckedEndpoint = true
             finisher
         }
         finish?.invoke()
@@ -35,8 +33,7 @@ internal class ProbeActivitySession {
         val closeNow = synchronized(this) {
             if (finisher != null) return false
             finisher = finish
-            // Sealing precedes this lock. Finish here only if cleanup already missed the endpoint.
-            cleanupCheckedEndpoint
+            isSealed
         }
         if (closeNow) finish()
         return true

@@ -20,10 +20,8 @@ import 'package:xterm/xterm.dart' show Terminal;
 
 import '../l10n/l10n.dart';
 import '../root/root_terminal_backend.dart';
-import 'android_features.dart';
 import 'connection_state.dart';
 import 'root_state.dart';
-import 'runtime_capabilities_state.dart';
 
 // ── Backend seam ─────────────────────────────────────────────────────────────
 
@@ -206,13 +204,13 @@ class TerminalWorkspaceState {
   /// Listing the conversation's terminals.
   final bool loading;
 
-  /// False when the connection or engine cannot run terminals.
+  /// False when this connection cannot run terminals (relay).
   final bool supported;
 
   /// No connection to the active host.
   final bool offline;
 
-  /// Why terminals are unavailable, or why the listing failed.
+  /// The list could not be read; [TerminalWorkspace.reload] retries.
   final String? error;
   final List<TerminalTab> tabs;
   final String? selectedId;
@@ -343,21 +341,10 @@ class TerminalWorkspace extends Notifier<TerminalWorkspaceState> {
   TerminalWorkspaceState build() {
     final backend = ref.watch(terminalBackendProvider(sessionId));
     final epoch = ++_epoch;
-    _backend = null;
+    _backend = backend;
     ref.onDispose(() => _teardown(epoch));
     if (backend == null) return const TerminalWorkspaceState(loading: false, offline: true);
     if (!backend.supported) return const TerminalWorkspaceState(loading: false, supported: false);
-    // The iOS and HarmonyOS engines may run commands without an interactive
-    // PTY. Even listing terminals can trigger an automatic create or a prefill.
-    final os = ref.watch(operatingSystemProvider);
-    if (sessionId != rootTerminalOwner && (os == 'ohos' || os == 'ios')) {
-      final capabilities = ref.watch(runtimeCapabilitiesProvider);
-      if (capabilities.isLoading) return const TerminalWorkspaceState();
-      if (capabilities.value?.shell.pty == RuntimeSupport.unsupported) {
-        return TerminalWorkspaceState(loading: false, supported: false, error: appL10n.harmonyTerminalNoPty);
-      }
-    }
-    _backend = backend;
     _reconnects = backend.reconnected.listen((_) => reconnectAll());
     // Retrying still tries: the Host applies its switch without reconnecting.
     if (backend.offOnHost) return TerminalWorkspaceState(loading: false, error: TerminalCopy.disabledOnHost);

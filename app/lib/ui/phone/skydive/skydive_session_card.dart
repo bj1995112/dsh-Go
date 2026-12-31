@@ -39,7 +39,7 @@ class _SessionCard extends ConsumerWidget {
       skydiveStateProvider.select(
         (s) => (
           active: s.sessionActive,
-          signedIn: s.hasService,
+          signedIn: s.credentials != null,
           authBusy: s.authBusy,
           voice: s.voiceEnabled,
           mode: s.captureMode,
@@ -109,16 +109,9 @@ class _SessionCard extends ConsumerWidget {
                     value: idle && !ready ? s.mode : null,
                     builder: (context, mode) => mode == SkydiveCaptureMode.mainA11y
                         ? _FixLine(
-                            text: _accessHint(l10n, phone),
-                            action: !phone.ready
-                                ? l10n.commonRetry
-                                : phone.a11y.enabled
-                                ? l10n.skydiveOpenSettings
-                                : l10n.skydiveEnable,
-                            onTap: () {
-                              final ctrl = ref.read(phoneProvider.notifier);
-                              unawaited(phone.ready ? ctrl.openAccessibilitySettings() : ctrl.refreshStatus());
-                            },
+                            text: phone.a11y.enabled ? l10n.skydiveAccessDisconnected : l10n.skydiveNeedsAccess,
+                            action: l10n.skydiveEnable,
+                            onTap: () => unawaited(ref.read(phoneProvider.notifier).openAccessibilitySettings()),
                           )
                         : _FixLine(
                             text: l10n.skydiveNeedsChannel,
@@ -620,25 +613,21 @@ class _Footnote extends ConsumerWidget {
       skydiveStateProvider.select(
         (s) => (
           active: s.sessionActive,
-          signedIn: s.hasService,
+          signedIn: s.credentials != null,
           voice: s.voiceEnabled,
           live: s.activeVoiceEnabled && !s.micMuted,
           listening: s.callbackListening,
-          service: s.gateway?.endpoint.authority ?? 'ChatGPT',
-          unreadable: s.gatewayUnreadable,
           notice: s.pendingSession == null ? null : s.authNotice,
         ),
       ),
     );
     final l10n = context.l10n;
     final signsIn = !s.signedIn && !s.active;
-    final text = s.unreadable
-        ? l10n.skydiveGatewayError
-        : s.active
-        ? (s.live ? l10n.skydiveVoiceSharing(s.service) : l10n.skydiveSharing(s.service))
+    final text = s.active
+        ? (s.live ? l10n.skydiveVoiceSharing : l10n.skydiveSharing)
         : signsIn
         ? (s.listening ? l10n.skydiveLoginWaiting : s.notice ?? l10n.skydiveLoginHint)
-        : (s.voice ? l10n.skydiveVoiceSubtitle(s.service) : l10n.skydiveSubtitle(s.service));
+        : (s.voice ? l10n.skydiveVoiceSubtitle : l10n.skydiveSubtitle);
     final style = Theme.of(context).textTheme.bodySmall?.copyWith(color: DshColors.of(context).textTertiary);
     return Padding(
       padding: const EdgeInsets.fromLTRB(28, 8, 28, 0),

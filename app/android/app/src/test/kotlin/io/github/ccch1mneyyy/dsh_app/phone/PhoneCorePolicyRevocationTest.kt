@@ -41,11 +41,7 @@ class PhoneCorePolicyRevocationTest {
         override fun notifyFix(kind: String) {}
         override fun sleep(ms: Long) {}
         override fun system() = object : SystemApi {
-            override fun apps() = listOf(
-                AppEntry("Example", PhoneAppIdentity("example.app", 10123)),
-                AppEntry("Official", PhoneAppIdentity(SafetyRules.OWN_PACKAGE, 10124)),
-                AppEntry("Side", PhoneAppIdentity(installedPackage, 10125)),
-            )
+            override fun apps() = listOf(AppEntry("Example", PhoneAppIdentity("example.app", 10123)))
             override fun isInstalled(pkg: String) = true
             override fun prepareLaunch(app: AppEntry): Either<String, SystemLaunch> = Either.Right(object : SystemLaunch {
                 override val target = SystemTarget.Known(app)
@@ -125,14 +121,6 @@ class PhoneCorePolicyRevocationTest {
             assertEquals(1, asked)
             assertTrue(tasks.isCurrent(owner)); assertFalse(tasks.isStopped())
         } finally { release.countDown(); caller.shutdownNow() }
-    }
-
-    @Test fun appListOmitsBothTheOfficialAppAndTheRunningSideInstall() {
-        val result = core.call(PhoneToolCatalog.APPS, emptyMap())
-        assertFalse(result.isError)
-        assertTrue(result.text.contains("example.app"))
-        assertFalse(result.text.contains(installedPackage))
-        assertFalse(result.text.contains(SafetyRules.OWN_PACKAGE))
     }
 
     @Test fun readingAnOwnAppNeverOffersToWriteItOnEitherDisplay() {

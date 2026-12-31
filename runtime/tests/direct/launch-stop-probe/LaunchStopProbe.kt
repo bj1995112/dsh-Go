@@ -12,8 +12,7 @@ fun main(args: Array<String>) {
     check(Thread.currentThread() === MainQueue.owner)
     val case = args.single()
     val context = Context()
-    val controller = RuntimeController()
-    if (case != "controller-failure") context.controller = controller
+    val controller = RuntimeController().also { context.controller = it }
     val errors = mutableListOf<String>()
     var waiterReleased: Boolean? = null
     fun expect(value: Boolean, message: String) { if (!value) errors += message }
@@ -27,17 +26,6 @@ fun main(args: Array<String>) {
     }
     try {
         when (case) {
-            "controller-failure" -> {
-                begin()
-                deliver()
-                expect(LaunchStart.awaitDecision(100) == false, "controller failure left the launch undecided")
-            }
-            "phase-changed" -> {
-                begin()
-                controller.phase = RuntimeController.Phase.RUNNING
-                deliver()
-                expect(controller.starts == 0 && LaunchStart.decided == false, "ignored a start during prewarm")
-            }
             "pending-stop" -> {
                 controller.phase = RuntimeController.Phase.STARTING
                 begin()
@@ -82,11 +70,6 @@ fun main(args: Array<String>) {
                 expect(controller.starts == 1 && !MainQueue.hasQueued(), "Activity recreation repeated auto-start")
             }
             else -> error("unknown case")
-        }
-        val acquired = RuntimeController.acquiredOn
-        expect(acquired != null && acquired !== MainQueue.owner, "controller acquisition must run off main")
-        if (case != "controller-failure") {
-            expect(controller.initialProbe.waitedOn === acquired, "probe did not finish on the policy thread")
         }
         expect(context.preferences.autoStart, "STOP changed the persistent auto-start preference")
     } finally {

@@ -32,7 +32,7 @@ before(async () => {
   try {
     await ctx.plugin(SessionData).await();
     await ctx.plugin(jsonl, { root: sessions, compression: 'none' }).await();
-    for (const id of ['unknown', 'marked', 'corrupt', 'badhead', 'valid']) {
+    for (const id of ['unknown', 'marked', 'corrupt', 'valid']) {
       const data = await ctx.sessionData.create(`synthetic-${id}`, { cwd: workspace });
       const session = Session.fromData(data, { mode: 'create' });
       session.append('user/message', createUserMessage({
@@ -53,17 +53,6 @@ before(async () => {
       const event = { type: 'permissionRules/decision', seq: 1, time: header.createdAt,
         data: { synthetic: true }, ...(id === 'marked' ? { ignorable: true } : {}) };
       next += JSON.stringify(event) + '\n';
-    } else if (id === 'badhead') {
-      const entries = [
-        ['turn/start', { turn: 1 }],
-        ['agent/inbox/spliced', { start: 0, removedCount: 1, inserted: [] }],
-        ['step/start', { turn: 1, step: 1 }],
-        ['system/message', { turn: 1, step: 1, message: {
-          id: 'late-system', role: 'system', content: [], source: { kind: 'system-prompt' },
-        } }, { surfaceOp: 'append' }],
-      ];
-      next += entries.map(([type, data, meta], i) =>
-        JSON.stringify({ type, data, seq: i + 1, time: header.createdAt + i + 1, ...meta }) + '\n').join('');
     } else if (id === 'corrupt') {
       const rows = text.trimEnd().split('\n').map(line => JSON.parse(line));
       rows[1].data = null;
@@ -72,7 +61,7 @@ before(async () => {
     await writeFile(path, next);
     logs.set(id, { path, bytes: Buffer.from(next) });
   }
-  assert.equal(logs.size, 5);
+  assert.equal(logs.size, 4);
   model = createServer((_request, response) => {
     modelRequests++; response.writeHead(500).end('Unexpected synthetic model request');
   });
@@ -160,19 +149,11 @@ test('an explicitly ignorable extension remains readable through the same endpoi
   assert.equal(result.value.cursor, 1);
   assert.equal((await follow('marked')).value.type, 'snapshot');
 });
-for (const id of ['corrupt', 'badhead']) {
-  test(`malformed ${id} history stops retries on page and follow without rewriting the log`, async () => {
-    const result = await page(id);
-    assert.equal(result.ok, false);
-    const frame = await follow(id);
-    assert.equal(frame.type, 'error');
-    for (const error of [result.error, frame.error]) {
-      assert.equal(error.code, 'session/corrupt');
-      assert.equal(error.details.sessionId, `synthetic-${id}`);
-      if (id === 'badhead') assert.match(error.message, /system\/message requires a protected first surface head/);
-    }
-  });
-}
+test('malformed known event data keeps its generic error instead of claiming a format upgrade', async () => {
+  const result = await page('corrupt');
+  assert.equal(result.ok, false);
+  assert.equal(result.error.code, 'gateway/internal');
+});
 test('valid history and a genuinely missing session keep their existing outcomes', async () => {
   assert.equal((await page('valid')).ok, true);
   const absent = await page('absent');

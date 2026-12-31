@@ -54,8 +54,8 @@ class _Rig {
       throw StateError('unexpected secure storage key');
     }
     final options = args['options'] as Map;
-    if (options['resetOnError'] != 'false') {
-      throw StateError('a read error must preserve the shared credential store');
+    if (options['resetOnError'] != 'true') {
+      throw StateError('this fixture keeps the default resetOnError option');
     }
     switch (call.method) {
       case 'read':
@@ -67,8 +67,9 @@ class _Rig {
               // it reports an error before readUnsafe/reset modifies the key.
               throw PlatformException(code: 'Exception encountered', message: 'synthetic initialization failure');
             case _FirstRead.nativeReset:
-              // A previous reset already removed the value. A successful
-              // read now reports absence, unlike an initialization failure.
+              // Distinct control: native reset has already removed the value
+              // and its successful retry reports absence. This is not a read
+              // refusal with a retained old collection.
               stored = null;
               break;
             case _FirstRead.normal:

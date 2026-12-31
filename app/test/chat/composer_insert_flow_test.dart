@@ -139,20 +139,13 @@ void main() {
       await pumpFrames(tester, 12);
       expect(container.read(activeHostProvider), HostRef.local);
       expect(container.read(currentSessionProvider), isNull);
-      final drafts = container.read(draftStoreProvider).drafts;
-      expect(drafts[chatDraftKey(origin, 'prior')]?.text, 'Unsent note in the original chat');
-      if (!origin.isLocal) expect(drafts['prior'], isNull);
+      expect(container.read(draftStoreProvider).drafts['prior']?.text, 'Unsent note in the original chat');
       expect(_field(tester).text, '/$name ');
       expect(harness.sessions.creates, 0);
       await tester.tap(find.byIcon(AppIcons.send));
       await pumpFrames(tester, 6);
       expect(harness.sessions.creates, 1);
       expect(harness.controllers['fresh']!.sent, ['/$name']);
-
-      container.read(activeHostProvider.notifier).select(origin);
-      container.read(currentSessionProvider.notifier).select('prior');
-      await pumpFrames(tester, 6);
-      expect(_field(tester).text, 'Unsent note in the original chat');
     });
   }
 

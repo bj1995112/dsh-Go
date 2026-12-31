@@ -604,8 +604,7 @@ class MentionPickerController extends ChangeNotifier {
       dismiss();
       return KeyEventResult.handled;
     }
-    // Leave Shift+arrows (selection) and Shift+Enter (newline) to the editor.
-    if (all.isEmpty || HardwareKeyboard.instance.isShiftPressed) return KeyEventResult.ignored;
+    if (all.isEmpty) return KeyEventResult.ignored;
     if (key == LogicalKeyboardKey.arrowDown) {
       _highlight = (_highlight + 1) % all.length;
       notifyListeners();

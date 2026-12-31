@@ -20,7 +20,6 @@ import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.PluginRegistry
-import io.github.ccch1mneyyy.dsh_app.i18n.AppStrings
 import io.github.ccch1mneyyy.dsh_app.nativemedia.MicArbiter
 
 /**
@@ -55,9 +54,8 @@ class VoicePlugin :
     private var sink: EventChannel.EventSink? = null
 
     private var recognizer: SpeechRecognizer? = null
-    private var listener: Listener? = null
+    private var recognizerEnvironment: VoiceEnvironment? = null
     private var recorder: WavRecorder? = null
-    private var cancelCheck: (() -> Unit)? = null
     private var recognizerMic = 0
     private var recorderMic = 0
     private var releasingRecorders = 0
@@ -131,11 +129,6 @@ class VoicePlugin :
                 } else return result.error("pcm-source", "invalid PCM source", null)
                 result.success(null)
             }
-            "checkMicrophone" -> checkMicrophone(result)
-            "cancelMicrophoneCheck" -> {
-                cancelCheck?.invoke()
-                result.success(null)
-            }
             "stop" -> stop(result)
             "cancel" -> {
                 releaseAll()
@@ -207,19 +200,17 @@ class VoicePlugin :
             return result.error("recognizer", "could not create recognizer", mapOf("code" to code))
         }
         recognizer = created
+        recognizerEnvironment = environment
         recognizerMic = MicArbiter.beginDictation()
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
             putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, appContext.packageName)
-            // Honor the in-app choice first, then the Android per-app locale
-            // (including regions and languages outside the app's UI catalogs).
-            val locale = AppStrings.context(appContext).resources.configuration.locales[0]
-            VoicePolicy.recognitionLanguage(language, locale)?.let { putExtra(RecognizerIntent.EXTRA_LANGUAGE, it) }
+            if (!language.isNullOrEmpty()) putExtra(RecognizerIntent.EXTRA_LANGUAGE, language)
         }
         val started = runCatching {
-            created.setRecognitionListener(Listener(created, sessionId, environment).also { listener = it })
+            created.setRecognitionListener(Listener(created, sessionId, environment))
             created.startListening(intent)
         }
         if (started.isFailure) {
@@ -236,31 +227,22 @@ class VoicePlugin :
     private inner class Listener(
         private val owner: SpeechRecognizer,
         private val sessionId: Long,
-        val environment: VoiceEnvironment,
+        private val environment: VoiceEnvironment,
     ) : RecognitionListener {
         private fun current() = recognizer === owner
 
-        val watch = RecognitionWatch(
-            post = { task, ms -> main.postDelayed(task, ms) },
-            remove = { main.removeCallbacks(it) },
-            fail = { onError(VoicePolicy.UNRESPONSIVE) },
-        )
+        override fun onReadyForSpeech(params: Bundle?) {}
 
-        override fun onReadyForSpeech(params: Bundle?) = watch.responded()
-
-        override fun onBeginningOfSpeech() = watch.responded()
+        override fun onBeginningOfSpeech() {}
 
         override fun onRmsChanged(rmsdB: Float) {
-            watch.responded()
             // Roughly -2 (silence) .. 10 dB on most recognizers.
             if (current()) emit(sessionId, mapOf("type" to "level", "value" to ((rmsdB + 2f) / 12f).coerceIn(0f, 1f).toDouble()))
         }
 
-        override fun onBufferReceived(buffer: ByteArray?) = watch.responded()
+        override fun onBufferReceived(buffer: ByteArray?) {}
 
-        override fun onEndOfSpeech() {
-            if (current()) watch.awaitFinal()
-        }
+        override fun onEndOfSpeech() {}
 
         override fun onError(error: Int) {
             if (!current()) return
@@ -281,7 +263,6 @@ class VoicePlugin :
 
         override fun onPartialResults(partialResults: Bundle?) {
             if (!current()) return
-            watch.responded()
             val text = firstText(partialResults)
             if (text.isNotEmpty()) emit(sessionId, mapOf("type" to "partial", "text" to text))
         }
@@ -295,36 +276,10 @@ class VoicePlugin :
     private fun releaseRecognizer() {
         val r = recognizer ?: return
         recognizer = null
-        listener?.watch?.close()
-        listener = null
+        recognizerEnvironment = null
         MicArbiter.endDictation(recognizerMic)
         runCatching { r.cancel() }
         runCatching { r.destroy() }
-    }
-
-    /** A wall clock deadline also covers microphones which produce no samples at all. */
-    private fun checkMicrophone(result: MethodChannel.Result) {
-        if (!hasPermission()) return result.error("permission", "microphone permission required", null)
-        if (MicArbiter.inUse) return result.error("busy", "microphone is in use", null)
-        val check = WavRecorder(2, {}, {}, {}, signal = MicrophoneSignal())
-        val token = MicArbiter.beginDictation()
-        if (!runCatching { check.start() }.getOrDefault(false)) {
-            releaseRecorder(token, check::discard) {}
-            return result.error("audio", "could not open microphone", null)
-        }
-        val finish = Runnable {
-            cancelCheck = null
-            releaseRecorder(token, check::finishCheck) { report ->
-                if (report.isFailure) result.error("audio", "could not read microphone", null)
-                else result.success(report.getOrNull())
-            }
-        }
-        cancelCheck = {
-            cancelCheck = null
-            main.removeCallbacks(finish)
-            releaseRecorder(token, check::discard) { result.success(null) }
-        }
-        main.postDelayed(finish, 2000)
     }
 
     // Recorder (engine recognizer)
@@ -369,8 +324,7 @@ class VoicePlugin :
 
     private fun stop(result: MethodChannel.Result) {
         recognizer?.let { current ->
-            val environment = listener?.environment ?: VoiceDiagnostics.environment(appContext)
-            listener?.watch?.awaitFinal(stopped = true)
+            val environment = recognizerEnvironment ?: VoiceDiagnostics.environment(appContext)
             val stopped = runCatching { current.stopListening() }
             if (stopped.isFailure) {
                 val error = stopped.exceptionOrNull()
@@ -394,7 +348,6 @@ class VoicePlugin :
     }
 
     private fun releaseAll() {
-        cancelCheck?.invoke()
         generation++
         releaseRecognizer()
         recorder?.let { r ->

@@ -88,11 +88,9 @@ extension ComputerApi on DshConnection {
   static JsonMap _answer(DshHttpResponse response) {
     final json = asMapOrEmpty(tryDecodeJson(response.text));
     if (response.statusCode == 200) return json;
-    final error = asMapOrEmpty(json['error']);
     throw DshHttpException(
       response.statusCode,
-      asString(error['message']) ?? 'the agent host refused',
-      code: asString(error['code']),
+      asString(asMapOrEmpty(json['error'])['message']) ?? 'the agent host refused',
     );
   }
 }

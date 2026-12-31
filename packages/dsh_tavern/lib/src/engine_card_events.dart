@@ -37,19 +37,20 @@ Map<String, Object?>? _cardEventCapability(
 }
 
 Map<String, Object?>? _cardEventSnapshot(
-  _PanelSource source,
+  TavernEngine engine,
+  StoredChat chat,
   Map<String, Object?> data,
   Map<String, Object?> settings, {
   _GameplayRuntime? gameplay,
 }) {
   final definition = gameplay?.events ?? _cardEventDefinition(data);
-  final leaf = source.leaf;
-  final saved = leaf == null ? <String, Object?>{} : source.state;
+  final leaf = chat.currentLeafId;
+  final saved = leaf == null ? <String, Object?>{} : engine._stateAt(chat.id, leaf);
   if (!definition.defined && !saved.containsKey(_cardEventRuntimeKey) && !_hasGameplayEventRuntime(saved, gameplay)) {
     return null;
   }
   final snapshot = _inspectGameplayEvents(definition, saved, gameplay);
-  final own = _readMap(source.extra['dshgo']);
+  final own = leaf == null ? <String, Object?>{} : _map(engine._store.node(chat.id, leaf).extra['dshgo']);
   return {
     ...snapshot.toJson(),
     'nodeId': leaf,

@@ -58,27 +58,27 @@ class OhosLinuxController extends Notifier<OhosLinuxView> {
   static const _poll = Duration(seconds: 1);
 
   Timer? _timer;
-  Future<void>? _proxyReady;
 
   @override
   OhosLinuxView build() {
     ref.onDispose(() => _timer?.cancel());
-    _proxyReady = _loadProxy()..ignore();
+    unawaited(_loadProxy());
     return const OhosLinuxView();
   }
 
   OhosLinuxRuntime get _runtime => ref.read(ohosLinuxRuntimeProvider);
 
   Future<void> _loadProxy() async {
+    final saved = await _readProxy();
+    if (ref.mounted) state = state.copyWith(proxy: saved);
+  }
+
+  Future<OhosLinuxProxyConfiguration> _readProxy() async {
     try {
       final raw = await ref.read(ohosLinuxSecretsProvider).read(key: proxyKey);
-      final saved = raw == null ? const OhosLinuxProxyConfiguration.inherit() : proxyFromJson(raw);
-      if (ref.mounted) state = state.copyWith(proxy: saved);
+      return raw == null ? const OhosLinuxProxyConfiguration.inherit() : proxyFromJson(raw);
     } catch (_) {
-      // Locked storage is different from an unset proxy. Retry on the next
-      // switch or restore instead of silently using a different network.
-      _proxyReady = null;
-      rethrow;
+      return const OhosLinuxProxyConfiguration.inherit();
     }
   }
 
@@ -87,24 +87,12 @@ class OhosLinuxController extends Notifier<OhosLinuxView> {
 
   /// The switch. Turning on applies the saved proxy first, so the first job
   /// already uses it.
-  Future<void> setEnabled(bool enabled) => _applySettings(enabled: enabled);
-
-  /// Apply the proxy and switch as one action. A rejected proxy must not
-  /// silently start jobs on a different network or erase the error.
-  Future<void> _applySettings({bool? enabled}) => _run(() async {
+  Future<void> setEnabled(bool enabled) async {
     final prefs = await SharedPreferences.getInstance();
-    if (enabled != null) await prefs.setBool(wantedKey, enabled);
-    if (enabled == false) return _runtime.setEnabled(false);
-
-    await (_proxyReady ??= _loadProxy());
-    final proxy = state.proxy;
-    if (enabled == true || proxy.mode != OhosLinuxProxyMode.inherit) {
-      await _runtime.setProxy(proxy);
-    }
-    // The user may have turned Linux off while the proxy was being applied.
-    if (prefs.getBool(wantedKey) ?? false) return _runtime.setEnabled(true);
-    return _runtime.getStatus();
-  });
+    await prefs.setBool(wantedKey, enabled);
+    if (enabled) await _run(() => _runtime.setProxy(state.proxy));
+    await _run(() => _runtime.setEnabled(enabled));
+  }
 
   /// 重新安装 Linux, after the page's confirmation: everything inside Linux
   /// goes, the switch stays off and the next switch-on installs afresh. It
@@ -119,8 +107,7 @@ class OhosLinuxController extends Notifier<OhosLinuxView> {
   });
 
   /// Saves the proxy and gives it to the engine now.
-  Future<void> setProxy(OhosLinuxProxyConfiguration proxy) => _run(() async {
-    await _proxyReady;
+  Future<void> setProxy(OhosLinuxProxyConfiguration proxy) async {
     final secrets = ref.read(ohosLinuxSecretsProvider);
     if (proxy.mode == OhosLinuxProxyMode.inherit) {
       await secrets.delete(key: proxyKey);
@@ -128,12 +115,24 @@ class OhosLinuxController extends Notifier<OhosLinuxView> {
       await secrets.write(key: proxyKey, value: proxyToJson(proxy));
     }
     state = state.copyWith(proxy: proxy);
-    return _runtime.setProxy(proxy);
-  });
+    await _run(() => _runtime.setProxy(proxy));
+  }
 
   /// The engine is running again: give back the proxy and, if the user left
   /// Linux on, switch it back on (a retained install resumes in seconds).
-  Future<void> restore() => _applySettings();
+  Future<void> restore() async {
+    final proxy = await _readProxy();
+    if (!ref.mounted) return;
+    state = state.copyWith(proxy: proxy);
+    final prefs = await SharedPreferences.getInstance();
+    final wanted = prefs.getBool(wantedKey) ?? false;
+    if (proxy.mode != OhosLinuxProxyMode.inherit) await _run(() => _runtime.setProxy(proxy));
+    if (wanted) {
+      await _run(() => _runtime.setEnabled(true));
+    } else {
+      await refresh();
+    }
+  }
 
   Future<void> _run(Future<OhosLinuxSnapshot> Function() call) async {
     if (!ref.mounted) return;

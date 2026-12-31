@@ -113,11 +113,10 @@ class PhoneEngineExitTest {
 
         assertEquals("no page after the engine stopped", 1, scrolls.get())
         assertTrue(collected.get().isError)
-        val interrupted = "本次手机调用被中断。请先核对回执和当前状态，不要自动重试。"
-        assertEquals(interrupted, collected.get().text)
+        assertTrue(collected.get().text.startsWith(PhoneTasks.STOPPED_MESSAGE))
         assertEquals("the old engine's queued call never ran", 0, notifications.get())
         assertTrue(notified.get().isError)
-        assertEquals(interrupted, notified.get().text)
+        assertTrue(notified.get().text.startsWith(PhoneTasks.STOPPED_MESSAGE))
     }
 
     @Test fun aCallAfterTheEngineRestartsRunsOnTheSameWorker() {

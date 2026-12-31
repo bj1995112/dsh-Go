@@ -1,11 +1,10 @@
 import 'dart:async';
 
 import 'package:dsh_app/plugins/seams/seams.dart';
+import 'plugin_config_memory.dart';
 import 'package:dsh_app/state/plugin_config/plugin_config_state.dart';
 import 'package:dsh_app/ui/common/list_page_row.dart';
-import 'package:dsh_app/ui/common/search_capsule.dart';
 import 'package:dsh_app/ui/plugins/config/plugin_config_page.dart';
-import 'package:dsh_app/ui/plugins/config/plugin_settings_page.dart';
 import 'package:dsh_app/ui/plugins/plugin_detail_sheet.dart';
 import 'package:dsh_app/ui/plugins/seats/seat_links.dart';
 import 'package:dsh_app/ui/theme/app_icons.dart';
@@ -17,7 +16,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../engine_settings/support.dart';
-import 'plugin_config_memory.dart';
 import 'support.dart';
 
 const _package = '@acme/dsh-weather';
@@ -43,35 +41,27 @@ Finder _settingsRow() => find.descendant(
   matching: find.byWidgetPredicate((w) => w is ListPageRow && w.icon == AppIcons.configure),
 );
 
-Future<ProviderContainer> _open(
-  WidgetTester tester,
-  PluginConfigApi? api,
-  List<DshWebTarget> opened, {
-  bool shortcut = false,
-  bool web = true,
-}) async {
+Future<ProviderContainer> _open(WidgetTester tester, PluginConfigApi? api, List<DshWebTarget> opened) async {
   final host = FakeSettingsHost()..bundles = [configBundles()[2]];
   final client = DshClient.withCarrier(host);
   addTearDown(client.close);
   final bundle = PluginBundle.fromJson(host.bundles.single);
   await pumpPage(
     tester,
-    shortcut
-        ? const PluginSettingsPage()
-        : Builder(
-            builder: (context) => Center(
-              child: TextButton(onPressed: () => showBundleSheet(context, bundle), child: const Text('open')),
-            ),
-          ),
+    Builder(
+      builder: (context) => Center(
+        child: TextButton(onPressed: () => showBundleSheet(context, bundle), child: const Text('open')),
+      ),
+    ),
     overrides: [
       ...engineOverrides(client),
       pluginConfigApiProvider.overrideWithValue(api),
       seatInventoryProvider.overrideWithValue(
-        SeatInventory(
+        const SeatInventory(
           tier: ClientInventoryTier.bridge,
           routeGuard: true,
-          webReachable: web,
-          packages: const {
+          webReachable: true,
+          packages: {
             _package: PluginClientInfo(
               package: _package,
               hasClient: true,
@@ -80,7 +70,7 @@ Future<ProviderContainer> _open(
               rowIds: ['weather'],
             ),
           },
-          occupancy: const {
+          occupancy: {
             Slots.bundleConfig: [SlotOccupant(slot: Slots.bundleConfig, package: _package, cell: _package)],
           },
         ),
@@ -89,50 +79,13 @@ Future<ProviderContainer> _open(
       seatWebOpenerProvider.overrideWithValue((context, ref, target) => opened.add(target)),
     ],
   );
-  if (!shortcut) await tester.tap(find.text('open'));
+  await tester.tap(find.text('open'));
   await flush(tester);
-  return ProviderScope.containerOf(tester.element(find.byType(shortcut ? PluginSettingsPage : BundleSheet)));
+  return ProviderScope.containerOf(tester.element(find.byType(BundleSheet)));
 }
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
-
-  testWidgets('plugin settings shortcut waits for the form, filters locally, then opens it once', (tester) async {
-    final api = _DelayedConfig([weatherEntry()]);
-    final opened = <DshWebTarget>[];
-    await _open(tester, api, opened, shortcut: true);
-    expect(find.text('网页版'), findsNothing);
-    api.release();
-    await flush(tester);
-    final search = find.byType(SearchCapsule);
-    await tester.enterText(search, 'missing');
-    await tester.pump();
-    expect(find.text('没有匹配的设置'), findsOneWidget);
-    await tester.enterText(search, '  Acme  ');
-    await tester.pump();
-    expect(find.text('网页版'), findsNothing);
-    await tester.tap(find.widgetWithText(ListPageRow, '天气'));
-    await flush(tester);
-    expect(find.byType(PluginConfigPage), findsOneWidget);
-    expect(opened, isEmpty);
-  });
-
-  for (final reachable in [true, false]) {
-    testWidgets('settings shortcut only exposes reachable web destinations (web: $reachable)', (tester) async {
-      final api = _DelayedConfig([])..release();
-      final opened = <DshWebTarget>[];
-      await _open(tester, api, opened, shortcut: true, web: reachable);
-      if (reachable) {
-        await tester.tap(find.text('网页版'));
-        expect(opened.single.pluginPackage, _package);
-        expect(opened.single.pluginItem, ['天气', 'Weather', _package]);
-      } else {
-        expect(find.text('网页版'), findsNothing);
-        expect(find.text('没有可设置的项'), findsOneWidget);
-        expect(opened, isEmpty);
-      }
-    });
-  }
 
   testWidgets('a pending configuration cannot send an early settings tap to DSH Web', (tester) async {
     final api = _DelayedConfig([weatherEntry()]);

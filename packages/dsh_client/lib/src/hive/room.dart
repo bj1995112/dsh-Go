@@ -199,18 +199,6 @@ class RoomTask {
         ),
   ];
 
-  /// Timestamps captured by the Host when the task was finished, not a fresh file lookup.
-  /// An earlier modification time is a reason to check the version, not proof of an invalid build.
-  Iterable<String> get filesPredatingTask sync* {
-    final start = since;
-    if (start == null) return;
-    for (final file in _made) {
-      if (file case {'path': final String path, 'mtimeMs': final num modified} when modified < start) {
-        yield path;
-      }
-    }
-  }
-
   List<JsonMap> _made = const [];
   String? Function()? _madeHost;
 
@@ -285,9 +273,14 @@ class RoomLog {
   RoomView view({int? until}) {
     if (_view == null || _viewed != until) {
       _viewed = until;
-      // Replay a prefix of the logical log. A reply from a slower clock
-      // cannot appear before the question it follows.
-      _view = RoomView._(until == null ? all : all.takeWhile((r) => r.time <= until).toList());
+      _view = RoomView._(
+        until == null
+            ? all
+            : [
+                for (final record in all)
+                  if (record.time <= until) record,
+              ],
+      );
     }
     return _view!;
   }
@@ -297,23 +290,6 @@ class RoomView {
   RoomView._(this.records);
 
   final List<RoomRecord> records;
-
-  /// The first replay cut that contains [record]. Keep the author's wall
-  /// clock intact and only store corrections for records that ran backwards.
-  int replayTime(RoomRecord record) => _corrections[record.id] ?? record.time;
-
-  late final Map<String, int> _corrections = () {
-    final corrected = <String, int>{};
-    var previous = records.firstOrNull?.time ?? 0;
-    for (final record in records) {
-      if (record.time < previous) {
-        corrected[record.id] = previous;
-      } else {
-        previous = record.time;
-      }
-    }
-    return corrected;
-  }();
 
   late final JsonMap? _open = records.map((record) => asMap(record.json['open'])).nonNulls.firstOrNull;
   late final String title = asString(_open?['title']) ?? '';
@@ -329,17 +305,11 @@ class RoomView {
   late final bool deleted = records.any((record) => record.deleted);
 
   /// How many tasks were done when a member was last asked to look at the whole; 0 before that.
-  late final int _review = records.lastIndexWhere((record) => record.finished != null);
-  late final int finished = _review < 0 ? 0 : records[_review].finished!;
+  late final int finished = records.map((record) => record.finished).nonNulls.lastOrNull ?? 0;
 
-  /// A review of an archived board cannot settle a later board of the same size.
-  late final bool allFinished = _reviewCoversBoard();
-
-  bool _reviewCoversBoard() {
-    if (tasks.isEmpty || finished != tasks.length) return false;
-    final revisions = {for (final record in records.take(_review)) record.id};
-    return tasks.values.every((task) => task.state == RoomTaskState.done && revisions.contains(task.rev));
-  }
+  /// Whether every task is done and a closing review has been asked for all of them.
+  late final bool allFinished =
+      tasks.isNotEmpty && tasks.values.every((task) => task.state == RoomTaskState.done) && finished >= tasks.length;
 
   /// Whether the room has received a closing reply to the person (or trouble) after its latest
   /// task activity (matching hosts that write the closing `say` right before `finished` as well
@@ -351,7 +321,8 @@ class RoomView {
     final int since;
     if (tasks.isNotEmpty) {
       if (!allFinished) return false;
-      final fin = _review;
+      final fin = records.lastIndexWhere((record) => record.finished != null && record.finished! >= tasks.length);
+      if (fin < 0) return false;
       if (asked > fin) {
         since = asked;
       } else {
@@ -443,20 +414,7 @@ class RoomView {
   Map<String, RoomSeat> get formerSeats => _seats.former;
 
   /// Tasks by id, in the order they were added.
-  late final Map<String, RoomTask> allTasks = _tasks();
-
-  /// An archive names the finished tasks its author observed. A concurrent
-  /// addition is still active even if it sorts ahead of that record.
-  late final Map<String, RoomTask> tasks = _currentTasks();
-
-  Map<String, RoomTask> _currentTasks() {
-    final archived = {
-      for (final record in records)
-        if (asMap(record.json['boardCleared']) case final archive?) ..._strings(archive['ids']),
-    };
-    if (archived.isEmpty) return allTasks;
-    return Map.of(allTasks)..removeWhere((id, task) => archived.contains(id) && task.state == RoomTaskState.done);
-  }
+  late final Map<String, RoomTask> tasks = _tasks();
 
   /// The task [seat] has in hand.
   RoomTask? held(String seat) => tasks.values

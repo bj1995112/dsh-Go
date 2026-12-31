@@ -85,11 +85,7 @@ class IslandHost extends ChangeNotifier {
 
   /// Whether an island for [spec] fits now (closing ones that rank lower).
   bool hasRoomFor(IslandSpec spec) =>
-      !_background &&
-      supported &&
-      !_rendererLost &&
-      _live[spec.key]?.visible != true &&
-      evictionsFor(spec.form, _liveView, max, key: spec.key) != null;
+      supported && !_rendererLost && evictionsFor(spec.form, _liveView, max, key: spec.key) != null;
 
   /// The live island for [spec], or a new one (closing others the policy
   /// ranks lower), already counted as shown by the caller's view (release it
@@ -101,33 +97,21 @@ class IslandHost extends ChangeNotifier {
     required IslandTheme theme,
     List<String> labels = const [],
     bool visible = true,
-    bool Function()? stillWanted,
   }) async {
     final warm = _live[spec.key];
     if (warm != null && warm.phase != IslandPhase.closed && warm.phase != IslandPhase.failed && warm.url == url) {
-      // A covered route still owns its Android view. Reuse only after detach.
-      if (warm.views == 0) {
-        attachView(warm);
-        setVisible(warm, visible);
-        return warm;
-      }
-      if (warm.visible || !visible) return null;
-      await _close(warm, because: IslandFailure.evicted);
-    } else if (warm != null) {
-      await _close(warm);
+      attachView(warm);
+      setVisible(warm, visible);
+      return warm;
     }
+    if (warm != null) await _close(warm);
     if (!supported || _rendererLost) return null;
     final book = await assets.recipes;
-    // The app can go to the background or switch conversations while the
-    // recipes load. Check again before opening the old conversation's URL.
-    if (_disposed || _background || _rendererLost || stillWanted?.call() == false) return null;
     final target = book.targetFor(spec, labels: labels);
     if (target == null) return null;
     // From here on no awaits until the island is in the pool: two views
     // asking at once must see each other.
-    if (_live.containsKey(spec.key)) {
-      return acquire(spec, url: url, theme: theme, labels: labels, visible: visible, stillWanted: stillWanted);
-    }
+    if (_live.containsKey(spec.key)) return acquire(spec, url: url, theme: theme, labels: labels, visible: visible);
     final evict = evictionsFor(spec.form, _liveView, max, key: spec.key);
     if (evict == null) return null;
     for (final key in evict) {
@@ -197,7 +181,6 @@ class IslandHost extends ChangeNotifier {
   /// A view stopped showing [handle]: it stays warm for a while.
   void detachView(IslandHandle handle) {
     handle.views = (handle.views - 1).clamp(0, 1 << 20);
-    if (_live[handle.spec.key] != handle) return;
     handle.lastSeen = DateTime.now();
     if (handle.views == 0) {
       handle.visible = false;
@@ -238,10 +221,8 @@ class IslandHost extends ChangeNotifier {
   }
 
   Future<void> _close(IslandHandle handle, {IslandFailure? because}) async {
-    // giveUp can synchronously close a handle already queued for eviction.
-    if (_live[handle.spec.key] != handle) return;
     _hiddenTimers.remove(handle.spec.key)?.cancel();
-    _live.remove(handle.spec.key);
+    if (_live[handle.spec.key] == handle) _live.remove(handle.spec.key);
     notifyListeners();
     await handle.close(because: because);
   }
@@ -256,13 +237,7 @@ class IslandHost extends ChangeNotifier {
 
   void _onPlatform(IslandPlatformEvent event) {
     switch (event) {
-      case IslandRendererGone(:final crashed):
-        if (_background && !crashed) {
-          // System reclamation while hidden is the same as a memory eviction.
-          // An overlay has no "reopen" button of its own.
-          unawaited(closeWhere((_) => true, IslandFailure.evicted));
-          return;
-        }
+      case IslandRendererGone():
         // One renderer serves every WebView of the app: all islands are gone.
         _rendererLost = true;
         unawaited(closeWhere((_) => true, IslandFailure.renderer));
@@ -291,7 +266,6 @@ class IslandHost extends ChangeNotifier {
     for (final h in _live.values) {
       if (h.visible && h.views > 0) unawaited(h.resume());
     }
-    notifyListeners();
   }
 
   @override

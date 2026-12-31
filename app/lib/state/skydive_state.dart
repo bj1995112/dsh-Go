@@ -6,18 +6,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../phone/skydive/skydive_auth.dart';
 import '../phone/skydive/skydive_channel.dart';
-import '../phone/skydive/skydive_gateway.dart';
 import '../voice/voice_bridge.dart';
 import 'voice_state.dart';
 
 export '../phone/skydive/skydive_auth.dart';
 export '../phone/skydive/skydive_channel.dart';
-export '../phone/skydive/skydive_gateway.dart';
 export '../voice/voice_bridge.dart' show VoicePermission;
 
 final skydiveAuthServiceProvider = Provider<SkydiveAuthService>((ref) => SkydiveAuthService());
-
-final skydiveGatewayStoreProvider = Provider((ref) => const SkydiveGatewayStore());
 
 final skydiveChannelProvider = Provider<SkydiveChannel>((ref) => SkydiveChannel());
 
@@ -107,8 +103,6 @@ class SkydiveState {
   const SkydiveState({
     this.loaded = false,
     this.credentials,
-    this.savedGateway,
-    this.gatewayUnreadable = false,
     this.pendingSession,
     this.authBusy = false,
     this.callbackListening = false,
@@ -150,10 +144,6 @@ class SkydiveState {
 
   final bool loaded;
   final SkydiveCredentials? credentials;
-  final SkydiveGateway? savedGateway;
-  final bool gatewayUnreadable;
-  SkydiveGateway? get gateway => savedGateway?.enabled == true ? savedGateway : null;
-  bool get hasService => !gatewayUnreadable && (gateway != null || credentials != null);
   final SkydivePkceSession? pendingSession;
   final bool authBusy;
   final bool callbackListening;
@@ -200,8 +190,6 @@ class SkydiveState {
   SkydiveState copyWith({
     bool? loaded,
     Object? credentials = _sentinel,
-    Object? savedGateway = _sentinel,
-    bool? gatewayUnreadable,
     Object? pendingSession = _sentinel,
     bool? authBusy,
     bool? callbackListening,
@@ -241,8 +229,6 @@ class SkydiveState {
     Object? lastStopReason = _sentinel,
   }) => SkydiveState(
     loaded: loaded ?? this.loaded,
-    savedGateway: identical(savedGateway, _sentinel) ? this.savedGateway : savedGateway as SkydiveGateway?,
-    gatewayUnreadable: gatewayUnreadable ?? this.gatewayUnreadable,
     credentials: identical(credentials, _sentinel) ? this.credentials : credentials as SkydiveCredentials?,
     pendingSession: identical(pendingSession, _sentinel) ? this.pendingSession : pendingSession as SkydivePkceSession?,
     authBusy: authBusy ?? this.authBusy,
@@ -309,7 +295,6 @@ class SkydiveController extends Notifier<SkydiveState> {
   Future<void>? _initialLoad;
   bool _startingSession = false;
   int _messageSeq = 0;
-  int _voiceRevision = 0;
 
   SkydiveAuthService get _auth => ref.read(skydiveAuthServiceProvider);
   SkydiveChannel get _channel => ref.read(skydiveChannelProvider);
@@ -378,24 +363,9 @@ class SkydiveController extends Notifier<SkydiveState> {
     }
 
     if (!ref.mounted) return;
-    SkydiveGateway? savedGateway;
-    var gatewayUnreadable = false;
-    try {
-      savedGateway = await ref.read(skydiveGatewayStoreProvider).read();
-    } on Object {
-      // An unreadable selection must not silently send the screen to ChatGPT.
-      gatewayUnreadable = true;
-    }
-    if (!ref.mounted) return;
-    if (gatewayUnreadable || savedGateway?.enabled == true) {
-      liveGrants = const {};
-      allowSettings = false;
-    }
     state = state.copyWith(
       loaded: true,
       credentials: creds,
-      savedGateway: savedGateway,
-      gatewayUnreadable: gatewayUnreadable,
       useAsExperimentalChannel: useExperimental,
       captureMode: captureMode,
       speed: speed,
@@ -413,62 +383,25 @@ class SkydiveController extends Notifier<SkydiveState> {
     );
   }
 
-  Future<bool> selectGateway(SkydiveGateway? saved) async {
-    await ensureLoaded();
-    if (!ref.mounted || state.sessionActive || _startingSession || state.probing || state.authBusy) return false;
-    state = state.copyWith(authBusy: true);
-    try {
-      final store = ref.read(skydiveGatewayStoreProvider);
-      // Switching back must not resurrect the previous account's control
-      // grants on restart. The OAuth credentials themselves stay untouched.
-      if (saved?.enabled != true && (state.gateway != null || state.gatewayUnreadable)) {
-        final prefs = await SharedPreferences.getInstance();
-        if (!await prefs.remove(_prefLiveGrants) || !await prefs.remove(_prefAllowSettings)) return false;
-      }
-      await store.save(saved);
-      if (!ref.mounted) return false;
-      // Removing an inactive gateway leaves the current ChatGPT session's
-      // permissions and probe result intact, just as on the next launch.
-      if (saved == null && state.savedGateway?.enabled == false) {
-        state = state.copyWith(savedGateway: null);
-        return true;
-      }
-      state = state.copyWith(
-        savedGateway: saved,
-        gatewayUnreadable: false,
-        liveGrants: const {},
-        allowSettings: false,
-        probeResult: null,
-        lastError: null,
-      );
-      return true;
-    } on Object {
-      return false;
-    } finally {
-      if (ref.mounted) state = state.copyWith(authBusy: false);
-    }
-  }
-
   Future<void> refreshStatus() async {
     await ensureLoaded();
-    final before = _voiceRevision;
     final native = await _channel.status();
     if (!ref.mounted) return;
-    final keepSession = _startingSession || before != _voiceRevision;
+    final keepStarting = _startingSession;
     state = state.copyWith(
       nativeStatus: native,
-      sessionActive: keepSession ? state.sessionActive : native.active,
-      phase: keepSession
+      sessionActive: keepStarting ? state.sessionActive : native.active,
+      phase: keepStarting
           ? state.phase
           : (native.active ? native.phase : (state.sessionActive ? 'idle' : state.phase)),
-      activeVoiceEnabled: keepSession
+      activeVoiceEnabled: keepStarting
           ? state.activeVoiceEnabled
           : (native.active ? native.voiceEnabled : false),
-      micMuted: keepSession ? state.micMuted : (native.active ? native.micMuted : false),
-      speakerMuted: keepSession
+      micMuted: keepStarting ? state.micMuted : (native.active ? native.micMuted : false),
+      speakerMuted: keepStarting
           ? state.speakerMuted
           : (native.active ? native.speakerMuted : !state.voicePlayback),
-      drawingCount: keepSession ? state.drawingCount : (native.active ? native.drawingCount : 0),
+      drawingCount: keepStarting ? state.drawingCount : (native.active ? native.drawingCount : 0),
       micPermissionBlocked: native.micPermissionGranted ? false : state.micPermissionBlocked,
       voiceNotice: native.micPermissionGranted ? null : state.voiceNotice,
     );
@@ -538,7 +471,6 @@ class SkydiveController extends Notifier<SkydiveState> {
           phase: event.paused ? 'paused_safety' : state.phase,
         );
       case SkydiveVoiceStateEvent(:final voiceEnabled, :final micMuted, :final speakerMuted):
-        _voiceRevision++;
         state = state.copyWith(
           activeVoiceEnabled: voiceEnabled,
           micMuted: micMuted,
@@ -602,7 +534,6 @@ class SkydiveController extends Notifier<SkydiveState> {
       case SkydiveErrorEvent(:final code, :final message):
         state = state.copyWith(lastError: '$code: $message');
       case SkydiveStoppedEvent(:final reason, :final topPackage):
-        _voiceRevision++;
         state = state.copyWith(
           sessionActive: false,
           activeVoiceEnabled: false,
@@ -764,13 +695,11 @@ class SkydiveController extends Notifier<SkydiveState> {
   Future<void> setLiveGrants(Set<SkydiveGrant> grants) async {
     final saved = Set<SkydiveGrant>.unmodifiable(grants);
     state = state.copyWith(liveGrants: saved);
-    if (state.gateway != null) return;
     await _savePref((prefs) => prefs.setStringList(_prefLiveGrants, saved.map((g) => g.name).toList()));
   }
 
   Future<void> setAllowSettings(bool allow) async {
     state = state.copyWith(allowSettings: allow);
-    if (state.gateway != null) return;
     await _savePref((prefs) => prefs.setBool(_prefAllowSettings, allow));
   }
 
@@ -901,21 +830,17 @@ class SkydiveController extends Notifier<SkydiveState> {
     await _savePref((prefs) => prefs.setBool(_prefVoicePlayback, enabled));
   }
 
-  // A successful method reply is a fallback for channels without a voice event.
-  // A more recent native state (including a HUD toggle) takes priority.
   Future<bool> setMicMuted(bool muted) async {
-    final before = _voiceRevision;
     final ok = await _channel.setMicMuted(muted);
-    if (ok && ref.mounted && state.activeVoiceEnabled && before == _voiceRevision) {
+    if (ok && ref.mounted) {
       state = state.copyWith(micMuted: muted);
     }
     return ok;
   }
 
   Future<bool> setSpeakerMuted(bool muted) async {
-    final before = _voiceRevision;
     final ok = await _channel.setSpeakerMuted(muted);
-    if (ok && ref.mounted && state.activeVoiceEnabled && before == _voiceRevision) {
+    if (ok && ref.mounted) {
       state = state.copyWith(speakerMuted: muted);
     }
     return ok;
@@ -955,32 +880,24 @@ class SkydiveController extends Notifier<SkydiveState> {
   // ── POC 1 Probe & POC 2 Live Session ──────────────────────────────────────
 
   Future<SkydiveProbeResult> runProbe() async {
-    await ensureLoaded();
-    if (state.gatewayUnreadable) {
-      const result = SkydiveProbeResult(ok: false, errorCode: 'gateway_unreadable');
-      state = state.copyWith(probeResult: result);
-      return result;
-    }
-    if (state.authBusy || state.probing) {
+    if (state.probing) {
       return state.probeResult ?? const SkydiveProbeResult(ok: false, errorCode: 'busy', errorMessage: '自检进行中');
     }
     state = state.copyWith(probing: true, probeResult: null, lastError: null);
     try {
-      final gateway = state.gateway;
-      final creds = gateway == null ? await _auth.ensureFreshCredentials() : null;
+      final creds = await _auth.ensureFreshCredentials();
       if (!ref.mounted) {
         return const SkydiveProbeResult(ok: false, errorCode: 'disposed', errorMessage: '页面已关闭');
       }
-      if (creds == null && gateway == null) {
+      if (creds == null) {
         const res = SkydiveProbeResult(ok: false, errorCode: 'not_logged_in', errorMessage: '请先登录 ChatGPT 账号');
         state = state.copyWith(probing: false, probeResult: res);
         return res;
       }
-      if (creds != null) state = state.copyWith(credentials: creds);
+      state = state.copyWith(credentials: creds);
       final result = await _channel.probe(
-        accessToken: creds?.accessToken ?? '',
-        accountId: creds?.accountId ?? '',
-        gateway: gateway,
+        accessToken: creds.accessToken,
+        accountId: creds.accountId,
         model: state.speed.defaultModel,
         reasoning: state.reasoning,
       );
@@ -1000,8 +917,7 @@ class SkydiveController extends Notifier<SkydiveState> {
     bool once = false,
     int? maxDurationSec,
   }) async {
-    await ensureLoaded();
-    if (!ref.mounted || _startingSession || state.sessionActive || state.gatewayUnreadable || state.authBusy) {
+    if (_startingSession || state.sessionActive) {
       return false;
     }
     final trimmedPrompt = prompt.trim();
@@ -1011,12 +927,10 @@ class SkydiveController extends Notifier<SkydiveState> {
       return false;
     }
     _startingSession = true;
-    _voiceRevision++;
     try {
-      final gateway = state.gateway;
-      final creds = gateway == null ? await _auth.ensureFreshCredentials() : null;
+      final creds = await _auth.ensureFreshCredentials();
       if (!ref.mounted) return false;
-      if (creds == null && gateway == null) {
+      if (creds == null) {
         state = state.copyWith(lastError: '请先登录 ChatGPT 账号');
         return false;
       }
@@ -1033,7 +947,7 @@ class SkydiveController extends Notifier<SkydiveState> {
             ]
           : const <SkydiveMessage>[];
       state = state.copyWith(
-        credentials: creds ?? state.credentials,
+        credentials: creds,
         lastError: null,
         lastStopReason: null,
         safetyAlert: null,
@@ -1051,9 +965,8 @@ class SkydiveController extends Notifier<SkydiveState> {
         speakerMuted: !state.voicePlayback,
       );
       final res = await _channel.startSession(
-        accessToken: creds?.accessToken ?? '',
-        accountId: creds?.accountId ?? '',
-        gateway: gateway,
+        accessToken: creds.accessToken,
+        accountId: creds.accountId,
         prompt: trimmedPrompt,
         captureMode: state.captureMode,
         speed: state.speed,
@@ -1082,13 +995,7 @@ class SkydiveController extends Notifier<SkydiveState> {
           micPermissionBlocked: needMic ? true : state.micPermissionBlocked,
           voiceNotice: needMic ? '需要麦克风权限才能开启原生实时语音控屏，请前往系统设置开启。' : state.voiceNotice,
           lastError: switch (res.errorCode) {
-            'gateway_incompatible' ||
-            'gateway_unauthorized' ||
-            'forbidden' ||
-            'appNotFound' ||
-            'launchNotVisible' ||
-            'launchDenied' ||
-            'launchCancelled' => res.errorCode,
+            'forbidden' || 'appNotFound' || 'launchNotVisible' || 'launchDenied' || 'launchCancelled' => res.errorCode,
             _ => res.errorMessage ?? res.errorCode ?? '启动实时会话失败',
           },
         );
@@ -1162,7 +1069,6 @@ class SkydiveController extends Notifier<SkydiveState> {
     if (ref.mounted && !ok) {
       state = state.copyWith(lastError: 'skydive_stop_failed');
     } else if (ref.mounted) {
-      _voiceRevision++;
       state = state.copyWith(
         lastError: null,
         sessionActive: false,

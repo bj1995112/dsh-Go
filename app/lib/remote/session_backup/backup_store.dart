@@ -3,17 +3,11 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
-import 'package:crypto/crypto.dart' as crypto;
 import 'package:cryptography/cryptography.dart';
 import 'package:cryptography/dart.dart';
-import 'package:dsh_client/dsh_client.dart'
-    show AssistantMessageEvent, DshClient, HistoryWindow, UserMessageEvent;
-import 'package:dsh_remote/dsh_remote.dart'
-    show RemoteRpcException, SessionImportResult, SessionTransferCancelledException, SessionTransferData;
+import 'package:dsh_remote/dsh_remote.dart' show RemoteRpcException, SessionImportResult, SessionTransferData;
 
 import '../secret_store.dart';
-
-part 'offline_history.dart';
 
 String newBackupId() {
   final random = Random.secure();
@@ -189,11 +183,9 @@ class SessionBackupStore {
   final _aes = DartAesGcm.with256bits();
   List<SessionBackup> _backups = [];
   List<BackupRestore> _restores = [];
-  List<OfflineChat> _offline = [];
 
   List<SessionBackup> get backups => List.unmodifiable(_backups);
   List<BackupRestore> get restores => List.unmodifiable(_restores);
-  List<OfflineChat> get offlineChats => List.unmodifiable(_offline);
 
   static Future<SessionBackupStore> open(Directory directory, SecretStore secrets) async {
     await directory.create(recursive: true);
@@ -223,9 +215,6 @@ class SessionBackupStore {
       store._restores = (json['restores'] as List)
           .map((e) => BackupRestore.fromJson(e as Map<String, dynamic>))
           .toList();
-      store._offline = [
-        for (final entry in json['offline'] as List? ?? const []) OfflineChat._fromJson(entry as Map<String, dynamic>),
-      ];
     }
     return store;
   }
@@ -254,8 +243,7 @@ class SessionBackupStore {
     }
   }
 
-  Future<void> _save(List<SessionBackup> backups, List<BackupRestore> restores, {List<OfflineChat>? offline}) async {
-    final chats = offline ?? _offline;
+  Future<void> _save(List<SessionBackup> backups, List<BackupRestore> restores) async {
     await _writeEncrypted(
       'catalog.enc',
       utf8.encode(
@@ -263,13 +251,11 @@ class SessionBackupStore {
           'version': 1,
           'backups': backups.map((e) => e.toJson()).toList(),
           'restores': restores.map((e) => e.toJson()).toList(),
-          if (chats.isNotEmpty) 'offline': chats.map((e) => e._toJson()).toList(),
         }),
       ),
     );
     _backups = backups;
     _restores = restores;
-    _offline = chats;
   }
 
   Future<void> add(SessionBackup backup, SessionTransferData data) async {
@@ -290,22 +276,6 @@ class SessionBackupStore {
     totalBytes: backup.totalBytes,
     sha256: backup.sha256,
   );
-
-  /// A catalog row alone is insufficient to skip a download. A missing,
-  /// truncated or corrupt local copy should be replaced by a fresh snapshot.
-  Future<bool> hasVerifiedData(SessionBackup backup) async {
-    try {
-      final data = await read(backup);
-      return data.gzipBytes.length == backup.totalBytes &&
-          crypto.sha256.convert(data.gzipBytes).toString() == backup.sha256;
-    } on FileSystemException {
-      return false;
-    } on ArgumentError {
-      return false;
-    } on SecretBoxAuthenticationError {
-      return false;
-    }
-  }
 
   Future<void> saveRestore(BackupRestore restore) =>
       _save(_backups, [restore, ..._restores.where((e) => e.requestId != restore.requestId)]);

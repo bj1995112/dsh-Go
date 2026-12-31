@@ -279,39 +279,6 @@ class HivePane extends StatelessWidget {
   }
 }
 
-/// The receipt belongs to the submitted revision, even if a room reconnects
-/// or somebody types the very same words again while the send is pending.
-class HiveDraft extends TextEditingController {
-  bool _sending = false, _disposed = false;
-  int _edits = 0;
-
-  Future<void> send(Future<bool> Function(String) submit, {required bool allowEmpty}) async {
-    final words = text.trim(), edits = _edits;
-    if (words.isEmpty && !allowEmpty || _sending) return;
-    Feel.tap();
-    _sending = true;
-    notifyListeners();
-    try {
-      if (await submit(words) && !_disposed && _edits == edits) clear();
-    } finally {
-      _sending = false;
-      if (!_disposed) notifyListeners();
-    }
-  }
-
-  @override
-  set value(TextEditingValue next) {
-    if (text != next.text) _edits++;
-    super.value = next;
-  }
-
-  @override
-  void dispose() {
-    _disposed = true;
-    super.dispose();
-  }
-}
-
 /// A line to write on with its send key.
 class HiveInput extends StatefulWidget {
   const HiveInput({
@@ -340,10 +307,10 @@ class HiveInput extends StatefulWidget {
   /// Inside a surface of its own (the room's composer): no field of its own is drawn.
   final bool bare;
 
-  /// True when it was taken. Null keeps the draft editable without sending.
-  final Future<bool> Function(String text)? onSend;
+  /// True when it was taken: the line is empty again.
+  final Future<bool> Function(String text) onSend;
   final double height;
-  final HiveDraft? controller;
+  final TextEditingController? controller;
   final FocusNode? focusNode;
   final bool autofocus;
 
@@ -352,8 +319,9 @@ class HiveInput extends StatefulWidget {
 }
 
 class _HiveInputState extends State<HiveInput> {
-  HiveDraft? _owned;
-  HiveDraft get _text => widget.controller ?? (_owned ??= HiveDraft());
+  TextEditingController? _owned;
+  TextEditingController get _text => widget.controller ?? (_owned ??= TextEditingController());
+  bool _sending = false;
   bool _pasting = false;
 
   KeyEventResult _hardwareKey(FocusNode node, KeyEvent event) {
@@ -384,8 +352,15 @@ class _HiveInputState extends State<HiveInput> {
   }
 
   Future<void> _send() async {
-    final send = widget.onSend;
-    if (send != null) await _text.send(send, allowEmpty: widget.sendEmpty);
+    final controller = _text, draft = controller.text;
+    final text = draft.trim();
+    if (text.isEmpty && !widget.sendEmpty || _sending) return;
+    Feel.tap();
+    setState(() => _sending = true);
+    final taken = await widget.onSend(text);
+    if (!mounted) return;
+    setState(() => _sending = false);
+    if (taken && controller == _text && controller.text == draft) controller.clear();
   }
 
   @override
@@ -454,9 +429,7 @@ class _HiveInputState extends State<HiveInput> {
             listenable: _text,
             builder: (context, _) {
               // Quiet while there is nothing to send, the chat's own blue once there is.
-              final ready =
-                      widget.onSend != null && (_text.text.trim().isNotEmpty || widget.sendEmpty) && !_text._sending,
-                  scheme = theme.colorScheme;
+              final ready = (_text.text.trim().isNotEmpty || widget.sendEmpty) && !_sending, scheme = theme.colorScheme;
               return Tooltip(
                 message: context.l10n.hiveSend,
                 child: Semantics(

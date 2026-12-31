@@ -19,7 +19,6 @@ import 'connection_state.dart';
 import 'plugins_state.dart';
 import 'session_control_stream.dart';
 import 'sessions_state.dart';
-import 'usage_state.dart';
 
 /// Every session of the active host by id, subagent children included.
 final hostSessionsProvider = Provider<Map<String, SessionSummary>>((ref) {
@@ -61,8 +60,6 @@ class SubagentNode {
     required this.state,
     this.title,
     this.timing,
-    this.lastUsedModel,
-    this.totalTokens,
     this.createdAt,
     this.children = const [],
   });
@@ -78,10 +75,6 @@ class SubagentNode {
   /// The child's own session title, when it differs from [label].
   final String? title;
   final SubagentTiming? timing;
-
-  /// Both come from this child's list hints. A pending model may never run.
-  final ModelSelection? lastUsedModel;
-  final int? totalTokens;
   final DateTime? createdAt;
   final List<SubagentNode> children;
 
@@ -161,10 +154,6 @@ List<SubagentNode> _buildLineage(
     final title = summary?.title?.trim();
     final label = entry.label ?? identity?.label ?? title;
     final mode = entry.mode == SubagentMode.unknown && identity != null ? identity.mode : entry.mode;
-    final hints = mode == SubagentMode.external ? null : summary?.projections;
-    final usage = hints != null && hints.has('tokenUsage')
-        ? SessionUsage.fromProjections(hints.values)
-        : SessionUsage.empty;
     nodes.add(
       SubagentNode(
         id: entry.id,
@@ -174,8 +163,6 @@ List<SubagentNode> _buildLineage(
         state: mode == SubagentMode.external ? AgentRunState.idle : _stateOf(summary),
         title: title == null || title.isEmpty || title == label ? null : title,
         timing: summary?.projections.subagentTiming,
-        lastUsedModel: hints?.lastUsedModel,
-        totalTokens: usage.hasTokens ? usage.input + usage.output : null,
         createdAt: entry.createdAt,
         children: _buildLineage(entry.id, sessions, childrenByParent, depth + 1, visited),
       ),

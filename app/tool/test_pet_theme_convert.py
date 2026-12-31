@@ -279,8 +279,7 @@ class GenericInputTest(unittest.TestCase):
         data = {'frames': frames, 'meta': {'image': 'sprite.png',
                 'frameTags': [{'name': 'idle', 'from': 0, 'to': 1},
                               {'name': 'thinking', 'from': 2, 'to': 2}]}}
-        with open(os.path.join(self.dir, 'sprite.json'), 'w') as manifest:
-            json.dump(data, manifest)
+        json.dump(data, open(os.path.join(self.dir, 'sprite.json'), 'w'))
         pack = C.build(self.dir, self.out, 'ase')
         self.assertEqual(len(pack['animations']['idle']['frames']), 2)
         self.assertEqual(len(pack['animations']['thinking']['frames']), 1)

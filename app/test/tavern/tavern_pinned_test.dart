@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:dsh_app/tavern/deferred_tavern.dart';
 import 'package:dsh_app/tavern/tavern_pinned.dart';
 import 'package:dsh_app/tavern/tavern_preview.dart';
@@ -40,14 +38,9 @@ class _Pinning extends PreviewTavern {
 
   Map<String, Object?> values;
   final List<String> pins;
-  Future<void>? delay;
 
   @override
-  Future<TavernStateSnapshot> readState(String chatId) async {
-    final snapshot = _state(values, pins: pins);
-    await delay;
-    return snapshot;
-  }
+  Future<TavernStateSnapshot> readState(String chatId) async => _state(values, pins: pins);
 }
 
 void main() {
@@ -97,21 +90,5 @@ void main() {
     await tester.runAsync(() => inner.sendOnly(chat, '我上楼了。'));
     await tester.pumpAndSettle();
     expect(find.text('好感 6 · 地点 二楼'), findsOneWidget);
-
-    // A slow read for an earlier selection can finish after the next one.
-    final pending = Completer<void>();
-    inner.delay = pending.future;
-    inner.values = {'地点': '走廊'};
-    await tester.runAsync(() => inner.sendOnly(chat, '我走过走廊。'));
-    await tester.pumpAndSettle();
-    inner.delay = null;
-    inner.values = {'地点': '书房'};
-    await tester.runAsync(() => inner.sendOnly(chat, '我进了书房。'));
-    await tester.pumpAndSettle();
-    expect(find.text('地点 书房'), findsOneWidget);
-    pending.complete();
-    await tester.pumpAndSettle();
-    expect(find.text('地点 书房'), findsOneWidget);
-    expect(find.text('地点 走廊'), findsNothing);
   });
 }

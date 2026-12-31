@@ -78,8 +78,6 @@
       }
     }
   },
-  "plugslotsNewCommandTitle": "在新对话中执行这条命令？",
-  "plugslotsNewCommandRun": "新建并执行",
   "plugslotsNeedsChat": "先打开一个对话",
   "plugslotsFromPlugin": "来自「{plugin}」",
   "@plugslotsFromPlugin": {
@@ -237,6 +235,5 @@
         "type": "String"
       }
     }
-  },
-  "plugslotsDraftPreserved": "草稿未替换，已保留当前文字。"
+  }
 }

@@ -35,10 +35,7 @@ void main() {
     final client = await connect();
     addTearDown(client.close);
 
-    final sending = client.uploadFile('s1', [1, 2, 3], name: 'notes.md');
-    expect(client.pendingFileTransfers, isNotNull);
-    final receipt = await sending;
-    expect(client.pendingFileTransfers, isNull);
+    final receipt = await client.uploadFile('s1', [1, 2, 3], name: 'notes.md');
     expect(receipt.receiptId, 'r1');
     expect(receipt.attachment.name, 'notes.md');
     expect(receipt.attachment.bytes, 3);
@@ -73,7 +70,10 @@ void main() {
         'ok': true,
         'value': {'receiptId': ?id},
       };
-      await expectLater(client.tryStagePromptFile('s1', [1], name: 'notes.md'), throwsA(isA<DshProtocolException>()));
+      await expectLater(
+        client.tryStagePromptFile('s1', [1], name: 'notes.md'),
+        throwsA(isA<DshProtocolException>()),
+      );
     }
     expect(host.rpcCalls, hasLength(4));
   });

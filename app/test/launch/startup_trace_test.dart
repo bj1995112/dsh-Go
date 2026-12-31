@@ -2,7 +2,6 @@
 
 import 'dart:async';
 
-import 'package:dsh_app/diagnostics/app_error_log.dart';
 import 'package:dsh_app/launch/launch_state.dart';
 import 'package:dsh_app/launch/startup_trace.dart';
 import 'package:flutter/services.dart';
@@ -15,8 +14,6 @@ void main() {
   setUp(() {
     said = [];
     StartupTrace.reset();
-    final previous = StartupTrace.limit;
-    addTearDown(() => StartupTrace.limit = previous);
     StartupTrace.limit = const Duration(milliseconds: 20);
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
       const MethodChannel('dsh/startup'),
@@ -35,11 +32,6 @@ void main() {
   testWidgets('a step that throws is noted and the app goes on', (tester) async {
     await tester.runAsync(() => StartupTrace.step('paths', () async => throw StateError('no')));
     expect(said.last, 'mark:paths failed: Bad state: no');
-  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
-
-  testWidgets('a failed preload masks credentials before notifying the native startup watch', (tester) async {
-    await tester.runAsync(() => StartupTrace.step('agent', () async => throw StateError('lookup token=test-only')));
-    expect(said, ['mark:agent…', 'mark:agent failed: Bad state: lookup token=•••']);
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
   testWidgets('a step that works just passes', (tester) async {
@@ -116,26 +108,15 @@ void main() {
     await tester.runAsync(() => StartupTrace.step('language', () async => null));
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
-  testWidgets('Android recovers from a failed preload without calling the iOS startup watch', (tester) async {
-    await StartupTrace.step('agent', () async => throw StateError('lookup token=test-only'));
-    await tester.pump();
-    expect(said, isEmpty);
-    final reported = appErrorLog.snapshot().last;
-    expect(reported.message, contains('agent'));
-    expect(reported.message, isNot(contains('test-only')));
-  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
-
-  testWidgets('desktop keeps its startup contract unless this is a HarmonyOS build', (tester) async {
+  testWidgets('other platforms run the step as they always did, and say nothing', (tester) async {
     await tester.runAsync(() async {
       var ran = false;
       await StartupTrace.step('language', () async => ran = true);
       expect(ran, isTrue);
-      const hap = bool.fromEnvironment('DSH_OHOS_BUILD');
-      final failed = StartupTrace.step('launch', () async => throw StateError('no'));
-      await expectLater(failed, hap ? completes : throwsStateError);
+      await expectLater(StartupTrace.step('launch', () async => throw StateError('no')), throwsStateError);
     });
     StartupTrace.mark('x');
     StartupTrace.finished();
     expect(said, isEmpty);
-  }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
+  }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 }

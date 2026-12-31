@@ -20,10 +20,6 @@ class _AssistantSettingsState extends State<_AssistantSettings> {
   static const _app = MethodChannel('dsh/app');
   late final AppLifecycleListener _lifecycle;
   late Future<Map<String, bool>?> _status;
-  bool _settingsMissing = false;
-  bool _permissionsMissing = false;
-  bool _askingCalendar = false;
-  bool _calendarDenied = false;
 
   Future<Map<String, bool>?> _read() => _app.invokeMapMethod<String, bool>('companionAssistantStatus');
 
@@ -42,40 +38,12 @@ class _AssistantSettingsState extends State<_AssistantSettings> {
     super.dispose();
   }
 
-  Future<void> _openAndroidSettings({bool permissions = false}) async {
-    final method = permissions ? 'openCompanionPermissions' : 'openCompanionAssistantSettings';
-    bool? opened;
-    try {
-      opened = await _app.invokeMethod<bool>(method);
-    } on PlatformException {
-      opened = false;
+  Future<void> _openAndroidSettings() async {
+    final opened = await _app.invokeMethod<bool>('openCompanionAssistantSettings');
+    if (mounted && opened != true) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(context.l10n.companionAssistantSettingsMissing)));
     }
-    if (!mounted) return;
-    setState(() {
-      if (permissions) {
-        _permissionsMissing = opened == false;
-      } else {
-        _settingsMissing = opened != true;
-      }
-    });
-  }
-
-  Future<void> _requestCalendar() async {
-    if (_askingCalendar) return;
-    setState(() => _askingCalendar = true);
-    bool? granted;
-    try {
-      granted = await _app.invokeMethod<bool>('requestCompanionCalendar');
-    } on PlatformException {
-      granted = false;
-    }
-    if (!mounted) return;
-    setState(() {
-      _askingCalendar = false;
-      // A cancelled dialog or an older native host can return null. Query actual access either way.
-      _calendarDenied = granted == false;
-      _status = _read();
-    });
   }
 
   @override
@@ -97,9 +65,7 @@ class _AssistantSettingsState extends State<_AssistantSettings> {
                   children: [
                     SettingsTile(
                       title: l10n.companionAssistantChoose,
-                      subtitle: _settingsMissing
-                          ? l10n.companionAssistantSettingsMissing
-                          : status?['selected'] == true
+                      subtitle: status?['selected'] == true
                           ? l10n.companionAssistantSelected
                           : l10n.companionAssistantChooseHint,
                       onTap: _openAndroidSettings,
@@ -118,25 +84,16 @@ class _AssistantSettingsState extends State<_AssistantSettings> {
                       SettingsTile(
                         title: l10n.companionAssistantCalendarAccess,
                         subtitle: status['calendarAllowed'] == true
-                            ? (_permissionsMissing
-                                  ? l10n.companionAssistantPermissionsMissing
-                                  : l10n.companionAssistantCalendarAllowed)
+                            ? l10n.companionAssistantCalendarAllowed
                             : l10n.companionAssistantCalendarHint,
-                        onTap: _askingCalendar
-                            ? null
-                            : status['calendarAllowed'] == true
-                            ? () => _openAndroidSettings(permissions: true)
-                            : _requestCalendar,
+                        onTap: () => _app.invokeMethod<void>(
+                          status['calendarAllowed'] == true ? 'openCompanionPermissions' : 'requestCompanionCalendar',
+                        ),
                       ),
                     if (status?['calendarAllowed'] == false)
                       SettingsTile(
                         title: l10n.companionAssistantAppPermissions,
-                        subtitle: _permissionsMissing
-                            ? l10n.companionAssistantPermissionsMissing
-                            : _calendarDenied
-                            ? l10n.companionAssistantCalendarDenied
-                            : null,
-                        onTap: () => _openAndroidSettings(permissions: true),
+                        onTap: () => _app.invokeMethod<void>('openCompanionPermissions'),
                       ),
                   ],
                 );

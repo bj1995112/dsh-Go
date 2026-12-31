@@ -64,10 +64,7 @@ class FakeSettings extends SettingsController {
   Future<void> reloadCredentials() async {}
 
   @override
-  Future<bool> setThemeMode(ThemeMode mode) async {
-    state = state.copyWith(themeMode: mode);
-    return true;
-  }
+  Future<void> setThemeMode(ThemeMode mode) async => state = state.copyWith(themeMode: mode);
 
   @override
   Future<void> setAutoStartLocal(bool value) async => state = state.copyWith(autoStartLocal: value);

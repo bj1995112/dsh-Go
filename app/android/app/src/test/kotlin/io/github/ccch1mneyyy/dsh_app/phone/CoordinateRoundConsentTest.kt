@@ -18,13 +18,6 @@ class CoordinateRoundConsentTest {
             }
         })
         fun resolve(verdict: SafetyGate.Verdict) = gate.resolve(verdict, SerialWorker.Scope(), owner)
-        fun approveOnce(verdict: SafetyGate.Verdict) {
-            val prompt = verdict as SafetyGate.Verdict.Confirm
-            assertFalse(prompt.request.allowRound)
-            assertNull(prompt.request.visualScope)
-            decision = Decision.ALLOW_ONCE
-            assertTrue(resolve(prompt) is SafetyGate.Result.Go)
-        }
         fun tap(pkg: String = "example.app", gesture: PhoneAction.CoordinateGesture = PhoneAction.CoordinateGesture.TAP,
                 target: TargetInfo? = null): SafetyGate.Verdict = gate.checkWrite(WriteKind.TAP_XY, target, pkg, "Example",
             point = 10 to 20, coordinate = PhoneAction.TapXY("s1", 10, 20, gesture, 30, 40))
@@ -54,7 +47,7 @@ class CoordinateRoundConsentTest {
         for (gesture in listOf(PhoneAction.CoordinateGesture.LONG, PhoneAction.CoordinateGesture.SWIPE)) {
             val f = Fixture()
             f.approveApp()
-            repeat(2) { f.approveOnce(f.tap(gesture = gesture)) }
+            repeat(2) { assertTrue(f.resolve(f.tap(gesture = gesture)) is SafetyGate.Result.Go) }
             assertEquals(3, f.asks)
         }
     }
@@ -63,7 +56,7 @@ class CoordinateRoundConsentTest {
         val f = Fixture()
         f.approveApp()
         f.policy = PhonePolicies(confirmEveryWritePackages = listOf("example.app"))
-        repeat(2) { f.approveOnce(f.tap()) }
+        repeat(2) { assertTrue(f.resolve(f.tap()) is SafetyGate.Result.Go) }
         assertEquals(3, f.asks)
     }
 
@@ -71,11 +64,8 @@ class CoordinateRoundConsentTest {
         val f = Fixture()
         f.approveApp()
         val sensitive = TargetInfo("s1", 2, "按钮", "立即支付", "example.app", "Example", false, false, false)
-        repeat(2) { f.approveOnce(f.tap(target = sensitive)) }
+        repeat(2) { assertTrue(f.resolve(f.tap(target = sensitive)) is SafetyGate.Result.Go) }
         assertEquals(3, f.asks)
-        f.decision = Decision.ALLOW_APP_FOR_TASK
-        assertEquals("denied", (f.resolve(f.tap(target = sensitive)) as SafetyGate.Result.No).decision)
-        assertEquals(4, f.asks)
         val secret = TargetInfo("s1", 3, "输入框", "验证码", "example.app", "Example", false, true, true)
         assertEquals("secret-field", (f.tap(target = secret) as SafetyGate.Verdict.Refuse).rule)
     }

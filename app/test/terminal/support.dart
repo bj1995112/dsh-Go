@@ -220,8 +220,6 @@ Future<void> pumpTerminalPage(
   FakeTerminalBackend backend, {
   Brightness brightness = Brightness.light,
   double textScale = 1,
-  String? input,
-  String? cwd,
   List<Override> overrides = const [],
 }) async {
   // Real fonts: the key row measures its labels (the test font draws every
@@ -235,7 +233,7 @@ Future<void> pumpTerminalPage(
       home: MediaQuery.withClampedTextScaling(
         minScaleFactor: textScale,
         maxScaleFactor: textScale,
-        child: TerminalPage(sessionId: 's1', input: input, cwd: cwd),
+        child: const TerminalPage(sessionId: 's1'),
       ),
     ),
   );

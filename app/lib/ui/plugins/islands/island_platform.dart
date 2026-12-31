@@ -1,9 +1,8 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-
-import '../../../app_platform.dart';
 
 /// The phone, as the island budget sees it (§7).
 @immutable
@@ -85,9 +84,6 @@ abstract class IslandPlatform {
   Future<void> pause(int webViewId);
   Future<void> resume(int webViewId);
 
-  /// Persist a completed browser login before Android can stop the process.
-  Future<void> flushCookies() async {}
-
   /// `WebView.destroy()`; call only once no WebViewWidget shows it.
   Future<void> destroy(int webViewId);
 
@@ -100,7 +96,7 @@ abstract class IslandPlatform {
 class MethodChannelIslandPlatform extends IslandPlatform {
   MethodChannelIslandPlatform([MethodChannel? channel, String? operatingSystem])
     : _channel = channel ?? const MethodChannel('dsh/islands'),
-      _ohos = (operatingSystem ?? (kIsWeb ? 'web' : appOperatingSystem)) == 'ohos';
+      _ohos = (operatingSystem ?? (kIsWeb ? 'web' : Platform.operatingSystem)) == 'ohos';
 
   final MethodChannel _channel;
 
@@ -175,13 +171,6 @@ class MethodChannelIslandPlatform extends IslandPlatform {
 
   @override
   Future<void> resume(int webViewId) => _call<void>(() => _channel.invokeMethod<void>('resume', {'id': webViewId}));
-
-  @override
-  Future<void> flushCookies() async {
-    if (defaultTargetPlatform == TargetPlatform.android && !_ohos) {
-      await _call<void>(() => _channel.invokeMethod<void>('flushCookies'));
-    }
-  }
 
   @override
   Future<void> destroy(int webViewId) => _call<void>(() => _channel.invokeMethod<void>('destroy', {'id': webViewId}));

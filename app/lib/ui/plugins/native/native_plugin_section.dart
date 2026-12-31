@@ -79,7 +79,6 @@ class NativePluginPanels extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    ref.watch(nativeCatalogObservationProvider);
     final panelsOn = ref.watch(nativeSurfaceOnProvider((package, NativeSurface.panel)));
     final canvasesOn = ref.watch(nativeSurfaceOnProvider((package, NativeSurface.canvases)));
     final panels = panelsOn
@@ -133,7 +132,6 @@ class NativePluginSection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    ref.watch(nativeCatalogObservationProvider);
     final l10n = context.l10n;
     final plugin = ref.watch(nativeContributionsProvider.select((c) => c.plugin(package)));
     if (plugin == null) return const SizedBox.shrink();
@@ -271,7 +269,6 @@ class NativePluginIssuesPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    ref.watch(nativeCatalogObservationProvider);
     final l10n = context.l10n;
     final plugin = ref.watch(nativeContributionsProvider.select((c) => c.plugin(package)));
     final diagnostics = ref.watch(nativePluginDiagnosticsProvider(package));

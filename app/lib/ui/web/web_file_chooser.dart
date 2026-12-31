@@ -1,11 +1,10 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 import 'package:webview_flutter_android/webview_flutter_android.dart';
-
-import '../../app_platform.dart';
 
 /// A document chooser belongs to the document that requested it. Navigation,
 /// a renderer loss or disposal retires it even if Android returns a file later.
@@ -15,7 +14,7 @@ import '../../app_platform.dart';
 class WebFileChooser {
   WebFileChooser({MethodChannel? channel, bool? ohos, this._canChoose})
     : _channel = channel ?? const MethodChannel('dsh/web-files'),
-      _ohos = ohos ?? appOperatingSystem == 'ohos';
+      _ohos = ohos ?? Platform.operatingSystem == 'ohos';
 
   final MethodChannel _channel;
   final bool _ohos;

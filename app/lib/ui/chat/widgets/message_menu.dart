@@ -9,14 +9,12 @@ import 'package:flutter/material.dart';
 
 import '../../../feel/feel.dart';
 import '../../../l10n/l10n.dart';
-import '../../../state/attachments.dart' show chatImageThumbnail;
 import '../../common/app_sheet.dart';
 import '../../settings/settings_widgets.dart' show SettingsTile;
 import '../../theme/app_icons.dart';
 import '../../theme/theme.dart';
 import '../render/markdown_body.dart';
 import 'message_actions.dart' show copyMessage;
-import 'message_translation.dart';
 
 /// What the message menu offers, in its order. The ones that open a new conversation
 /// ([forks]) sit in the second group.
@@ -29,8 +27,7 @@ enum MessageAction {
   secondLook(AppIcons.hive),
   regenerate(AppIcons.regenerate),
   branch(AppIcons.fork),
-  edit(AppIcons.edit),
-  branchBefore(AppIcons.fork);
+  edit(AppIcons.edit);
 
   const MessageAction(this.icon);
   final IconData icon;
@@ -44,7 +41,6 @@ enum MessageAction {
     MessageAction.secondLook => appL10n.hiveLook,
     MessageAction.regenerate => appL10n.chatRegenerate,
     MessageAction.branch => appL10n.chatBranchFromHere,
-    MessageAction.branchBefore => appL10n.chatBranchBeforePrompt,
     MessageAction.edit => appL10n.chatEditAndResend,
   };
 
@@ -52,14 +48,13 @@ enum MessageAction {
     MessageAction.secondLook => appL10n.hiveLookHint,
     MessageAction.regenerate => appL10n.chatRegenerateHint,
     MessageAction.branch => appL10n.chatBranchHint,
-    MessageAction.branchBefore => appL10n.chatBranchBeforePromptHint,
     MessageAction.edit => appL10n.chatEditResendHint,
     _ => null,
   };
 
   /// Opens a new conversation (a fork); the second group.
   bool get forks => switch (this) {
-    MessageAction.regenerate || MessageAction.branch || MessageAction.edit || MessageAction.branchBefore => true,
+    MessageAction.regenerate || MessageAction.branch || MessageAction.edit => true,
     _ => false,
   };
 }
@@ -94,8 +89,12 @@ Future<MessageAction?> showMessageMenu(
     for (final action in MessageAction.values)
       if (actions.contains(action)) action,
   ];
-  Widget menu(BuildContext sheet, VoidCallback? translate, TranslationToggle? automatic) {
-    return MenuSheet(
+  return showAppSheet<MessageAction>(
+    context,
+    // As tall as the rows need (up to the screen), not the default 9/16:
+    // a reply's full menu would otherwise hide its last rows below a scroll.
+    isScrollControlled: true,
+    builder: (sheet) => MenuSheet(
       preview: MenuTextPreview(text),
       groups: [
         for (final forks in [false, true])
@@ -108,26 +107,6 @@ Future<MessageAction?> showMessageMenu(
                   hint: action.hint,
                   onTap: () => Navigator.pop(sheet, action),
                 ),
-            if (!forks && translate != null)
-              MenuItem(
-                icon: AppIcons.translate,
-                label: sheet.l10n.chatTranslate,
-                hint: sheet.l10n.chatTranslateHint,
-                onTap: () {
-                  Navigator.pop(sheet);
-                  translate();
-                },
-              ),
-            if (!forks && automatic != null)
-              MenuItem(
-                icon: AppIcons.translate,
-                label: automatic.enabled ? sheet.l10n.chatTranslateNewRepliesOff : sheet.l10n.chatTranslateNewReplies,
-                hint: automatic.enabled ? null : sheet.l10n.chatTranslateNewRepliesHint,
-                onTap: () {
-                  automatic.toggle();
-                  Navigator.pop(sheet);
-                },
-              ),
           ],
         for (final group in extra)
           [
@@ -144,15 +123,7 @@ Future<MessageAction?> showMessageMenu(
           ],
       ],
       titles: [null, null, for (final group in extra) group.title],
-    );
-  }
-
-  return showAppSheet<MessageAction>(
-    context,
-    // As tall as the rows need (up to the screen), not the default 9/16:
-    // a reply's full menu would otherwise hide its last rows below a scroll.
-    isScrollControlled: true,
-    builder: TranslatableMessage.menuBuilder(context, text, menu),
+    ),
   );
 }
 
@@ -287,7 +258,7 @@ class MenuImagePreview extends StatelessWidget {
           child: SizedBox.square(
             dimension: size,
             child: Image(
-              image: chatImageThumbnail(image, width: size, dpr: dpr),
+              image: ResizeImage(image, width: (size * dpr).round(), policy: ResizeImagePolicy.fit),
               fit: BoxFit.cover,
               gaplessPlayback: true,
               errorBuilder: (_, _, _) => ColoredBox(color: placeholder),

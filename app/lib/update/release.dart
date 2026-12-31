@@ -57,7 +57,7 @@ final _fileName = RegExp(r'^[0-9A-Za-z][0-9A-Za-z._+-]*$');
 
 /// One downloadable APK.
 class ReleaseAsset {
-  const ReleaseAsset({required this.name, required this.url, this.size, this.sha256, this.runtimeVersion});
+  const ReleaseAsset({required this.name, required this.url, this.size, this.sha256});
 
   final String name;
   final Uri url;
@@ -68,11 +68,7 @@ class ReleaseAsset {
   /// Lowercase hex; null until resolved (GitHub API without a digest).
   final String? sha256;
 
-  /// Packaged Android runtime including its ABI-specific recipe hash, if published.
-  final String? runtimeVersion;
-
-  ReleaseAsset withSha256(String sha256) =>
-      ReleaseAsset(name: name, url: url, size: size, sha256: sha256, runtimeVersion: runtimeVersion);
+  ReleaseAsset withSha256(String sha256) => ReleaseAsset(name: name, url: url, size: size, sha256: sha256);
 }
 
 /// A `DSHDLT01` patch (lib/update/delta.dart) that builds a release's APK from
@@ -221,13 +217,7 @@ class ReleaseInfo {
     if (pageUrl case final url?) 'page': url.toString(),
     'assets': {
       for (final MapEntry(key: flavor, value: asset) in apks.entries)
-        flavor.name: {
-          'name': asset.name,
-          'url': asset.url.toString(),
-          'size': ?asset.size,
-          'sha256': ?asset.sha256,
-          'runtime': ?asset.runtimeVersion,
-        },
+        flavor.name: {'name': asset.name, 'url': asset.url.toString(), 'size': ?asset.size, 'sha256': ?asset.sha256},
       if (desktopAsset case final desk?)
         desktopAssetKey: {'name': desk.name, 'url': desk.url.toString(), 'size': ?desk.size, 'sha256': ?desk.sha256},
     },
@@ -340,11 +330,9 @@ ReleaseInfo parseUpdateManifest(Object? json, {Uri? base}) {
       final raw = value['url'] as String?;
       final url = raw == null ? githubReleaseAsset(tag, name) : (base?.resolve(raw) ?? Uri.tryParse(raw));
       if (url == null || !url.hasScheme || !_fileName.hasMatch(name)) continue;
-      final runtime = value['runtime'] ?? json['runtime'];
       apks[flavor] = ReleaseAsset(
         name: name,
         url: url,
-        runtimeVersion: runtime is String && runtime.trim().isNotEmpty ? runtime.trim() : null,
         size: (value['size'] as num?)?.toInt(),
         sha256: normalizeSha256(value['sha256']),
       );

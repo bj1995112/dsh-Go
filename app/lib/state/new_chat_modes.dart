@@ -10,8 +10,7 @@ import 'package:dsh_client/dsh_client.dart' show AgentPresetInfo, ModelSelection
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'draft_store.dart' show ChatDraftOwner, sshDraftTarget;
-import 'hosts_state.dart' show HostKind, HostsController;
+import 'hosts_state.dart' show HostRef;
 import 'models_state.dart' show modelSelectionScopeProvider;
 
 /// Presets a new chat never offers: the companion room's own preset is set up
@@ -128,12 +127,9 @@ class OwedSetups extends Notifier<Map<String, OwedSetup>> {
   late Future<void> _restored;
 
   /// Written before the saved setups were in: this run's value wins.
-  Set<String>? _touched = {};
+  final _touched = <String>{};
 
-  Future<void> get ready => _restored;
-
-  static String key(ChatDraftOwner owner, String sessionId) =>
-      jsonEncode([owner.host.kind.name, owner.host.id, sessionId, ?owner.sshTarget]);
+  static String key(HostRef host, String sessionId) => jsonEncode([host.kind.name, host.id, sessionId]);
 
   @override
   Map<String, OwedSetup> build() {
@@ -143,62 +139,41 @@ class OwedSetups extends Notifier<Map<String, OwedSetup>> {
 
   Future<void> _restore() async {
     final restored = <String, OwedSetup>{};
-    var migrated = false;
     try {
-      final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString(preferenceKey);
+      final raw = (await SharedPreferences.getInstance()).getString(preferenceKey);
       if (raw != null) {
         for (final MapEntry(:key, :value) in (jsonDecode(raw) as Map).entries) {
           final setup = OwedSetup.fromJson(value);
           if (!setup.isEmpty) restored[key as String] = setup;
-        }
-        // Old records identified SSH accounts by editable host id alone.
-        // Bind to the saved destination before an edit or removal. A deleted
-        // host has no owner left to inherit its unconfirmed permissions.
-        final targets = {
-          for (final h in HostsController.decodeSaved(prefs.getString(HostsController.prefsKey)))
-            h.id: sshDraftTarget(h),
-        };
-        for (final old in restored.keys.toList()) {
-          if (jsonDecode(old) case ['ssh', final String id, final String session]) {
-            final setup = restored.remove(old)!;
-            migrated = true;
-            if (targets[id] case final target?) {
-              restored.putIfAbsent(jsonEncode([HostKind.ssh.name, id, session, target]), () => setup);
-            }
-          }
         }
       }
     } catch (_) {
       // No preferences backend (tests) or an unreadable value: nothing owed.
     }
     if (!ref.mounted) return;
-    restored.removeWhere((key, _) => _touched!.contains(key));
-    _touched = null;
+    restored.removeWhere((key, _) => _touched.contains(key));
     state = Map.unmodifiable({...restored, ...state});
-    if (migrated) await _write();
   }
 
-  OwedSetup? of(ChatDraftOwner owner, String sessionId) => state[key(owner, sessionId)];
+  OwedSetup? of(HostRef host, String sessionId) => state[key(host, sessionId)];
 
   /// Records what [sessionId] owes; an empty [setup] settles it.
-  void put(ChatDraftOwner owner, String sessionId, OwedSetup setup) {
-    final k = key(owner, sessionId);
-    if (_touched == null && setup.isEmpty && !state.containsKey(k)) return;
-    _touched?.add(k);
+  void put(HostRef host, String sessionId, OwedSetup setup) {
+    final k = key(host, sessionId);
+    _touched.add(k);
     final next = {...state}..remove(k);
     if (!setup.isEmpty) next[k] = setup;
     final keep = next.entries.skip(next.length > limit ? next.length - limit : 0);
     state = Map.unmodifiable(Map.fromEntries(keep));
-    unawaited(_restored.then((_) => _write()));
+    unawaited(_write());
   }
 
   /// The Host confirmed these picks: each leaves if it is still what is owed.
-  void settled(ChatDraftOwner owner, String sessionId, {String? preset, String? permission, ModelSelection? model}) {
-    final owed = of(owner, sessionId);
+  void settled(HostRef host, String sessionId, {String? preset, String? permission, ModelSelection? model}) {
+    final owed = of(host, sessionId);
     if (owed == null) return;
     put(
-      owner,
+      host,
       sessionId,
       OwedSetup(
         preset: preset != null && owed.preset == preset ? null : owed.preset,
@@ -209,13 +184,15 @@ class OwedSetups extends Notifier<Map<String, OwedSetup>> {
   }
 
   /// The person picked another model for [sessionId]: the owed one is moot.
-  void dropModel(ChatDraftOwner owner, String sessionId) {
-    final owed = of(owner, sessionId);
+  void dropModel(HostRef host, String sessionId) {
+    final owed = of(host, sessionId);
     if (owed?.model == null) return;
-    put(owner, sessionId, OwedSetup(preset: owed!.preset, permission: owed.permission));
+    put(host, sessionId, OwedSetup(preset: owed!.preset, permission: owed.permission));
   }
 
   Future<void> _write() async {
+    // Writing before the saved setups are in would drop them.
+    await _restored;
     if (!ref.mounted) return;
     try {
       final prefs = await SharedPreferences.getInstance();

@@ -11,8 +11,6 @@ import 'hosts_state.dart';
 /// uses DeepSeek's when someone can pay for it, else as before.
 enum VoiceMode { auto, deepseek, system, engine, cloud }
 
-bool usesRemoteSpeech(HostKind? kind) => kind == HostKind.ssh || kind == HostKind.relay || kind == HostKind.direct;
-
 /// [mode] as it works on HarmonyOS's own engine, which has no voice model: one
 /// chosen for a remote host's recognizer is automatic here.
 VoiceMode voiceModeOnHarmonyLocal(VoiceMode mode) => mode == VoiceMode.engine ? VoiceMode.auto : mode;
@@ -22,21 +20,10 @@ final harmonyLocalVoiceProvider = Provider<bool>(
   (ref) => ref.watch(operatingSystemProvider) == 'ohos' && ref.watch(activeHostProvider).isLocal,
 );
 
-/// Keep a preferred remote model on file, but show and use the recognizer
-/// actually available on this host when returning to an iPhone or HarmonyOS.
-final dictationModeProvider = Provider<VoiceMode>((ref) {
-  final mode = ref.watch(voiceSettingsProvider);
-  if (mode != VoiceMode.engine) return mode;
-  if (ref.watch(operatingSystemProvider) == 'ios' && !usesRemoteSpeech(ref.watch(activeHostProvider).kind)) {
-    return VoiceMode.system;
-  }
-  return ref.watch(harmonyLocalVoiceProvider) ? voiceModeOnHarmonyLocal(mode) : mode;
-});
-
 class VoiceSettingsController extends Notifier<VoiceMode> {
   static const preferenceKey = 'voice_recognition_mode';
   late Future<void> _loaded;
-  late VoiceMode _saved;
+  VoiceMode _saved = VoiceMode.auto;
   DshClient? _remote;
   ProviderSubscription<AsyncValue<HostConnection?>>? _hostChanges;
 
@@ -50,11 +37,8 @@ class VoiceSettingsController extends Notifier<VoiceMode> {
 
   @override
   VoiceMode build() {
-    // iOS initially offered only system dictation. Keep recordings there until
-    // the person explicitly selects a different recognition mode.
-    _saved = ref.watch(operatingSystemProvider) == 'ios' ? VoiceMode.system : VoiceMode.auto;
     _loaded = _load();
-    return _saved;
+    return VoiceMode.auto;
   }
 
   Future<void> _load() async {
@@ -62,16 +46,16 @@ class VoiceSettingsController extends Notifier<VoiceMode> {
       final prefs = await SharedPreferences.getInstance();
       if (!ref.mounted) return;
       final stored = prefs.getString(preferenceKey);
-      _saved = VoiceMode.values.firstWhere((mode) => mode.name == stored, orElse: () => _saved);
+      _saved = VoiceMode.values.firstWhere((mode) => mode.name == stored, orElse: () => VoiceMode.auto);
       state = _saved;
     } catch (_) {
-      // Keep the platform default if preferences are unreadable.
+      // Unreadable preferences: stay on auto for this run.
     }
   }
 
   Future<VoiceMode> ready() async {
     await _loaded;
-    return ref.mounted ? state : _saved;
+    return ref.mounted ? state : VoiceMode.auto;
   }
 
   Future<void> setMode(VoiceMode mode, {DshClient? remote}) async {

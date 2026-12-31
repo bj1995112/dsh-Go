@@ -123,16 +123,7 @@ private struct NativeFileFailure: Error {
 private final class PhotoCopies {
   private let lock = NSLock()
   private var files: [Int: SelectedFile] = [:]
-  private var started = Set<Int>()
   private var over = false
-
-  /// A cancellation callback can race the file callback. Only the first
-  /// completion for this provider may copy its file and leave the group.
-  func begin(_ index: Int) -> Bool {
-    lock.lock()
-    defer { lock.unlock() }
-    return started.insert(index).inserted
-  }
 
   func add(_ file: SelectedFile, at index: Int) {
     lock.lock()
@@ -260,9 +251,8 @@ final class NativeFilesChannel: NSObject, PHPickerViewControllerDelegate, UIDocu
   }
 
   func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
-    guard shownPicker === picker else { return }
-    shownPicker = nil
     picker.dismiss(animated: true)
+    shownPicker = nil
     guard let picked = selection, pending != nil else { return }
     guard !results.isEmpty else { return revoke() }
     guard results.count <= picked.budget.maxFiles else { return refuse("too-large") }
@@ -270,7 +260,6 @@ final class NativeFilesChannel: NSObject, PHPickerViewControllerDelegate, UIDocu
   }
 
   func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
-    guard shownPicker === controller else { return }
     shownPicker = nil
     guard let picked = selection, pending != nil else { return }
     guard !urls.isEmpty else { return revoke() }
@@ -283,14 +272,12 @@ final class NativeFilesChannel: NSObject, PHPickerViewControllerDelegate, UIDocu
   }
 
   func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
-    guard shownPicker === controller else { return }
     shownPicker = nil
     revoke()
   }
 
   /// A swipe down on the sheet doesn't reach either picker's delegate on every iOS.
   func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
-    guard shownPicker === presentationController.presentedViewController else { return }
     shownPicker = nil
     revoke()
   }
@@ -345,7 +332,6 @@ final class NativeFilesChannel: NSObject, PHPickerViewControllerDelegate, UIDocu
       let kind = provider.hasItemConformingToTypeIdentifier(UTType.image.identifier) ? UTType.image : UTType.movie
       group.enter()
       let load = provider.loadFileRepresentation(forTypeIdentifier: kind.identifier) { url, _ in
-        guard copies.begin(index) else { return }
         defer { group.leave() }
         guard let url else { return }
         do {
@@ -377,7 +363,6 @@ final class NativeFilesChannel: NSObject, PHPickerViewControllerDelegate, UIDocu
   }
 
   private func photosCopied(_ copies: PhotoCopies, expected: Int, for picked: FileSelection) {
-    picked.loads.removeAll()
     guard selection === picked, picked.active else {
       // Cancelled while a load was still writing.
       if let folder = picked.folder { io.async { try? FileManager.default.removeItem(at: folder) } }

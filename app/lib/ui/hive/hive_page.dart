@@ -16,7 +16,6 @@
 import 'dart:async';
 import 'dart:math';
 
-import 'package:dsh_client/dsh_client.dart' show AgentBackendsApi;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -59,15 +58,15 @@ class HivePage extends ConsumerStatefulWidget {
   ConsumerState<HivePage> createState() => _HivePageState();
 }
 
-class _HivePageState extends ConsumerState<HivePage> with HiveVisibility<HivePage> {
+class _HivePageState extends ConsumerState<HivePage> {
   static const _span = 3600 * 1000;
 
   /// The moment shown while the past is played; null: now.
   int? _head;
   bool _held = false;
   Timer? _play;
-  Timer? _clock;
-  Object? _picked;
+  late final Timer _clock;
+  String? _picked;
   HostRef? _device;
 
   final _map = GlobalKey();
@@ -81,32 +80,9 @@ class _HivePageState extends ConsumerState<HivePage> with HiveVisibility<HivePag
 
   int get _now => ref.read(hiveClockProvider)();
 
-  Widget? _refresh(HiveModel live) {
-    final clients = {
-      for (final device in live.devices)
-        if (device.direct && (device.client?.canReachAgentBackends ?? false)) device.client!,
-    };
-    if (clients.isEmpty) return null;
-    return GlassIconButton(
-      icon: AppIcons.refresh,
-      tooltip: MaterialLocalizations.of(context).refreshIndicatorSemanticLabel,
-      onPressed: () {
-        for (final client in clients) {
-          ref.invalidate(hiveWatchProvider(client));
-          // Reopening a feed only replays its last snapshot. Ask each Host to
-          // probe again, without blocking the others on an offline or older Host.
-          unawaited(client.agentBackends(refresh: true).then<void>((_) {}, onError: (Object _) {}));
-        }
-      },
-    );
-  }
-
   @override
-  void onHiveVisibilityChanged() {
-    _clock?.cancel();
-    _play?.cancel();
-    if (!hiveVisible) return;
-    if (!_held && _head != null) _release();
+  void initState() {
+    super.initState();
     // 「刚刚」 does not stay so.
     _clock = Timer.periodic(const Duration(seconds: 5), (_) {
       if (_head == null) setState(() {});
@@ -116,7 +92,7 @@ class _HivePageState extends ConsumerState<HivePage> with HiveVisibility<HivePag
   @override
   void dispose() {
     _play?.cancel();
-    _clock?.cancel();
+    _clock.cancel();
     super.dispose();
   }
 
@@ -130,7 +106,7 @@ class _HivePageState extends ConsumerState<HivePage> with HiveVisibility<HivePag
   void _release() {
     _held = false;
     _play?.cancel();
-    if (_head == null || !hiveVisible) return;
+    if (_head == null) return;
     const beat = Duration(milliseconds: 100);
     _play = Timer.periodic(beat, (timer) {
       if (_held) return;
@@ -160,9 +136,12 @@ class _HivePageState extends ConsumerState<HivePage> with HiveVisibility<HivePag
 
   void _pick({String? cell, HostRef? device}) {
     // The cell in hand, tapped again: into its conversation.
-    final model = ref.read(hiveProvider), picked = model.cells[cell];
-    if (picked != null && model.targetOf(picked) == _picked) {
-      if (!picked.isYou && model.devices[picked.device].direct && model.devices[picked.device].watch != null) {
+    if (cell != null && cell == _picked) {
+      final model = ref.read(hiveProvider), picked = model.cells[cell];
+      if (picked != null &&
+          !picked.isYou &&
+          model.devices[picked.device].direct &&
+          model.devices[picked.device].watch != null) {
         unawaited(openHiveSession(ref, Navigator.of(context), model, picked, from: context.l10n.hiveTitle));
         return;
       }
@@ -174,7 +153,7 @@ class _HivePageState extends ConsumerState<HivePage> with HiveVisibility<HivePag
       _lookUp();
     }
     setState(() {
-      _picked = cell == null || picked == null ? null : model.targetOf(picked);
+      _picked = cell;
       _device = device;
     });
   }
@@ -257,7 +236,7 @@ class _HivePageState extends ConsumerState<HivePage> with HiveVisibility<HivePag
                 curve: const Interval(0.35, 1, curve: Curves.easeOut),
                 builder: (context, here, child) => Opacity(opacity: here, child: child),
                 child: HiveTimeline(
-                  times: [for (final event in live.events) event.replayTime],
+                  times: [for (final event in live.events) event.time],
                   now: _now,
                   head: _head,
                   span: _span,
@@ -282,10 +261,7 @@ class _HivePageState extends ConsumerState<HivePage> with HiveVisibility<HivePag
     final live = ref.watch(hiveProvider), model = head == null ? live : HiveModel.of(live.devices, until: head);
     final height = (MediaQuery.sizeOf(context).height * 0.38).clamp(270.0, 360.0);
     final news = hiveNews(model);
-    final picked = _picked == null
-        ? null
-        : model.cells.values.where((cell) => model.targetOf(cell) == _picked).firstOrNull?.id;
-    if (picked == null) _picked = null;
+    final picked = model.cells.containsKey(_picked) ? _picked : null;
     final index = model.devices.indexWhere((source) => source.host == _device);
     final device = index < 0 ? null : index;
     if (device == null) _device = null;
@@ -317,7 +293,6 @@ class _HivePageState extends ConsumerState<HivePage> with HiveVisibility<HivePag
           title: l10n.hiveTitle,
           showLargeTitle: false,
           actions: [
-            ?_refresh(live),
             if (live.agents > 0)
               GlassIconButton(icon: AppIcons.add, tooltip: l10n.hiveNewRoom, onPressed: () => unawaited(_newRoom())),
           ],
@@ -463,19 +438,12 @@ class _HivePageState extends ConsumerState<HivePage> with HiveVisibility<HivePag
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Semantics(
-                                header: true,
-                                child: Text(
-                                  l10n.hiveTitle,
-                                  style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
-                                ),
-                              ),
-                            ),
-                            ?_refresh(live),
-                          ],
+                        Semantics(
+                          header: true,
+                          child: Text(
+                            l10n.hiveTitle,
+                            style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w600),
+                          ),
                         ),
                         Text(
                           _counts(context, model),

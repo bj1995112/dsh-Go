@@ -183,12 +183,6 @@ void main() {
   });
 
   group('connectHost', () {
-    const cellular = [
-      RemoteTransportMode.p2p,
-      RemoteTransportMode.lan,
-      RemoteTransportMode.turn,
-      RemoteTransportMode.relay,
-    ];
     late FakeRemoteServer server;
     late FakeRemoteHost host;
     late FakeRtcNetwork network;
@@ -328,32 +322,7 @@ void main() {
       expect(fallbacks.single, 'directTimeout');
       expect(host.handshakes, hasLength(1));
       expect(host.handshakes.single, host.rtcOffers.single);
-      final timing = client.remoteCarrier!.session!.networkDiagnostics!.directTiming!;
-      expect(timing.budgetMs, 300);
-      expect(timing.requestAtEpochMs, lessThanOrEqualTo(timing.acceptedAtEpochMs));
-      expect(timing.offerAtEpochMs, greaterThanOrEqualTo(timing.acceptedAtEpochMs));
-      expect(timing.answerAtEpochMs, greaterThanOrEqualTo(timing.offerAtEpochMs!));
-      final stages = timing.toJson();
-      expect(stages['localHostCandidateAtEpochMs'], greaterThanOrEqualTo(timing.offerAtEpochMs!));
-      expect(stages['remoteHostCandidateAtEpochMs'], greaterThanOrEqualTo(timing.answerAtEpochMs!));
-      expect(stages.values, everyElement(isA<int>()));
-      expect(stages.toString(), isNot(contains('192.168.')));
     });
-
-    for (final kind in ['host', 'srflx']) {
-      test('an answer with only an embedded $kind candidate reports its actual type on fallback', () async {
-        server.webrtcTransports.remove('transport.turn');
-        network.outcome = FakeRtcOutcome.silent;
-        host.rtcAnswerCandidates.clear();
-        host.rtcAnswerSdp = 'v=0 fake-answer\r\na=candidate:3 1 udp 1234 198.51.100.9 50000 typ $kind\r\n';
-        final client = await connect();
-        final stages = client.remoteCarrier!.session!.networkDiagnostics!.directTiming!.toJson();
-        expect(stages['localHostCandidateAtEpochMs'], isNotNull);
-        expect(stages.containsKey('remoteHostCandidateAtEpochMs'), kind == 'host');
-        expect(stages.toString(), isNot(contains('198.51.100.9')));
-        expect(client.remoteCarrier!.state!.transport, 'relay');
-      });
-    }
 
     test('the Server negotiation budget overrides a longer local deadline', () async {
       server.webrtcTransports.remove('transport.turn');
@@ -374,12 +343,6 @@ void main() {
 
       final client = await connect().timeout(const Duration(seconds: 3));
 
-      final timing = client.remoteCarrier!.session!.networkDiagnostics!.directTiming!;
-      expect(timing.budgetMs, 50);
-      expect(timing.toJson(), isNot(contains('localHostCandidateAtEpochMs')));
-      expect(timing.toJson(), isNot(contains('remoteHostCandidateAtEpochMs')));
-      expect(timing.offerAtEpochMs, isNull);
-      expect(timing.answerAtEpochMs, isNull);
       expect(client.remoteCarrier!.state!.transport, 'relay');
       expect(fallbacks, ['directTimeout']);
       expect(types().where((t) => t == 'connect.request'), hasLength(1));
@@ -520,57 +483,11 @@ void main() {
       expect(network.clients, hasLength(1));
       expect(network.clients.first.closed, isTrue);
       expect(client.remoteCarrier!.state!.transport, 'relay');
-      expect(client.remoteCarrier!.session!.networkDiagnostics!.directTiming, isNull);
       expect(
         client.remoteCarrier!.session!.networkDiagnostics!.fallbackReason,
         RemoteNetworkFallbackReason.directRecentlyFailed,
       );
       expect(server.controlRelayFrames, greaterThan(0));
-    });
-
-    test('manual route retry after relay fallback can return to LAN without a new client', () async {
-      final client = await connect();
-      final carrier = client.remoteCarrier!;
-      host.closeRtc();
-      await _eventually(() => host.handshakes.length == 2 && carrier.state!.transport == 'relay');
-      expect(carrier.session!.networkDiagnostics!.fallbackReason, RemoteNetworkFallbackReason.directRecentlyFailed);
-      expect(host.rtcOffers, hasLength(1));
-      account.retryTransport(client);
-      await _eventually(() => host.handshakes.length == 3 && carrier.state!.transport == 'lan');
-      expect(host.rtcOffers, hasLength(2));
-      expect(account.clientForHost(carrier.hostId), same(client));
-      expect(await client.listSessions(), isEmpty);
-    });
-
-    test('manual retry during backoff tries LAN immediately on the same client', () async {
-      await account.loginWithPassword(FakeRemoteServer.account, FakeRemoteServer.password);
-      final client = await account.connectHost(
-        (await account.listHosts()).single,
-        muxOptions: const MuxOptions(retryCaps: [Duration(minutes: 1)]),
-      );
-      final carrier = client.remoteCarrier!;
-      host.closeRtc();
-      await _eventually(() => client.mux.waitingToRetry);
-      expect(account.retryTransport(client, duringBackoff: true), isTrue);
-      expect(account.retryTransport(client, duringBackoff: true), isFalse);
-      await _eventually(() => host.handshakes.length == 2 && carrier.state!.transport == 'lan');
-      expect(account.retryTransport(client, duringBackoff: true), isFalse);
-      expect(host.rtcOffers, hasLength(2));
-      expect(account.clientForHost(carrier.hostId), same(client));
-      expect(await client.listSessions(), isEmpty);
-    });
-
-    test('a stale manual route retry never disconnects the replacement or bypasses relay only', () async {
-      final old = await connect();
-      account.preferredTransports = () async => [RemoteTransportMode.relay];
-      final current = await connect();
-      account.retryTransport(old);
-      expect(await current.listSessions(), isEmpty);
-      expect(host.handshakes, hasLength(2));
-      account.retryTransport(current);
-      await _eventually(() => host.handshakes.length == 3 && current.remoteCarrier!.state!.transport == 'relay');
-      expect(host.rtcOffers, hasLength(1));
-      expect(await current.listSessions(), isEmpty);
     });
 
     test('after an established direct path fails, Relay attach gets a fresh Noise session', () async {
@@ -728,11 +645,6 @@ void main() {
           expect(await client.listSessions(), isEmpty);
           expect(server.turnRequests, hasLength(2));
           expect(server.turnRequests.toSet(), hasLength(2), reason: 'TURN credentials belong to its fresh tunnel');
-          final timing = client.remoteCarrier!.session!.networkDiagnostics!.directTiming!;
-          expect(timing.budgetMs, 300);
-          if (firstFetchTimesOut) expect(timing.iceLookupMs, greaterThanOrEqualTo(40));
-          expect(timing.offerAtEpochMs, isNotNull);
-          expect(timing.answerAtEpochMs, isNotNull);
           expect(host.rtcOffers, server.turnRequests);
           expect(network.policies, [RemoteIceTransportPolicy.all, RemoteIceTransportPolicy.relay]);
           expect(network.iceServers.first, isEmpty);
@@ -816,7 +728,7 @@ void main() {
         'sdpMid': '0',
       };
       host.rtcAnswerSdp = 'v=0 fake-answer\r\na=candidate:3 1 udp 1234 198.51.100.9 50000 typ relay\r\n';
-      host.rtcAnswerCandidates.add(relay);
+      host.extraRtcCandidates.add(relay);
       network.extraLocalCandidates.add(relay);
       final client = await connect();
       expect(await client.listSessions(), isEmpty);
@@ -872,38 +784,6 @@ void main() {
       expect(network.clients, hasLength(1), reason: 'the actually failed TURN pair must not be retried as initial LAN');
     });
 
-    for (final path in [RemoteTransportMode.lan, RemoteTransportMode.p2p]) {
-      test('cellular reaches a ${path.name}-only direct server with a single offer (#4222)', () async {
-        account.preferredTransports = () async => cellular;
-        server.webrtcTransports = {'transport.${path.name}'};
-        if (path == RemoteTransportMode.p2p) {
-          network.stats = pairStats('srflx', '203.0.113.7', 'srflx', '198.51.100.9');
-        }
-        final client = await connect();
-        expect(await client.listSessions(), isEmpty);
-        final request = clientFrames().singleWhere((f) => f['type'] == 'connect.request');
-        expect((request['payload']! as Map)['preferredTransports'], [path.name, 'relay']);
-        expect(host.rtcOffers, hasLength(1));
-        expect(client.remoteCarrier!.session!.networkDiagnostics!.transportMode, path);
-        expect(fallbacks, isEmpty);
-      });
-    }
-
-    test('cellular direct failure still falls back via TURN to Relay without another direct offer', () async {
-      account.preferredTransports = () async => cellular;
-      server.iceServers = [
-        {
-          'urls': ['turn:turn.example:3478'],
-        },
-      ];
-      network.outcome = FakeRtcOutcome.fail;
-      final client = await connect();
-      expect(await client.listSessions(), isEmpty);
-      expect(network.policies, [RemoteIceTransportPolicy.all, RemoteIceTransportPolicy.relay]);
-      expect(client.remoteCarrier!.state!.transport, 'relay');
-      expect(host.handshakes, hasLength(1));
-    });
-
     test('a known native network-route change clears the failed direct-path cooldown', () async {
       var nativeRoute = [
         RemoteTransportMode.lan,
@@ -914,15 +794,15 @@ void main() {
       account.preferredTransports = () async => nativeRoute;
       final client = await connect();
       expect(await client.listSessions(), isEmpty);
-      nativeRoute = cellular;
+      nativeRoute = [RemoteTransportMode.p2p, RemoteTransportMode.turn, RemoteTransportMode.relay];
       host.closeRtc();
       await _eventually(() => host.handshakes.length == 2);
       expect(await client.listSessions(), isEmpty);
       expect(network.policies, [RemoteIceTransportPolicy.all, RemoteIceTransportPolicy.all]);
-      expect(client.remoteCarrier!.state!.transport, 'lan');
+      expect(client.remoteCarrier!.state!.transport, 'p2p');
       expect(client.remoteCarrier!.session!.networkDiagnostics!.transportMode, RemoteTransportMode.lan);
       final lastRequest = clientFrames().lastWhere((f) => f['type'] == 'connect.request');
-      expect((lastRequest['payload']! as Map)['preferredTransports'], ['p2p', 'lan', 'turn', 'relay']);
+      expect((lastRequest['payload']! as Map)['preferredTransports'], ['p2p', 'turn', 'relay']);
     });
 
     for (final code in ['CONNECTION_REPLACED', 'PROTOCOL_MISMATCH']) {
@@ -990,7 +870,6 @@ void main() {
       final selected = clientFrames().singleWhere((f) => f['type'] == 'transport.selected')['payload']! as Map;
       expect(selected['transport'], 'p2p');
       expect(client.remoteCarrier!.state!.transport, 'p2p');
-      expect(client.remoteCarrier!.session!.networkDiagnostics!.transportMode, RemoteTransportMode.lan);
     });
 
     test('a Server with WebRTC off keeps the same connection on the Relay', () async {
@@ -1006,7 +885,6 @@ void main() {
     });
 
     test('without a peer connector the client selects Relay without RTC signaling', () async {
-      account.preferredTransports = () async => cellular;
       account.peerConnector = null;
       final client = await connect();
       expect(await client.listSessions(), isEmpty);
@@ -1064,9 +942,6 @@ class _SignalControl implements RelayTransport {
 
   @override
   Duration? get webrtcFallbackTimeout => null;
-
-  @override
-  void markDirectStart(int iceLookupMs, Duration budget) {}
 
   @override
   void listen({
