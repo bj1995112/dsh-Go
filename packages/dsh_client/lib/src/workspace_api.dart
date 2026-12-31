@@ -30,10 +30,11 @@ import 'endpoint_compat.dart';
 import 'errors.dart';
 import 'json.dart';
 import 'session_api.dart';
+import 'workspace_location.dart';
 
 /// One direct child of a listed directory.
 class DshWorkspaceEntry {
-  const DshWorkspaceEntry({required this.name, required this.type, this.size});
+  const DshWorkspaceEntry({required this.name, required this.type, this.size, this.modifiedAt});
 
   factory DshWorkspaceEntry.fromJson(Map<String, Object?> json) => DshWorkspaceEntry(
     name: asString(json['name']) ?? '',
@@ -43,6 +44,7 @@ class DshWorkspaceEntry {
       _ => DshWorkspaceEntryType.other,
     },
     size: asInt(json['size']),
+    modifiedAt: asEpochMs(json['mtimeMs']),
   );
 
   /// Basename inside the listed directory.
@@ -51,6 +53,9 @@ class DshWorkspaceEntry {
 
   /// Byte size of a regular file, when the backend reports it.
   final int? size;
+
+  /// Timestamp supplied with the listing, avoiding a per-file stat over SSH.
+  final DateTime? modifiedAt;
 
   bool get isDirectory => type == DshWorkspaceEntryType.directory;
   bool get isFile => type == DshWorkspaceEntryType.file;
@@ -255,8 +260,19 @@ extension DshWorkspaceApi on DshClient {
     StreamSubscription<Object?>? items;
     var stopped = false;
 
-    void open() {
-      if (stopped) return;
+    const endpoint = 'workspaceFiles/changes';
+
+    void fail(Object error) {
+      if (error is DshCarrierLostException || error is DshClosedException || stopped) return;
+      stopped = true;
+      out.addError(error);
+      unawaited(generations?.cancel());
+      unawaited(out.close());
+    }
+
+    Future<void> open() async {
+      final generation = mux.generation;
+      if (stopped || generation == null) return;
       unawaited(items?.cancel());
       final stream = mux.open('workspaceFiles/changes', workspaceFileArgs(sessionId, path));
       var hadError = false;
@@ -267,13 +283,12 @@ extension DshWorkspaceApi on DshClient {
         },
         onError: (Object error) {
           hadError = true;
-          // A lost link reopens with the next generation; anything else is
-          // the Host's answer for this target.
-          if (error is DshCarrierLostException || error is DshClosedException || stopped) return;
-          stopped = true;
-          out.addError(error);
-          unawaited(generations?.cancel());
-          unawaited(out.close());
+          if (stopped || !identical(generation, mux.generation)) return;
+          if (!located && requiresWorkspaceLocation(endpoint, error)) {
+            unawaited(open());
+          } else {
+            fail(error);
+          }
         },
         onDone: () {
           // A service can unload while the link stays live. Loss/close already
@@ -288,8 +303,8 @@ extension DshWorkspaceApi on DshClient {
 
     out = StreamController<DshWorkspaceWatchFrame>(
       onListen: () {
-        generations = mux.generations.listen((_) => open());
-        if (mux.generation != null) open();
+        generations = mux.generations.listen((_) => unawaited(open()));
+        if (mux.generation != null) unawaited(open());
       },
       onCancel: () async {
         stopped = true;

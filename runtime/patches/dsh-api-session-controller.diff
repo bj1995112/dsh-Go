@@ -1,13 +1,16 @@
+# Sort attached and cold sessions by human prompts and completed replies (#3557, session-cold-list-projections).
 # Prepare Direct project directories before mkdir; 0.3 uses guest names for native mkdir; test: direct-session-create.test.mjs.
 # Compare saved and requested Direct cwd in one physical identity; 0.3 canonicalizes only the request and rejects old guest headers; test: direct-session-create.test.mjs.
 # Refresh cold titles after external checkpoints change and fall back to read-only log observation; upstream lacks this refresh/fallback (title-projection-refresh.test.mjs).
+# Keep the work default fixed when a full companion selects a model and effort (model-defaults.test.mjs).
 # Report default persistence separately from Session selection; upstream codecs strip the receipt and type modules return before saving (model-defaults.test.mjs).
 # Avoid duplicate cold-log stat when no reusable hint exists; the query owns the initial revision check (session-cold-hint-stat.test.mjs).
 # Preserve declared preset failures after ownership precedence instead of masking them as generic resume errors (session-preset-resume-errors.test.mjs).
-# Distinguish unsupported required history from malformed known data on page and follow reads (session-format-error.test.mjs).
+# A stored corrupt log cannot recover on reconnect. Keep it distinct from a newer required format on page and follow (session-format-error.test.mjs).
 # Check deletion admission before removing a queued prompt for steering; upstream removes it before the fenced send (prompt-admission.test.mjs).
 # Fork reasoning effort: 0.4 forkSession uses agents.agentOptions(), whose reasoningEffort getter reads the default selection, so the former fork hunks are dropped (session-fork-defaults.test.mjs).
 # Fold only registered summary keys for cold fallback and expire hints on registration changes; upstream summary selection must also apply after a cache miss (session-cold-list-projections.test.mjs).
+# Rename idle unassigned histories without mounting a preset or retaining the writer (#4406, session-preset-resume-errors).
 --- a/node_modules/@deepseek-ai/dsh-api-session-controller/lib/index.js
 +++ b/node_modules/@deepseek-ai/dsh-api-session-controller/lib/index.js
 @@ -203,6 +203,8 @@
@@ -63,7 +66,7 @@
 -				return { selected: { ...selected } };
 +				let defaultSave;
 +				try {
-+					defaultSave = await this.ctx.agentDefaultModel.saveSelection(selected);
++					defaultSave = this.agents.presetForSession(agent.session) === "dsh-go-companion-full" ? { status: "skipped", code: "settings/fixed-default" } : await this.ctx.agentDefaultModel.saveSelection(selected);
 +				} catch {
 +					defaultSave = {
 +						status: "failed",
@@ -89,6 +92,7 @@
  				const code = error?.code;
  				if (code === "SESSION_QUERY_SESSION_NOT_FOUND") throw new RemoteError("session/not-found", `session "${sessionId}" not found`, { sessionId });
  				if (code === "SESSION_QUERY_ABORTED") throw new RemoteError("gateway/cancelled", error instanceof Error ? error.message : "Session read was cancelled", {}, { cause: error });
++				if (code === "SESSION_QUERY_CORRUPT_SESSION") throw new RemoteError("session/corrupt", error.message, { sessionId }, { cause: error });
 +				if (code === "SESSION_QUERY_PERSISTENCE_FAILED" && error instanceof Error && error.cause instanceof Error && error.cause.name === "SessionFormatUnsupportedError") throw new RemoteError("session/format-unsupported", error.message, { sessionId }, { cause: error });
  				throw error;
  			}
@@ -353,7 +357,9 @@
 -                return { selected: { ...selected } };
 +                let defaultSave;
 +                try {
-+                    defaultSave = await this.ctx.agentDefaultModel.saveSelection(selected);
++                    defaultSave = this.agents.presetForSession(agent.session) === 'dsh-go-companion-full'
++                        ? { status: 'skipped', code: 'settings/fixed-default' }
++                        : await this.ctx.agentDefaultModel.saveSelection(selected);
 +                }
 +                catch {
 +                    // Persistence must neither roll back this Session nor expose profile errors.
@@ -455,7 +461,9 @@
 -        return { selected: { ...selected } }
 +        let defaultSave: SessionSelectModelValue['defaultSave']
 +        try {
-+          defaultSave = await this.ctx.agentDefaultModel.saveSelection(selected)
++          defaultSave = this.agents.presetForSession(agent.session) === 'dsh-go-companion-full'
++            ? { status: 'skipped', code: 'settings/fixed-default' }
++            : await this.ctx.agentDefaultModel.saveSelection(selected)
 +        } catch {
 +          // Persistence must neither roll back this Session nor expose profile errors.
 +          defaultSave = { status: 'failed', code: 'settings/default-save-failed' }

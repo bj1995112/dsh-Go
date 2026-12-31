@@ -23,6 +23,7 @@ import 'endpoint_compat.dart';
 import 'errors.dart';
 import 'json.dart';
 import 'session_api.dart';
+import 'workspace_location.dart';
 
 /// One regular file as the Host sees it (`workspaceFiles/stat`).
 class DshFileStat {
@@ -125,7 +126,7 @@ extension DshFilesApi on DshClient {
       throw DshRemoteException('workspace-file/unsupported', 'this connection cannot read file bytes', {'path': path});
     }
     final source = carrier;
-    if (source is WorkspaceDownloadCarrier) {
+    if (legacy && source is WorkspaceDownloadCarrier) {
       final count = await source.downloadWorkspaceFile(
         sessionId,
         resolved,
@@ -165,7 +166,7 @@ extension DshFilesApi on DshClient {
       // An HTTP answer this client cannot decode: the plain file route, if
       // nothing has been handed out yet.
       final carrier = this.carrier;
-      if (carrier is! DshHttpCarrier || delivered > 0) rethrow;
+      if (!legacy || carrier is! DshHttpCarrier || delivered > 0) rethrow;
       final bytes = await _readWhole(carrier, stat.absolutePath.isEmpty ? path : stat.absolutePath, path, maxBytes);
       await onChunk(bytes);
       onProgress?.call(bytes.length, total ?? bytes.length);
@@ -197,7 +198,7 @@ extension DshFilesApi on DshClient {
   }
 
   Future<int> _readWindows(
-    String sessionId,
+    JsonMap target,
     String path,
     FutureOr<void> Function(Uint8List chunk) onChunk,
     void Function(int received, int? total)? onProgress,
@@ -237,15 +238,19 @@ extension DshFilesApi on DshClient {
     }
   }
 
+  static const _officeRender = 'officeKit/render';
+  static const _legacyOfficeRender = 'officeToPdf/render';
+
+  /// Whether this connection offers a current or legacy Office renderer.
+  bool get canRenderOfficePdf => supportsEndpoint(_officeRender) || supportsEndpoint(_legacyOfficeRender);
+
   /// `officeKit/render` (older Hosts: `officeToPdf/render`): Office to PDF
   /// for a foreground preview, including unavailable font names. The Host
   /// takes an absolute [path] only (`gateway/bad-request` otherwise); a
   /// caller holding a relative path resolves it first (e.g. through
   /// [statFile]'s `absolutePath`).
   Future<({Uint8List pdf, List<String> missingFonts})> renderOfficePdf(String sessionId, String path) async {
-    const current = 'officeKit/render';
-    const legacy = 'officeToPdf/render';
-    if (!supportsEndpoint(current) && !supportsEndpoint(legacy)) {
+    if (!canRenderOfficePdf) {
       throw DshRemoteException('workspace-file/unsupported', 'this connection cannot convert Office files', {
         'path': path,
       });
@@ -257,14 +262,14 @@ extension DshFilesApi on DshClient {
     }, const Duration(minutes: 3));
 
     Object? result;
-    if (!supportsEndpoint(current)) {
-      result = await render(legacy);
+    if (!supportsEndpoint(_officeRender)) {
+      result = await render(_legacyOfficeRender);
     } else {
       try {
-        result = await render(current);
+        result = await render(_officeRender);
       } catch (error) {
-        if (!isRemoteEndpointAbsent(error, current) || !supportsEndpoint(legacy)) rethrow;
-        result = await render(legacy);
+        if (!isRemoteEndpointAbsent(error, _officeRender) || !supportsEndpoint(_legacyOfficeRender)) rethrow;
+        result = await render(_legacyOfficeRender);
       }
     }
     final value = asMapOrEmpty(result);
